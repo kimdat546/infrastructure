@@ -39,6 +39,13 @@
     "account_features_verified": false,
     "credential_state": "owner_reported_not_verified",
     "probe_template": "templates/workflows/docker-list-read.yml.disabled",
-    "live_read_approved": false
+    "live_read_approved": false,
+    "last_preflight": {
+      "status": "blocked_before_workflow",
+      "reason": "current_github_quota_unverified",
+      "native_mock_assertions_passed": 29,
+      "report": "reports/compute/2026-12-17-docker-read-preflight.json",
+      "workflow_runs_started": 0
+    }
   }
 }
