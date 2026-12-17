@@ -34,3 +34,5 @@ test('gallery renders demo evidence, tactile tokens, themes, semantic controls',
   for(const expected of ['Synthetic demo','Unknown','Not live telemetry','id="dark"','id="light"','<th scope="col">','<button disabled','prefers-reduced-motion','#EBA332','<details>']) assert.ok(html.includes(expected),expected);
   assert.doesNotMatch(html,/<script|fixture-token|https?:\/\//);
 });
+
+export {};

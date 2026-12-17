@@ -49,3 +49,5 @@ if (process.env.OVERVIEW_REPORT) test('repository report renders and preserves b
   assert.equal(v.finances[8].value, '$185.35');
   assert.match(renderOverview(v), /READ ONLY/);
 });
+
+export {};
