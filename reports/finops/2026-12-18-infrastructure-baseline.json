@@ -1,0 +1,159 @@
+{
+  "as_of_ict": "2026-12-18",
+  "baseline_commit": "b69bbb4d9d33d23a0951a3e0dcf0a8bb234cfd29",
+  "source": "read-only connected provider APIs in this session; historical owner snapshots marked separately",
+  "cloudflare": {
+    "observed": {
+      "workers": [
+        "casium-knowledge",
+        "infra-mcp-dev",
+        "kimdat546-cv",
+        "monoptah-web",
+        "ngoc-blog-comments",
+        "personal-finance",
+        "rainjar",
+        "rainjar-preview",
+        "zptah-landing-preview"
+      ],
+      "d1": [
+        "minevo-preview",
+        "minevo",
+        "monoptah",
+        "rainjar",
+        "casium-knowledge",
+        "ngoc-blog-comments",
+        "personal-finance"
+      ],
+      "r2": [
+        "casium-knowledge-backups",
+        "monoptah-transfers",
+        "personal-finance-files",
+        "rainjar-files",
+        "wesee-video"
+      ],
+      "pages": [
+        "papercraft-garden"
+      ],
+      "zones": [
+        "casium.tech",
+        "clairesjourney.com",
+        "hypercoding.dev",
+        "kimdat546.cv"
+      ],
+      "returned_subscriptions": [
+        {
+          "plan": "teams_free",
+          "usd": 0
+        },
+        {
+          "plan": "free",
+          "usd": 0
+        },
+        {
+          "plan": "r2_paid",
+          "usd": 0
+        },
+        {
+          "plan": "free",
+          "usd": 0
+        },
+        {
+          "plan": "free",
+          "usd": 0
+        }
+      ],
+      "returned_subscription_sum_usd": 0,
+      "default_usage_model": "standard"
+    },
+    "workers_plan_owner_reported": "Free",
+    "workers_plan_api_verified": false,
+    "usage_probe": {
+      "metric": "workersRequests",
+      "since": "2026-12-10T00:00:00Z",
+      "until_inclusive": "2026-12-16T23:59:59Z",
+      "http": 403,
+      "usage": null
+    },
+    "actual_invoice_usd": null,
+    "accrued_usd": null,
+    "notes": "R2 PAYGO; no inference of zero actual costs. Pages page size 100 returned 400; size 10 succeeded. D1, R2, Pages, zones and subscriptions returned count matching listings."
+  },
+  "vercel": {
+    "projects": [
+      "ngoc-blog",
+      "du-hoc-demo-site",
+      "hypercoding",
+      "minevo-web",
+      "unemployment-journey",
+      "bantraicay",
+      "wandering-tales-web"
+    ],
+    "plan_owner_reported": "Hobby",
+    "billing_probe": {
+      "from": "2026-12-01T00:00:00Z",
+      "to_exclusive": "2026-12-17T00:00:00Z",
+      "http": 404,
+      "code": "costs_not_found"
+    },
+    "actual_invoice_usd": null,
+    "usage": null
+  },
+  "github": {
+    "infrastructure_runs_returned": 3,
+    "all_completed": true,
+    "runs": [
+      {
+        "id": 50052500739,
+        "conclusion": "success"
+      },
+      {
+        "id": 50015800381,
+        "conclusion": "failure"
+      },
+      {
+        "id": 50012850737,
+        "conclusion": "failure"
+      }
+    ],
+    "workflow_list_query": "connector rejected endpoint",
+    "account_billing": "not refreshed; previous dedicated token 403",
+    "historical_snapshot": {
+      "as_of_ict": "2026-12-17 19:25",
+      "remaining_compute_usd": 17.8,
+      "actions_billable_usd": 0,
+      "source": "inventory/github-billing.json"
+    },
+    "current_remaining_compute_usd": null
+  },
+  "docker": {
+    "historical_snapshot": {
+      "as_of_ict": "2026-12-17 19:30",
+      "available_credit_usd": 185.35,
+      "expiry_date_displayed": "2027-05-01",
+      "source": "inventory/docker-sandbox.json"
+    },
+    "current_eligible_credit_usd": null,
+    "execution_enabled": false
+  },
+  "private_hosts": {
+    "source": "inventory/servers.json, 2026-12-17 historical owner evidence",
+    "live_connected": false,
+    "vps_ram_gib": 4,
+    "thinkpad_ram_gib": 7.7,
+    "thinkpad_available_ram_gib": 3.6,
+    "thinkpad_cpu_threads": 8,
+    "mac_role": "Coolify management",
+    "heavy_builds_on_thinkpad": false
+  },
+  "policy": {
+    "incremental_cash_target_usd": 0,
+    "actual_incremental_cash_cost_usd": null,
+    "new_potentially_billable_jobs_allowed": false,
+    "provider_mutations_requested": 0,
+    "workflow_runs_started": 0,
+    "docker_calls": 0,
+    "deployments_started": 0,
+    "mcp_development": "paused"
+  },
+  "next_action": "For the next concrete product task, use GitHub source reads and local offline tests first; choose Cloudflare or Vercel based on existing workload compatibility, not platform migration for its own sake. If no product task is named, inspect existing project metadata and choose a read-only build diagnosis for a confirmed existing failed deployment; no cross-repo edits or deploy until scoped."
+}
