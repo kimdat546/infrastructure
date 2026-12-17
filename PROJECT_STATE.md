@@ -2,10 +2,7 @@
 **2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
 ## Verified development checkpoint
-Rust FinOps full wire/CLI source retirement: 54 Rust tests and 28 complete report cases matched independent JS and injected transport; old Node test wrappers and oracle verified in CI 50138418896, two format hunks fixed before deletion. 31 legacy JS files remain; post-removal CI pending. Inventory Rust-only CI 50136583791 passed. No live HTTPS validation.
-Inventory validator Rust CLI tested, 51 Rust tests and Python comparison green in [CI 50136075898](https://github.com/kimdat546/infrastructure/actions/runs/50136075898). Python source retired, post-removal CI pending.
-Migration batch CI [50134168350](https://github.com/kimdat546/infrastructure/actions/runs/50134168350) on fd199789 passed 47 Rust, 7 TS integration/preview and 3 Chromium tests; all native/Wasm, formatting, lint and Svelte gates green. Replaced two CJS tests and the TSV converter; removed three accepted legacy sources. 41 legacy JS source files remain. Final deletion-tree [CI 50134635458](https://github.com/kimdat546/infrastructure/actions/runs/50134635458) passed all gates on 8b7db08.
-Latest green source before documentation/migration update: c21b525857a0ae58d79d7db454f217dc0fc342db, [CI 50130079564](https://github.com/kimdat546/infrastructure/actions/runs/50130079564); screenshots checkpoint b458f2b61a0e6c3c4bf62c3572b3726b04ab2854. 46 Rust tests, 3 TypeScript gallery integration tests and 3 Chromium tests pass; native check, fmt, Clippy, core/JSON Wasm, locked dependencies and Svelte production build pass. Tested text/status contrast minima 5.49:1 light and 7.08:1 dark, not comprehensive WCAG. Two routes work with synthetic data; no live API/deployment. PR #1 remains draft, not merged; active branch verified at b458f2b61a0e6c3c4bf62c3572b3726b04ab2854 before this update. No active workflow files on that branch; historical one-shot CI branches exist.
+Latest green implementation: [CI 50138967428](https://github.com/kimdat546/infrastructure/actions/runs/50138967428) on 4d1ae5f37fe1e9e0687356e19127e78f026caedd. 54 Rust tests, 7 TS integration/preview and 3 Chromium tests, native/Wasm, fmt/Clippy, locked builds and source-retirement checks pass. Full FinOps report and CLI offline parity: 28 independent full cases (native Node verified in CI 50138418896), 16 projection cases, mock transport. Python inventory validator equivalent stdout and negative gates verified, retired in CI 50136583791. Thirteen of original 44 JS files retired; 31 remain (Docker 14, MCP 16, Docker generator 1); no tracked Python. No live Rust HTTPS, private API, or deploy. Two synthetic SvelteKit routes, visual CI 50130079564; contrast minima 5.49:1 light / 7.08:1 dark on tested pairs, not full WCAG. Draft PR, no active workflow files on branch. Previous batch evidence in CHANGELOG and migration runbook.
 
 | Area | Status | Next gate |
 |---|---|---|
@@ -14,8 +11,8 @@ Latest green source before documentation/migration update: c21b525857a0ae58d79d7
 | Vercel | Inventory observed; billing unavailable | Read-only verified costs/usage and deployment inventory |
 | Docker | Historical metadata/credit evidence; execution locked | Current eligible credit, account identity, inventory, TTL and durable receipts; paused |
 | Private hosts/network | Dated inventory only | Verify safe read-only connectivity and capacity, no public admin exposure |
-| Rust core | Native/Wasm tested | Complete wire/report parity, real transport and security; durable lifecycle integration |
-| Rust CLI | Offline demo | Vetted read-only collect/validate commands and stable contracts |
+| Rust core | Native/Wasm tested | Docker/MCP parity, real transport and security; durable lifecycle integration |
+| Rust CLI | Demo, inventory validator, explicit read-only FinOps collect (mock-tested) | Live read-only acceptance and transport security |
 | SvelteKit | Overview + FinOps synthetic | Other six screens, private API/auth, full accessibility |
 | Deployment/observability | Design/limited historical provider reads | Authenticated staging, telemetry, health/rollback and retention |
 | MCP | Paused, prior dev deployment exists | Do not reconnect or alter runtime unless concrete need and approved gates |
@@ -26,6 +23,6 @@ Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-basel
 ## Open gates
 - Complete Rust/TypeScript migration with independently captured parity fixtures, preserve behavior/safety and remove accepted legacy source; [migration plan](runbooks/RUST_MIGRATION.md).
 - Frontend: six routes and mobile scroll affordance, comprehensive a11y and dependency audit.
-- Live Rust HTTP/TLS/timeout/streaming validation and complete response/diagnostic parity; authenticated API, secret handling, account/window checks.
+- Live Rust HTTP/TLS/timeout/streaming validation and expanded boundary/security parity; authenticated API, secret handling, account/window checks.
 - Quota/spending, deployment, private-network and job authorization gates remain enforced; no execution permission from demo or passing tests.
 - Public-repository history and previous token revocation review; no new private reports while public.
