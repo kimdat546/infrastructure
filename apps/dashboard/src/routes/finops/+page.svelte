@@ -1,6 +1,6 @@
 <script lang="ts">
-  import {demo,money} from '$lib/demo';
-  import MetricTable from '$lib/MetricTable.svelte';
+  import {demo,money} from '../../lib/demo';
+  import MetricTable from '../../lib/MetricTable.svelte';
   const rows=[
     {metric:'Incremental cash target',value:money(demo.policy.incremental_cash_target_usd),evidence:'Policy target · not actual spend'},
     {metric:'Actual invoice',value:money(demo.policy.actual_invoice_usd),evidence:'Unknown · no verified invoice'},
