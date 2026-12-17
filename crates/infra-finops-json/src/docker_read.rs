@@ -40,7 +40,11 @@ impl Request<'_> {
         self.route
     }
     pub fn method(&self) -> &'static str {
-        if self.route == Route::Auth { "POST" } else { "GET" }
+        if self.route == Route::Auth {
+            "POST"
+        } else {
+            "GET"
+        }
     }
     pub fn auth_body(&self) -> Option<Vec<u8>> {
         match self.credential {
@@ -119,10 +123,22 @@ fn capture(t: &mut impl Transport, request: Request<'_>) -> Captured {
     Captured::Json(r.status, value, digest)
 }
 fn auth(t: &mut impl Transport, username: &str, pat: &str) -> Captured {
-    capture(t, Request { route: Route::Auth, credential: Credential::Auth { username, pat } })
+    capture(
+        t,
+        Request {
+            route: Route::Auth,
+            credential: Credential::Auth { username, pat },
+        },
+    )
 }
 fn metadata(t: &mut impl Transport, route: Route, token: &str) -> Captured {
-    capture(t, Request { route, credential: Credential::Bearer(token) })
+    capture(
+        t,
+        Request {
+            route,
+            credential: Credential::Bearer(token),
+        },
+    )
 }
 pub fn list(t: &mut impl Transport, approved: bool, username: &str, pat: &str) -> Value {
     if !approved || !username_ok(username) || !secret(pat) {
@@ -187,7 +203,10 @@ pub mod native {
     const MARKER: &[u8] = b"\nINFRA_DOCKER_STATUS\n";
 
     fn decode(bytes: &[u8], limit: usize) -> Result<HttpReply, Error> {
-        let pos = bytes.windows(MARKER.len()).rposition(|b| b == MARKER).ok_or(Error::Protocol)?;
+        let pos = bytes
+            .windows(MARKER.len())
+            .rposition(|b| b == MARKER)
+            .ok_or(Error::Protocol)?;
         if pos > limit {
             return Err(Error::Oversize);
         }
@@ -195,14 +214,20 @@ pub mod native {
         if tail.len() != 3 || !tail.iter().all(u8::is_ascii_digit) {
             return Err(Error::Protocol);
         }
-        let status = std::str::from_utf8(tail).ok().and_then(|s| s.parse::<u16>().ok()).ok_or(Error::Protocol)?;
+        let status = std::str::from_utf8(tail)
+            .ok()
+            .and_then(|s| s.parse::<u16>().ok())
+            .ok_or(Error::Protocol)?;
         if !(100..=599).contains(&status) {
             return Err(Error::Protocol);
         }
         if (300..=399).contains(&status) {
             return Err(Error::Redirect);
         }
-        Ok(HttpReply {status, body:bytes[..pos].to_vec()})
+        Ok(HttpReply {
+            status,
+            body: bytes[..pos].to_vec(),
+        })
     }
     impl Transport for Curl {
         fn send(&mut self, request: &Request<'_>) -> Result<HttpReply, Error> {
@@ -210,23 +235,56 @@ pub mod native {
             let max = route.limit().to_string();
             let mut cmd = Command::new("/usr/bin/curl");
             cmd.env_clear().args([
-                "--disable","--silent","--globoff","--proto","=https","--noproxy","*",
-                "--request",request.method(),"--connect-timeout","5","--max-time","10",
-                "--retry","0","--max-redirs","0","--max-filesize",&max,
-                "--header","Accept: application/json","--write-out","\nINFRA_DOCKER_STATUS\n%{http_code}",
-                "--url",route.url(),
+                "--disable",
+                "--silent",
+                "--globoff",
+                "--proto",
+                "=https",
+                "--noproxy",
+                "*",
+                "--request",
+                request.method(),
+                "--connect-timeout",
+                "5",
+                "--max-time",
+                "10",
+                "--retry",
+                "0",
+                "--max-redirs",
+                "0",
+                "--max-filesize",
+                &max,
+                "--header",
+                "Accept: application/json",
+                "--write-out",
+                "\nINFRA_DOCKER_STATUS\n%{http_code}",
+                "--url",
+                route.url(),
             ]);
             let input = if route == Route::Auth {
-                cmd.args(["--header","Content-Type: application/json","--data-binary","@-"]);
+                cmd.args([
+                    "--header",
+                    "Content-Type: application/json",
+                    "--data-binary",
+                    "@-",
+                ]);
                 request.auth_body().ok_or(Error::Protocol)?
             } else {
-                let token = request.bearer().filter(|s| secret(s)).ok_or(Error::Protocol)?;
-                cmd.args(["--header","@-"]);
+                let token = request
+                    .bearer()
+                    .filter(|s| secret(s))
+                    .ok_or(Error::Protocol)?;
+                cmd.args(["--header", "@-"]);
                 format!("Authorization: Bearer {token}\n").into_bytes()
             };
-            cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+            cmd.stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null());
             let mut child = cmd.spawn().map_err(|_| Error::Network)?;
-            let sent = child.stdin.take().is_some_and(|mut s| s.write_all(&input).is_ok());
+            let sent = child
+                .stdin
+                .take()
+                .is_some_and(|mut s| s.write_all(&input).is_ok());
             if !sent {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -234,11 +292,18 @@ pub mod native {
             }
             let cap = route.limit() + MARKER.len() + 3;
             let mut bytes = Vec::new();
-            let read = child.stdout.take().is_some_and(|s| s.take((cap + 1) as u64).read_to_end(&mut bytes).is_ok());
+            let read = child
+                .stdout
+                .take()
+                .is_some_and(|s| s.take((cap + 1) as u64).read_to_end(&mut bytes).is_ok());
             if !read || bytes.len() > cap {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err(if read {Error::Oversize} else {Error::Network});
+                return Err(if read {
+                    Error::Oversize
+                } else {
+                    Error::Network
+                });
             }
             let status = child.wait().map_err(|_| Error::Network)?;
             match status.code() {
@@ -254,10 +319,22 @@ pub mod native {
         use super::*;
         #[test]
         fn bounded_native_output_never_follows_redirect() {
-            assert_eq!(decode(b"{}\nINFRA_DOCKER_STATUS\n200", 2).unwrap().body, b"{}");
-            assert!(matches!(decode(b"{}\nINFRA_DOCKER_STATUS\n302",2),Err(Error::Redirect)));
-            assert!(matches!(decode(b"{}\nINFRA_DOCKER_STATUS\n200",1),Err(Error::Oversize)));
-            assert!(matches!(decode(b"{}\nINFRA_DOCKER_STATUS\n200junk",2),Err(Error::Protocol)));
+            assert_eq!(
+                decode(b"{}\nINFRA_DOCKER_STATUS\n200", 2).unwrap().body,
+                b"{}"
+            );
+            assert!(matches!(
+                decode(b"{}\nINFRA_DOCKER_STATUS\n302", 2),
+                Err(Error::Redirect)
+            ));
+            assert!(matches!(
+                decode(b"{}\nINFRA_DOCKER_STATUS\n200", 1),
+                Err(Error::Oversize)
+            ));
+            assert!(matches!(
+                decode(b"{}\nINFRA_DOCKER_STATUS\n200junk", 2),
+                Err(Error::Protocol)
+            ));
         }
     }
 }
@@ -274,72 +351,143 @@ mod tests {
         fn send(&mut self, r: &Request<'_>) -> Result<HttpReply, Error> {
             self.calls.push(r.route());
             if r.route() == Route::Auth {
-                assert_eq!(r.method(),"POST");
-                assert_eq!(r.route().url(),"https://hub.docker.com/v2/auth/token");
-                assert_eq!(serde_json::from_slice::<Value>(&r.auth_body().unwrap()).unwrap(),json!({"identifier":"fixture-user","secret":"fixture-pat"}));
+                assert_eq!(r.method(), "POST");
+                assert_eq!(r.route().url(), "https://hub.docker.com/v2/auth/token");
+                assert_eq!(
+                    serde_json::from_slice::<Value>(&r.auth_body().unwrap()).unwrap(),
+                    json!({"identifier":"fixture-user","secret":"fixture-pat"})
+                );
                 assert!(r.bearer().is_none());
             } else {
-                assert_eq!(r.method(),"GET");
-                assert!(r.route().url().starts_with("https://public-api.docker.com/v0/"));
-                assert_eq!(r.bearer(),Some("fixture-bearer"));
+                assert_eq!(r.method(), "GET");
+                assert!(
+                    r.route()
+                        .url()
+                        .starts_with("https://public-api.docker.com/v0/")
+                );
+                assert_eq!(r.bearer(), Some("fixture-bearer"));
                 assert!(r.auth_body().is_none());
             }
             self.replies.pop_front().expect("unexpected request")
         }
     }
-    fn response(status:u16, body:Value)->Result<HttpReply,Error>{
-        Ok(HttpReply {status,body:body.to_string().into_bytes()})
+    fn response(status: u16, body: Value) -> Result<HttpReply, Error> {
+        Ok(HttpReply {
+            status,
+            body: body.to_string().into_bytes(),
+        })
     }
-    fn mock(replies:Vec<Result<HttpReply,Error>>)->Mock{
-        Mock {replies:replies.into(),calls:vec![]}
+    fn mock(replies: Vec<Result<HttpReply, Error>>) -> Mock {
+        Mock {
+            replies: replies.into(),
+            calls: vec![],
+        }
     }
-    fn token()->Result<HttpReply,Error>{
-        response(200,json!({"access_token":"fixture-bearer"}))
+    fn token() -> Result<HttpReply, Error> {
+        response(200, json!({"access_token":"fixture-bearer"}))
     }
     #[test]
     fn all_list_oracles_match_through_fixed_transport() {
-        let fixture:Value=serde_json::from_str(include_str!("../../../fixtures/migration/docker-wire-parity.json")).unwrap();
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/migration/docker-wire-parity.json"
+        ))
+        .unwrap();
         for c in fixture["lists"].as_array().unwrap() {
-            let rs=c["replies"].as_array().unwrap();
-            let mut t=mock(rs.iter().map(|r|{
-                if r["network"]==true {return Err(Error::Network);}
-                let status=r["status"].as_u64().unwrap() as u16;
-                if r["invalid"]==true {Ok(HttpReply{status,body:b"{".to_vec()})}else{response(status,r["body"].clone())}
-            }).collect());
-            let actual=list(&mut t,c["approved"].as_bool().unwrap(),"fixture-user","fixture-pat");
-            assert_eq!(actual,c["expected"],"{}",c["name"]);
-            assert_eq!(t.calls.len(),rs.len());
+            let rs = c["replies"].as_array().unwrap();
+            let mut t = mock(
+                rs.iter()
+                    .map(|r| {
+                        if r["network"] == true {
+                            return Err(Error::Network);
+                        }
+                        let status = r["status"].as_u64().unwrap() as u16;
+                        if r["invalid"] == true {
+                            Ok(HttpReply {
+                                status,
+                                body: b"{".to_vec(),
+                            })
+                        } else {
+                            response(status, r["body"].clone())
+                        }
+                    })
+                    .collect(),
+            );
+            let actual = list(
+                &mut t,
+                c["approved"].as_bool().unwrap(),
+                "fixture-user",
+                "fixture-pat",
+            );
+            assert_eq!(actual, c["expected"], "{}", c["name"]);
+            assert_eq!(t.calls.len(), rs.len());
             assert!(!actual.to_string().contains("fixture-"));
         }
     }
     #[test]
     fn discovery_fixed_routes_digest_and_partial_evidence() {
-        let spec=json!({"openapi":"3.1.0","paths":{"/v0/sandboxes":{"post":{"requestBody":{},"responses":{"202":{}}}}},"private":"fixture-pat"});
-        let raw=spec.to_string();
-        let mut t=mock(vec![token(),response(200,spec),response(200,json!({"actions":{"sandbox.create":{"served":true,"inputs":["timeout_seconds","on_timeout"]}}})),response(200,json!({"sandboxes":[{"name":"fixture-private","id":"fixture-id"}]}))]);
-        let r=discover(&mut t,true,"fixture-user","fixture-pat");
-        assert_eq!(t.calls,[Route::Auth,Route::OpenApi,Route::Features,Route::List]);
-        assert_eq!(r["endpoints"]["openapi"]["bytes"].as_u64(),Some(raw.len() as u64));
-        assert_eq!(r["endpoints"]["openapi"]["sha256"],format!("{:x}",Sha256::digest(raw.as_bytes())));
-        assert_eq!(r["endpoints"]["features"]["data"]["on_timeout_input"],true);
-        assert_eq!(r["account_identity_verified"],false);
-        assert_eq!(r["live_mutation_allowed"],false);
+        let spec = json!({"openapi":"3.1.0","paths":{"/v0/sandboxes":{"post":{"requestBody":{},"responses":{"202":{}}}}},"private":"fixture-pat"});
+        let raw = spec.to_string();
+        let mut t = mock(vec![
+            token(),
+            response(200, spec),
+            response(
+                200,
+                json!({"actions":{"sandbox.create":{"served":true,"inputs":["timeout_seconds","on_timeout"]}}}),
+            ),
+            response(
+                200,
+                json!({"sandboxes":[{"name":"fixture-private","id":"fixture-id"}]}),
+            ),
+        ]);
+        let r = discover(&mut t, true, "fixture-user", "fixture-pat");
+        assert_eq!(
+            t.calls,
+            [Route::Auth, Route::OpenApi, Route::Features, Route::List]
+        );
+        assert_eq!(
+            r["endpoints"]["openapi"]["bytes"].as_u64(),
+            Some(raw.len() as u64)
+        );
+        assert_eq!(
+            r["endpoints"]["openapi"]["sha256"],
+            format!("{:x}", Sha256::digest(raw.as_bytes()))
+        );
+        assert_eq!(r["endpoints"]["features"]["data"]["on_timeout_input"], true);
+        assert_eq!(r["account_identity_verified"], false);
+        assert_eq!(r["live_mutation_allowed"], false);
         assert!(!r.to_string().contains("fixture-"));
     }
     #[test]
     fn blocked_auth_oversize_redirect_and_failure_never_retry() {
-        let mut t=mock(vec![]);
-        assert_eq!(discover(&mut t,false,"fixture-user","fixture-pat")["status"],"blocked");
-        assert_eq!(discover(&mut t,true,"fixture-user","bad\nheader")["status"],"blocked");
+        let mut t = mock(vec![]);
+        assert_eq!(
+            discover(&mut t, false, "fixture-user", "fixture-pat")["status"],
+            "blocked"
+        );
+        assert_eq!(
+            discover(&mut t, true, "fixture-user", "bad\nheader")["status"],
+            "blocked"
+        );
         assert!(t.calls.is_empty());
-        let mut t=mock(vec![response(403,json!({}))]);
-        assert_eq!(discover(&mut t,true,"fixture-user","fixture-pat")["status"],"blocked");
-        assert_eq!(t.calls.len(),1);
-        let mut t=mock(vec![token(),response(302,json!({})),Ok(HttpReply{status:200,body:vec![b' ';Route::Features.limit()+1]}),Err(Error::Timeout)]);
-        let r=discover(&mut t,true,"fixture-user","fixture-pat");
-        assert_eq!(t.calls.len(),4);
-        for k in ["openapi","features","identity_evidence"]{
-            assert_eq!(r["endpoints"][k]["status"],"invalid_or_network_error");
+        let mut t = mock(vec![response(403, json!({}))]);
+        assert_eq!(
+            discover(&mut t, true, "fixture-user", "fixture-pat")["status"],
+            "blocked"
+        );
+        assert_eq!(t.calls.len(), 1);
+        let mut t = mock(vec![
+            token(),
+            response(302, json!({})),
+            Ok(HttpReply {
+                status: 200,
+                body: vec![b' '; Route::Features.limit() + 1],
+            }),
+            Err(Error::Timeout),
+        ]);
+        let r = discover(&mut t, true, "fixture-user", "fixture-pat");
+        assert_eq!(t.calls.len(), 4);
+        for k in ["openapi", "features", "identity_evidence"] {
+            assert_eq!(r["endpoints"][k]["status"], "invalid_or_network_error");
             assert!(r["endpoints"][k]["data"].is_null());
         }
     }

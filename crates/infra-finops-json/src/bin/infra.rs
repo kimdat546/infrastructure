@@ -71,9 +71,10 @@ fn main() -> ExitCode {
                 print_report(&r, !r["error"].is_null())
             } else {
                 let r = discover(&mut Curl, true, &username, &pat);
-                let partial = r["status"] != "partial" || ["openapi", "features", "identity_evidence"]
-                    .iter()
-                    .any(|k| r["endpoints"][*k]["status"] != "observed");
+                let partial = r["status"] != "partial"
+                    || ["openapi", "features", "identity_evidence"]
+                        .iter()
+                        .any(|k| r["endpoints"][*k]["status"] != "observed");
                 print_report(&r, partial)
             }
         }
@@ -88,7 +89,9 @@ fn main() -> ExitCode {
         println!(
             "infra finops github|cloudflare|collect --live    Read-only; prior approval required"
         );
-        println!("infra docker list --approved-list | discover --approved-read    Prior owner approval required");
+        println!(
+            "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
+        );
         ExitCode::SUCCESS
     } else {
         eprintln!("No network requests made. Use infra --help.");
