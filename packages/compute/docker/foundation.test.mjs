@@ -31,6 +31,12 @@ async function checks(){
  assert(!assessLifecycle({ownedId:"a",observedId:"a",state:"stopped"}).cleanup_verified,"stop not deletion");
  assert(!assessLifecycle({ownedId:"a",observedId:"a",state:"running",providerTtlVerified:true,deadlinePassed:true}).cleanup_verified,"timeout not cleanup");
  assert(assessLifecycle({ownedId:"a",observedId:"a",state:"absent",confirmedAbsent:true}).cleanup_verified,"verified absence");
+ const page=await run([{status:200,body:{access_token:bearer}},{status:200,body:{sandboxes:[{id:"private-id"}],total_count:2,next_page_cursor:"private-cursor"}}]);
+ assert(page.report.auth_http_status===200&&page.report.http_status===200&&page.report.stage==="list","auth and list status separate");
+ assert(page.report.inventory.reported_total_count===2&&page.report.inventory.next_cursor_present===true&&!page.report.inventory.complete,"pagination evidence only");
+ assert(!JSON.stringify(page.report).includes("private-id")&&!JSON.stringify(page.report).includes("private-cursor")&&page.calls.length===2,"no identifier or cursor leakage, no next-page request");
+ const denyList=await run([{status:200,body:{access_token:bearer}},{status:403}]);assert(denyList.report.auth_http_status===200&&denyList.report.http_status===403&&denyList.report.stage==="list","list denial distinct from auth denial");
+ const weird=await run([{status:200,body:{access_token:bearer}},{status:200,body:{private_key:pat}}]);assert(weird.report.diagnostic.body_type==="object"&&!JSON.stringify(weird.report).includes(pat)&&!JSON.stringify(weird.report).includes("private_key"),"shape diagnostics allowlisted");
  return passed;
 }
 test("Docker foundation mock checks",async()=>console.log((await checks()).join("\n")));

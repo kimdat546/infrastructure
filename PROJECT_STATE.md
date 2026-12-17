@@ -11,7 +11,7 @@ As of 2026-12-17. Phase 3 Compute Bridge foundation; Phase 2 billing partial. No
 | VPS | Owner-reported | Need sanitized system/container snapshot |
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
-| Docker Sandbox | Offline foundation | Auth/list adapter and planning guards; no live connection; execution disabled |
+| Docker Sandbox | Probe prepared | Owner reports both secrets saved; inert metadata-only test; no live connection; execution disabled |
 | GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; GH_BILLING_TOKEN received in second probe; usage and summary both 403 |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
@@ -38,3 +38,6 @@ Owner approved one run only. Run 50015800381 attempt 1, timeout 3 minutes; 20 se
 
 Phase 3 foundation (2026-12-17): Docker v0 auth/list-only adapter and pure cost/lifecycle guards; no create/exec/stop/delete, no token or live call. Proposed 30-minute work/60-minute provider TTL, $0.50 estimated cap, policy disabled. Credit $185.35 historical; eligibility, expiry and features unknown. Cloudflare wrapper patch offline; inner row schema/count semantics unverified. GitHub 403 documentation conflict and sanitized diagnostics; root cause unknown. See packages/compute/docker/README.md and runbooks/GITHUB_BILLING_403.md. Next: eligible account verification, scoped token, separately approved list-only probe. No workflow or resource creation.
 Offline JS mock assertions passed: {"cloudflare":22,"github":18,"docker":24}. Native Node wrappers not executed for this revision.
+
+2026-12-17 Docker connection preparation: owner reports DOCKER_SANDBOX_USERNAME and DOCKER_SANDBOX_PAT saved with Cloud Sandboxes access. Not independently verified. Inert manual template at templates/workflows/docker-list-read.yml.disabled; no active workflow, no Docker requests. Auth/list status and bounded pagination/shape diagnostics added; still no account identity, active count, credit or full inventory inference. Execution disabled. Next gate: refresh GitHub quota/budget, separate owner approval for one metadata-only probe; confirm Docker promo expiry before any compute. No resources or costs initiated.
+Docker mock assertions passed in offline JS harness: 29. Native Node wrapper not run in this revision.

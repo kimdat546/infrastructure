@@ -1,0 +1,37 @@
+# INERT TEMPLATE. Never install or dispatch without separate owner approval
+# and fresh GitHub quota / budget evidence. Replace review placeholders first.
+name: Docker metadata-only probe
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPROVE_LIST_ONLY after owner review"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: docker-list-only-probe
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: ${{ inputs.confirm == 'APPROVE_LIST_ONLY' && github.run_attempt == 1 && github.ref == 'refs/heads/REPLACE_WITH_APPROVED_BRANCH' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout exact reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: REPLACE_WITH_REVIEWED_SOURCE_COMMIT
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Native offline tests
+        run: |
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+          node --test packages/compute/docker/foundation.test.mjs
+          python3 scripts/validate_inventory.py
+      - name: Docker metadata only
+        env:
+          DOCKER_SANDBOX_USERNAME: ${{ secrets.DOCKER_SANDBOX_USERNAME }}
+          DOCKER_SANDBOX_PAT: ${{ secrets.DOCKER_SANDBOX_PAT }}
+        run: node packages/compute/docker/cli.mjs --approved-list
