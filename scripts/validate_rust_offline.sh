@@ -6,6 +6,12 @@ cd "$(dirname "$0")/.."
 command -v cargo >/dev/null || { printf '%s\n' 'RUST_CHECK=NOT_RUN_CARGO_MISSING'; exit 1; }
 command -v rustc >/dev/null
 export CARGO_NET_OFFLINE=true
+# The maintained repository must remain free of legacy handwritten JS/Python.
+legacy=$(git ls-files -- '*.js' '*.mjs' '*.cjs' '*.py')
+if [ -n "$legacy" ]; then
+  printf '%s\n' 'LEGACY_SOURCE_PRESENT'
+  exit 1
+fi
 rustc --version
 cargo --version
 cargo check --workspace --locked --offline
