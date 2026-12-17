@@ -10,6 +10,7 @@ rustc --version
 cargo --version
 cargo check --workspace --locked --offline
 cargo test --workspace --locked --offline
+cargo run --locked --offline -q -p infra-finops-json --bin infra -- inventory validate
 # Formatting/lint/wasm are independent validation gates, not silent successes.
 status=0
 cargo fmt --all --check || status=1

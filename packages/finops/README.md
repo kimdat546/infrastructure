@@ -6,7 +6,7 @@ Run offline from repository root with Node 22+:
 
 ```sh
 node --test packages/finops/cloudflare/collector.test.mjs packages/finops/github/collector.test.mjs packages/finops/collector.test.mjs
-python3 scripts/validate_inventory.py
+cargo run --locked --offline -p infra-finops-json --bin infra -- inventory validate
 ```
 
 New tests: 16 GitHub mock assertions, 6 combined mock assertions executed in authoring JS runtime; existing Cloudflare suite unchanged (14 previously passed there). Native Node suite and Python validator passed in first live probe for the earlier revision. Current revision requires revalidation. Combined tests inject mock provider collectors.

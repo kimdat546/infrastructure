@@ -29,7 +29,8 @@ jobs:
         run: |
           node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
           node --test packages/compute/docker/foundation.test.mjs
-          python3 scripts/validate_inventory.py
+          cargo fetch --locked
+          cargo run --locked --offline -q -p infra-finops-json --bin infra -- inventory validate
       - name: Docker metadata only
         env:
           DOCKER_SANDBOX_USERNAME: ${{ secrets.DOCKER_SANDBOX_USERNAME }}

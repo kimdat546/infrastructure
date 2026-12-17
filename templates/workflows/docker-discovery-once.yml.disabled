@@ -1,3 +1,5 @@
+# HISTORICAL PINNED TEMPLATE: Python command exists only in its immutable checkout.
+# Superseded by future Rust Docker migration; do not activate this historical template.
 # INERT. Do not install until fresh quota and $0 Actions hard-stop evidence
 # satisfy the owner's conditional approval. Replace parent placeholder only
 # after checking the dedicated test branch. Do not reset/reuse that branch.
