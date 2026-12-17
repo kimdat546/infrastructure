@@ -15,3 +15,11 @@ for(const [name,patch] of Object.entries({wrong_issuer:{iss:'https://other.cloud
 for(const [name,patch] of Object.entries({algorithm:{alg:'none'},wrong_type:{typ:'at+jwt'},remote_key:{jku:'https://other.example'},unknown_kid:{kid:'other'}}))test('reject '+name,async()=>assert.equal(await verifyAccessAssertion(await sign(claims,{...header,...patch}),cfg,now),null));
 test('reject altered token and opaque bearer',async()=>{const t=await sign();const [h,p,s]=t.split('.');assert.equal(await verifyAccessAssertion(h+'.'+b64({...claims,sub:'forged'})+'.'+s,cfg,now),null);assert.equal(await verifyAccessAssertion('Bearer opaque',cfg,now),null);});
 test('reject missing config, duplicate key, private key',async()=>{const t=await sign();assert.equal(await verifyAccessAssertion(t,{},now),null);assert.equal(await verifyAccessAssertion(t,{...cfg,jwks:{keys:[jwk,jwk]}},now),null);assert.equal(await verifyAccessAssertion(t,{...cfg,jwks:{keys:[{...jwk,d:'x'}]}},now),null);});
+
+import {diagnoseAccessAssertion} from './access-verify.mjs';
+test('diagnostic uses fixed reason codes and retains denial',async()=>{
+ const token=await sign(); const [h,p,s]=token.split('.');
+ const cases=[[token,{...cfg,jwks:null},'configuration_or_jwks'],[null,cfg,'assertion_size_or_missing'],['opaque',cfg,'assertion_format'],[await sign(claims,{...header,alg:'none'}),cfg,'header_policy'],[await sign(claims,{...header,kid:'unknown'}),cfg,'key_selection'],[token,{...cfg,jwks:{keys:[{...jwk,d:'private'}]}},'key_policy'],[token,{...cfg,jwks:{keys:[{...jwk,e:'AA'}]}},'key_parameters'],[h+'.'+b64({...claims,sub:'forged'})+'.'+s,cfg,'signature'],[await sign({...claims,email:'other@example.test'}),cfg,'identity_claims'],[await sign({...claims,exp:now}),cfg,'time_claims'],['!.!.!',cfg,'parse_or_crypto']];
+ for(const [t,c,reason] of cases){assert.deepEqual(await diagnoseAccessAssertion(t,c,now),{identity:null,reason});assert.equal(await verifyAccessAssertion(t,c,now),null);}
+ assert.deepEqual(await diagnoseAccessAssertion(token,cfg,now),{identity:{subject:cfg.ownerEmail,scopes:['infra:read']},reason:null});
+});
