@@ -31,11 +31,11 @@ export async function discover({username,pat,approvedReadOnly=false}={}, {fetche
  const report={status:'blocked',auth_http_status:null,endpoints:{},account_identity_verified:false,live_mutation_allowed:false};
  if(approvedReadOnly!==true||typeof username!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/.test(username)||!secret(pat))return report;
  let token;
- try{const r=await fetcher(AUTH,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifier:username,secret:pat}),signal:signalFactory()});report.auth_http_status=r.status;if(!r.ok){await r.body?.cancel();return report}token=(await bounded(r,65536)).data?.access_token;if(!secret(token))return report}catch{return report}
+ try{const r=await fetcher(AUTH,{method:'POST',redirect:'manual',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({identifier:username,secret:pat}),signal:signalFactory()});report.auth_http_status=r.status;if(r.status!==200||r.redirected){await r.body?.cancel();return report}token=(await bounded(r,65536)).data?.access_token;if(!secret(token))return report}catch{return report}
  report.status='partial';
  for(const [key,path,limit] of targets){
   const e={http_status:null,status:'unavailable',data:null};report.endpoints[key]=e;
-  try{const r=await fetcher(BASE+path,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:signalFactory()});e.http_status=r.status;if(!r.ok){await r.body?.cancel();continue}const b=await bounded(r,limit);e.data=summarize(key,b.data);e.status='observed';if(key==='openapi'){e.sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b.bytes)),x=>x.toString(16).padStart(2,'0')).join('');e.bytes=b.bytes.length}}catch{e.data=null;e.status='invalid_or_network_error'}
+  try{const r=await fetcher(BASE+path,{method:'GET',redirect:'manual',headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:signalFactory()});e.http_status=r.status;if(r.status!==200||r.redirected){await r.body?.cancel();continue}const b=await bounded(r,limit);e.data=summarize(key,b.data);e.status='observed';if(key==='openapi'){e.sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b.bytes)),x=>x.toString(16).padStart(2,'0')).join('');e.bytes=b.bytes.length}}catch{e.data=null;e.status='invalid_or_network_error'}
  }
  return report;
 }
