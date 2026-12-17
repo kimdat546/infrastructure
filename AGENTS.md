@@ -14,3 +14,6 @@ At session start read PROJECT_STATE.md, MEMORY.md, policies/*.json and relevant 
 
 ## Session handoff
 Update PROJECT_STATE.md and CHANGELOG.md through a reviewable commit. Mark facts as observed API, owner snapshot, proposed or unknown, with date and source. Record successful tests and failures separately. Do not mark a planned action complete before verification.
+
+## Architecture and UI direction
+Read docs/adr/0001-rust-first.md and DESIGN.md for new implementation. Preserve JS behavior and every safety gate during migration; never treat an ADR as live authorization. Keep Rust core platform independent. Do not install dependencies or cut over without validation. Follow the custom tactile design system for dashboard work, not generic template styling.

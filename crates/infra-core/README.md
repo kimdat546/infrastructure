@@ -1,0 +1,3 @@
+# R1 pure core scaffold
+
+No dependencies or provider I/O. Rust 2024 edition, minimum 1.85 (not a claim about latest stable); exact toolchain pin and generated Cargo.lock pending a real toolchain. Do not handcraft a lockfile. Test when a trusted local Rust toolchain is available: `cargo test --workspace --offline`. Then `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --offline -- -D warnings`, and `cargo check -p infra-core --target wasm32-unknown-unknown --offline` if target installed. Record actual compiler version and generated lockfile before cutover. No native compile or test executed yet. No migration of collectors, journal or lifecycle in this scaffold. Keep JS authoritative as reference only; all real execution disabled.

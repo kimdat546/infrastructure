@@ -15,3 +15,6 @@ Architecture: Cloudflare first for compatible web workloads; GitHub for source a
 This repository is not a live dashboard, remote shell, secret vault or permission boundary. Access to a GitHub repository does not imply access to the tailnet or to billing. No cloud resources, runners, agents, deployment hooks or scheduled jobs are created in Phase 1.
 
 All snapshots are dated; unknown is not zero. Keep inventory sanitized and verify freshness before a decision. See [CHANGELOG.md](CHANGELOG.md).
+
+## Architecture and design decisions
+[ADR 0001 — Rust-first](docs/adr/0001-rust-first.md) · [Design system](DESIGN.md) · [Rust migration](runbooks/RUST_MIGRATION.md). Existing JS reference remains intact; Rust scaffold pending compile/test. Dashboard is planned only.

@@ -66,7 +66,7 @@
       "web-box"
     ],
     "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
-    "next_gate": "Owner conditional approval for one Phase 3E probe received; fresh quota and budget evidence required before activation. No mutation or compute authorization.",
+    "next_gate": "Phase R migration parity and fresh quota plus reviewed Rust probe approval before any Phase 3E activation. Previous JS template inert; no mutation or compute authorization.",
     "lifecycle": {
       "state_machine": "simulation_only",
       "live_transport": false,
@@ -108,7 +108,8 @@
       "template": "templates/workflows/docker-discovery-once.yml.disabled",
       "workflow_runs_started": 0,
       "report": "reports/compute/2026-12-17-phase3e-preflight.json",
-      "live_tested": false
+      "live_tested": false,
+      "migration_hold": true
     }
   },
   "service": "Docker Agentic Platform",

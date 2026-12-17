@@ -55,6 +55,12 @@
       "automatic_takeover": false,
       "require_fenced_single_writer": true,
       "require_provider_hard_stop": true
+    },
+    "rust_migration": {
+      "execution_enabled": false,
+      "phase3e_activation_paused": true,
+      "require_behavioral_parity": true,
+      "require_reviewed_rust_probe_approval": true
     }
   },
   "thinkpad": {
