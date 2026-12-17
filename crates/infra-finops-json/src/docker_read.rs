@@ -476,7 +476,10 @@ mod tests {
         assert_eq!(r["endpoints"]["openapi"]["http_status"], 403);
         assert_eq!(r["endpoints"]["openapi"]["status"], "unavailable");
         assert!(r["endpoints"]["features"]["data"]["on_timeout_input"].is_null());
-        assert_eq!(r["endpoints"]["identity_evidence"]["data"]["all_three_match"], true);
+        assert_eq!(
+            r["endpoints"]["identity_evidence"]["data"]["all_three_match"],
+            true
+        );
         assert_eq!(r["account_identity_verified"], false);
         assert_eq!(r["live_mutation_allowed"], false);
     }
