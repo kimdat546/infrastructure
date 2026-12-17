@@ -1,7 +1,10 @@
 //! Fixed read-only route plan and typed summary, no HTTP sender or credentials.
 pub const PROTECTED_NAMES: [&str; 3] = ["mono-reset-log", "mono-settings-parity", "web-box"];
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method { AuthPost, Get }
+pub enum Method {
+    AuthPost,
+    Get,
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequestSpec {
     pub method: Method,
@@ -9,10 +12,26 @@ pub struct RequestSpec {
     pub limit_bytes: usize,
 }
 pub const REQUESTS: [RequestSpec; 4] = [
-    RequestSpec { method: Method::AuthPost, url: "https://hub.docker.com/v2/auth/token", limit_bytes: 65536 },
-    RequestSpec { method: Method::Get, url: "https://public-api.docker.com/v0/openapi", limit_bytes: 8388608 },
-    RequestSpec { method: Method::Get, url: "https://public-api.docker.com/v0/features", limit_bytes: 1048576 },
-    RequestSpec { method: Method::Get, url: "https://public-api.docker.com/v0/sandboxes", limit_bytes: 1048576 },
+    RequestSpec {
+        method: Method::AuthPost,
+        url: "https://hub.docker.com/v2/auth/token",
+        limit_bytes: 65536,
+    },
+    RequestSpec {
+        method: Method::Get,
+        url: "https://public-api.docker.com/v0/openapi",
+        limit_bytes: 8388608,
+    },
+    RequestSpec {
+        method: Method::Get,
+        url: "https://public-api.docker.com/v0/features",
+        limit_bytes: 1048576,
+    },
+    RequestSpec {
+        method: Method::Get,
+        url: "https://public-api.docker.com/v0/sandboxes",
+        limit_bytes: 1048576,
+    },
 ];
 pub const TIMEOUT_SECONDS: u64 = 10;
 pub fn request_plan(approved_read_only: bool) -> Option<&'static [RequestSpec; 4]> {
@@ -32,11 +51,22 @@ pub struct InventorySummary {
     pub account_identity_verified: bool,
 }
 pub fn summarize_inventory(rows: &[SandboxNames<'_>]) -> InventorySummary {
-    let matches = PROTECTED_NAMES.iter().filter(|&&name| {
-        rows.iter().filter(|row| row.name == Some(name) || row.display_name == Some(name)).count() == 1
-    }).count();
-    InventorySummary { returned_count: rows.len(), protected_names_match_count: matches,
-        all_three_match: matches == 3, complete: false, account_identity_verified: false }
+    let matches = PROTECTED_NAMES
+        .iter()
+        .filter(|&&name| {
+            rows.iter()
+                .filter(|row| row.name == Some(name) || row.display_name == Some(name))
+                .count()
+                == 1
+        })
+        .count();
+    InventorySummary {
+        returned_count: rows.len(),
+        protected_names_match_count: matches,
+        all_three_match: matches == 3,
+        complete: false,
+        account_identity_verified: false,
+    }
 }
 #[derive(Debug, PartialEq, Eq)]
 pub struct HostFeatures {
@@ -47,9 +77,13 @@ pub struct HostFeatures {
     pub ttl_delete_verified: bool,
 }
 pub fn summarize_features(served: Option<bool>, inputs: Option<&[&str]>) -> HostFeatures {
-    HostFeatures { create_served: served, timeout_input: inputs.map(|a| a.contains(&"timeout_seconds")),
+    HostFeatures {
+        create_served: served,
+        timeout_input: inputs.map(|a| a.contains(&"timeout_seconds")),
         on_timeout_input: inputs.map(|a| a.contains(&"on_timeout")),
-        account_permission_verified: false, ttl_delete_verified: false }
+        account_permission_verified: false,
+        ttl_delete_verified: false,
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -66,7 +100,10 @@ mod tests {
     }
     #[test]
     fn names_are_not_identity() {
-        let rows = PROTECTED_NAMES.map(|n| SandboxNames { name: Some(n), display_name: None });
+        let rows = PROTECTED_NAMES.map(|n| SandboxNames {
+            name: Some(n),
+            display_name: None,
+        });
         let result = summarize_inventory(&rows);
         assert!(result.all_three_match);
         assert!(!result.account_identity_verified);
