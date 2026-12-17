@@ -1,1 +1,2998 @@
-{"cases":[]}
+{
+  "source": "Independent legacy MCP Worker synthetic request/response cases; no network",
+  "cases": [
+    {
+      "name": "oauth_initialize",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {
+              "tools": {
+                "listChanged": false
+              }
+            },
+            "serverInfo": {
+              "name": "infrastructure-mcp",
+              "version": "0.1.0"
+            }
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_notification",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 202,
+        "headers": {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_ping",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {}
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_tools",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "tools": [
+              {
+                "name": "get_system_status",
+                "description": "Read development builder configuration; execution remains disabled.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": false
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": [
+                      "infra:read"
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "docker_discovery_summary",
+                "description": "Read sanitized Docker API capability and inventory counts when explicitly enabled; never mutate a sandbox.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": true
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": [
+                      "infra:read"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_status",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "service": "infrastructure-mcp",
+                  "mode": "read_only",
+                  "execution_enabled": false,
+                  "development_builder": "large",
+                  "credit_reserve_microusd": 570000,
+                  "credit_balance_microusd": null
+                }
+              }
+            ],
+            "isError": false
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_disabled_discovery",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"docker_discovery_summary\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "error": "discovery_disabled",
+                  "execution_enabled": false
+                }
+              }
+            ],
+            "isError": true
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_write_denied",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"create_builder\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_caller_identity_denied",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\",\"arguments\":{\"subject\":\"fixture-owner\"}}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_unknown_param",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\",\"subject\":\"fixture-owner\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_bad_list_params",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":\"x\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_bad_init_params",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_invalid_rpc",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "[]",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_invalid_json",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32700,
+            "message": "Parse error"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_unknown_method",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"exec\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32601,
+            "message": "Method not found"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_wrong_origin",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "origin": "https://other.example"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ",
+        "origin": "https://other.example"
+      },
+      "expected": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "forbidden"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_wrong_host",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://other.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "forbidden"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_query",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp?x=y",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_found"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_wrong_path",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/other",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_found"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_get",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "GET",
+      "target": "https://resource.example/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 405,
+        "headers": {
+          "allow": "POST",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_delete",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "DELETE",
+      "target": "https://resource.example/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 405,
+        "headers": {
+          "allow": "POST",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_session",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-session-id": "fixture"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ",
+        "mcp-session-id": "fixture"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "sessions_unsupported"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_wrong_version",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-protocol-version": "other"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "other",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unsupported_protocol"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_missing_version",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-protocol-version": null
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "protocol_header_required"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_bad_media",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "content-type": "text/plain"
+      },
+      "headers": {
+        "content-type": "text/plain",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unsupported_media"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_bad_accept",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "accept": "application/json"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 406,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_acceptable"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_body_limit",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 413,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "too_large"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_length_limit",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "content-length": "16385"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ",
+        "content-length": "16385"
+      },
+      "expected": {
+        "status": 413,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "too_large"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_missing_auth",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "no_auth": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer resource_metadata=\"https://resource.example/.well-known/oauth-protected-resource/mcp\", scope=\"infra:read\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_wrong_owner",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "owner": "other@example.test",
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer resource_metadata=\"https://resource.example/.well-known/oauth-protected-resource/mcp\", scope=\"infra:read\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_disabled",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": false,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 503,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_configured"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_metadata",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "GET",
+      "target": "https://resource.example/.well-known/oauth-protected-resource/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "no_auth": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "resource": "https://resource.example/mcp",
+          "authorization_servers": [
+            "https://issuer.example/"
+          ],
+          "scopes_supported": [
+            "infra:read"
+          ],
+          "bearer_methods_supported": [
+            "header"
+          ]
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "oauth_missing_id",
+      "mode": "oauth",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "authorization": "Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6ImF0K2p3dCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLyIsImF1ZCI6Imh0dHBzOi8vcmVzb3VyY2UuZXhhbXBsZS9tY3AiLCJzdWIiOiJmaXh0dXJlLW93bmVyIiwiY2xpZW50X2lkIjoiZml4dHVyZS1jbGllbnQiLCJqdGkiOiJmaXh0dXJlLWlkIiwiaWF0Ijo5OTk5MCwiZXhwIjoxMDAzMDAsInNjb3BlIjoiaW5mcmE6cmVhZCBpbmZyYTp3cml0ZSJ9.TX65SgREoISJdCZmo87MACs-IW3slR4hjmhF0GNCF2dSCgY93MY6PPuoJMv2xgbyeTvQOvCsO__2r_-6irKsX4Vu0nO3MiDMh5Tj7EIt_xPbTqkj1sdYUjyYWTG8COBOqy2dCPx632i8GkuJSmQyiBxENa3WXN9gH05sfgEuKwRj9bUYrmXB9HeF4UtiIXPUQQec9eUXz1dPpD4NsybAzE6B5bo7jZO9_Z7xTeHgQBThFaoHYEckbb4P87sTr0q9u5ZwOrCUc8TQfejVbE4XjX92sUMqXHvQHRkb769hD8i53IFL4LOgZuRqycvcMF5xz0r_KKllKgfq7589mGmWJQ"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_initialize",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {
+              "tools": {
+                "listChanged": false
+              }
+            },
+            "serverInfo": {
+              "name": "infrastructure-mcp",
+              "version": "0.1.0"
+            }
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_notification",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 202,
+        "headers": {
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_ping",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {}
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_tools",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "tools": [
+              {
+                "name": "get_system_status",
+                "description": "Read development builder configuration; execution remains disabled.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": false
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              },
+              {
+                "name": "docker_discovery_summary",
+                "description": "Read sanitized Docker API capability and inventory counts when explicitly enabled; never mutate a sandbox.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": true
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_status",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "service": "infrastructure-mcp",
+                  "mode": "read_only",
+                  "execution_enabled": false,
+                  "development_builder": "large",
+                  "credit_reserve_microusd": 570000,
+                  "credit_balance_microusd": null
+                }
+              }
+            ],
+            "isError": false
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_disabled_discovery",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"docker_discovery_summary\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "error": "discovery_disabled",
+                  "execution_enabled": false
+                }
+              }
+            ],
+            "isError": true
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_write_denied",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"create_builder\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_caller_identity_denied",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\",\"arguments\":{\"subject\":\"fixture-owner\"}}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_unknown_param",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"get_system_status\",\"subject\":\"fixture-owner\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_bad_list_params",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":\"x\"}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_bad_init_params",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32602,
+            "message": "Invalid params"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_invalid_rpc",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "[]",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_invalid_json",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32700,
+            "message": "Parse error"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_unknown_method",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"exec\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "error": {
+            "code": -32601,
+            "message": "Method not found"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_wrong_origin",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "origin": "https://other.example"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg",
+        "origin": "https://other.example"
+      },
+      "expected": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "forbidden"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_wrong_host",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://other.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 403,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "forbidden"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_query",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp?x=y",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_found"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_wrong_path",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/other",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_found"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_get",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "GET",
+      "target": "https://resource.example/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 405,
+        "headers": {
+          "allow": "POST",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_delete",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "DELETE",
+      "target": "https://resource.example/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 405,
+        "headers": {
+          "allow": "POST",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff"
+        },
+        "body": null,
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_session",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-session-id": "fixture"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg",
+        "mcp-session-id": "fixture"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "sessions_unsupported"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_wrong_version",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-protocol-version": "other"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "other",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unsupported_protocol"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_missing_version",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "mcp-protocol-version": null
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "protocol_header_required"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_bad_media",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "content-type": "text/plain"
+      },
+      "headers": {
+        "content-type": "text/plain",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 415,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unsupported_media"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_bad_accept",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "accept": "application/json"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 406,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_acceptable"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_body_limit",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 413,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "too_large"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_length_limit",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "header_patch": {
+        "content-length": "16385"
+      },
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg",
+        "content-length": "16385"
+      },
+      "expected": {
+        "status": 413,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "too_large"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_missing_auth",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "no_auth": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_wrong_owner",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "owner": "other@example.test",
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_disabled",
+      "mode": "access",
+      "profile": "read",
+      "enabled": false,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 503,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_configured"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_metadata",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "GET",
+      "target": "https://resource.example/.well-known/oauth-protected-resource/mcp",
+      "body": null,
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "no_auth": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25"
+      },
+      "expected": {
+        "status": 404,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "not_found"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_missing_id",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"method\":\"ping\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 400,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Invalid Request"
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_remote_ok",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": true,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "tools": [
+              {
+                "name": "get_system_status",
+                "description": "Read development builder configuration; execution remains disabled.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": false
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              },
+              {
+                "name": "docker_discovery_summary",
+                "description": "Read sanitized Docker API capability and inventory counts when explicitly enabled; never mutate a sandbox.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": true
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 1,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_remote_failure",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": true,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "jwks_failure": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 1,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_remote_missing",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": true,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "no_auth": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_discovery_ok",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"docker_discovery_summary\"}}",
+      "remote": false,
+      "docker_read": true,
+      "docker_discovery": true,
+      "credentials": true,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "status": "partial",
+                  "auth_http_status": 200,
+                  "endpoints": {
+                    "openapi": {
+                      "status": "observed",
+                      "http_status": 200
+                    },
+                    "features": {
+                      "status": "observed",
+                      "http_status": 200
+                    },
+                    "identity_evidence": {
+                      "status": "observed",
+                      "http_status": 200
+                    }
+                  },
+                  "returned_count": 1,
+                  "complete": false,
+                  "account_identity_verified": false,
+                  "ttl_verified": false,
+                  "execution_enabled": false
+                }
+              }
+            ],
+            "isError": false
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 1
+    },
+    {
+      "name": "access_discovery_missing_credentials",
+      "mode": "access",
+      "profile": "read",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"docker_discovery_summary\"}}",
+      "remote": false,
+      "docker_read": true,
+      "docker_discovery": true,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "error": "credential_unconfigured"
+                }
+              }
+            ],
+            "isError": true
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_baseline_tools",
+      "mode": "access",
+      "profile": "baseline",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "tools": [
+              {
+                "name": "get_system_status",
+                "description": "Read development builder configuration; execution remains disabled.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": false
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              },
+              {
+                "name": "docker_discovery_summary",
+                "description": "Report that Docker discovery is disabled in this transport candidate.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                },
+                "annotations": {
+                  "readOnlyHint": true,
+                  "destructiveHint": false,
+                  "openWorldHint": false
+                },
+                "securitySchemes": [
+                  {
+                    "type": "oauth2",
+                    "scopes": []
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_baseline_disabled",
+      "mode": "access",
+      "profile": "baseline",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"docker_discovery_summary\"}}",
+      "remote": false,
+      "docker_read": true,
+      "docker_discovery": true,
+      "credentials": true,
+      "diagnostics": false,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "error": "discovery_disabled",
+                  "execution_enabled": false
+                }
+              }
+            ],
+            "isError": true
+          }
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_diagnostic_wrong_owner",
+      "mode": "access",
+      "profile": "diagnostic",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": true,
+      "owner": "other@example.test",
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": "identity_claims"
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_diagnostic_disabled",
+      "mode": "access",
+      "profile": "diagnostic",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": false,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": false,
+      "owner": "other@example.test",
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": null
+      },
+      "jwks_calls": 0,
+      "discovery_calls": 0
+    },
+    {
+      "name": "access_diagnostic_remote_failure",
+      "mode": "access",
+      "profile": "diagnostic",
+      "enabled": true,
+      "method": "POST",
+      "target": "https://resource.example/mcp",
+      "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}",
+      "remote": true,
+      "docker_read": false,
+      "docker_discovery": false,
+      "credentials": false,
+      "diagnostics": true,
+      "jwks_failure": true,
+      "headers": {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "cf-access-jwt-assertion": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6ImZpeHR1cmUta2V5In0.eyJpc3MiOiJodHRwczovL2ZpeHR1cmUuY2xvdWRmbGFyZWFjY2Vzcy5jb20iLCJhdWQiOlsiYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYSJdLCJlbWFpbCI6ImZpeHR1cmVAZXhhbXBsZS50ZXN0Iiwic3ViIjoiZml4dHVyZS1pZCIsInR5cGUiOiJhcHAiLCJpYXQiOjk5OTkwLCJuYmYiOjk5OTkwLCJleHAiOjEwMDMwMH0.MrIaG2Si4FIkK9XLJSAZPO3yxIUqKOU-o315Qmx5gJjTgP7iKA4N0Azc9FEpRCi6JjLZwaThmKMDtZKGvjlKvB277S6s1Y-ssvFF3m-kM1tgn-fchIogSquL8oFPaRVFWmyv3n-R38CqCnsW84fcedn6P36GcdYtsPDUIXUWkmIP46LsmzWAaW_7ODOTjbI86eJKWmzXIwX5DX9rlT8RdsdIDkf2Mqo3QikVcJcSkdCmCbPs-m19tFnDqVoJxWjvY3KHFa8wtbCqTfwpYdUIJfuGOAsaYHDejmoS4AtXe5l8LE1O_s3g9cJHSuvBjeqIjrm2Nmeuez30aXRtu9_5fg"
+      },
+      "expected": {
+        "status": 401,
+        "headers": {
+          "cache-control": "no-store",
+          "content-type": "application/json; charset=utf-8",
+          "www-authenticate": "Bearer error=\"invalid_token\"",
+          "x-content-type-options": "nosniff"
+        },
+        "body": {
+          "error": "unauthorized"
+        },
+        "diagnostic": "configuration_or_jwks"
+      },
+      "jwks_calls": 1,
+      "discovery_calls": 0
+    }
+  ]
+}
