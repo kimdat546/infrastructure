@@ -19,6 +19,9 @@
 | R7 | packages/control-plane/mcp (16 .mjs worker/auth/tools/tests and any TS transport) | Operationally paused; decide minimal Rust replacement vs historical variant retirement with equivalent auth/deny behavior; never deploy or unlock as part of migration |
 | R8 | Final cutover | All tracked legacy JS removed from active source tree, references updated, full suite and security review, documented rollback, no old entrypoints; approved runtime rollout separately |
 
+## Accepted retirement batches
+- Batch A: 44 → 41 tracked legacy JS sources. Two frontend .cjs tests now strict TypeScript .cts; Rust fixture-format test replaces JS TSV converter while retaining independent expected JSON/TSV. Green [CI 50134168350](https://github.com/kimdat546/infrastructure/actions/runs/50134168350) on fd199789, final deletion-tree CI pending. Remaining: FinOps 9, Docker 14, MCP 16, independent oracle generators 2. No live changes.
+
 ## Current validation
 Latest green pre-consolidation CI [50130079564](https://github.com/kimdat546/infrastructure/actions/runs/50130079564): 46 Rust tests, 3 TS gallery integration, 3 Chromium tests, fmt/Clippy/native/Wasm and fixture regeneration. 16 selected FinOps projection cases (not full JS wire parity), 40 Docker rate and 22 credit vectors. Rust CLI is demo-only; live HTTPS not verified. Keep existing JS reference tests until replacement coverage demonstrated.
 

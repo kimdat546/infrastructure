@@ -21,4 +21,4 @@ Actual Chromium screenshots from [green CI 50130079564](https://github.com/kimda
 
 ## Earlier static prototypes
 `bash apps/dashboard/validate-gallery.sh /tmp/infrastructure-gallery.html` validates Rust-to-TS synthetic contract and gallery, no live data.
-`bash apps/dashboard/validate-preview.sh /tmp/infrastructure-preview.html` validates the dated inventory preview; keep generated output private. Requires installed Node/TypeScript; no network. Unknowns stay null and historic amounts never imply live quota. Retain parity until migration acceptance; frontend tests move from legacy CJS to TypeScript, generated JS remains build output.
+`bash apps/dashboard/validate-preview.sh /tmp/infrastructure-preview.html` validates the dated inventory preview; keep generated output private. Requires installed Node/TypeScript; no network. Unknowns stay null and historic amounts never imply live quota. Both legacy CJS test files have been replaced with strict TypeScript .cts tests under src; shell scripts compile to temporary CJS outputs and run the native Node test runner. CI 50134168350 passed 7 tests. Generated JS remains build output.
