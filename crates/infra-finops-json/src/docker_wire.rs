@@ -61,23 +61,39 @@ pub fn summarize(kind: &str, data: &Value) -> Option<Value> {
         "openapi" => None,
         "features" if data["actions"].is_object() => {
             let c = &data["actions"]["sandbox.create"];
-            let inputs: Option<Vec<&str>> = c["inputs"].as_array().and_then(|a|a.iter().map(Value::as_str).collect());
+            let inputs: Option<Vec<&str>> = c["inputs"]
+                .as_array()
+                .and_then(|a| a.iter().map(Value::as_str).collect());
             let f = summarize_features(c["served"].as_bool(), inputs.as_deref());
-            Some(json!({"create_served":f.create_served,"timeout_input":f.timeout_input,"on_timeout_input":f.on_timeout_input,"account_permission_verified":false,"ttl_delete_verified":false,"network_verified":false}))
+            Some(
+                json!({"create_served":f.create_served,"timeout_input":f.timeout_input,"on_timeout_input":f.on_timeout_input,"account_permission_verified":false,"ttl_delete_verified":false,"network_verified":false}),
+            )
         }
         "features" => None,
         "identity_evidence" => {
-            let rows: Vec<_> = rows(data)?.iter().map(|r| SandboxNames {
-                name:r["name"].as_str(),display_name:r["display_name"].as_str(),
-            }).collect();
+            let rows: Vec<_> = rows(data)?
+                .iter()
+                .map(|r| SandboxNames {
+                    name: r["name"].as_str(),
+                    display_name: r["display_name"].as_str(),
+                })
+                .collect();
             let s = summarize_inventory(&rows);
-            Some(json!({"returned_count":s.returned_count,"protected_names_match_count":s.protected_names_match_count,"all_three_match":s.all_three_match,"complete":false,"account_identity_verified":false}))
+            Some(
+                json!({"returned_count":s.returned_count,"protected_names_match_count":s.protected_names_match_count,"all_three_match":s.all_three_match,"complete":false,"account_identity_verified":false}),
+            )
         }
         _ => None,
     }
 }
 
-fn fail(error: &str, http: Option<u16>, auth: Option<u16>, stage: &str, diagnostic: Value) -> Value {
+fn fail(
+    error: &str,
+    http: Option<u16>,
+    auth: Option<u16>,
+    stage: &str,
+    diagnostic: Value,
+) -> Value {
     json!({"status":"unavailable","error":error,"http_status":http,"auth_http_status":auth,"stage":stage,"diagnostic":diagnostic,"inventory":null})
 }
 
@@ -100,8 +116,11 @@ fn secret(v: &str) -> bool {
 }
 
 fn username_ok(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 80 && v.as_bytes()[0].is_ascii_alphanumeric()
-        && v.bytes().all(|b|b.is_ascii_alphanumeric() || b"_.-".contains(&b))
+    !v.is_empty()
+        && v.len() <= 80
+        && v.as_bytes()[0].is_ascii_alphanumeric()
+        && v.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
 }
 
 fn body_type(v: &Value) -> &'static str {
@@ -118,33 +137,62 @@ fn body_type(v: &Value) -> &'static str {
 pub fn list_projection(approved: bool, username: &str, pat: &str, replies: &[Reply<'_>]) -> Value {
     let null = Value::Null;
     if !approved {
-        return fail("explicit_read_approval_required",None,None,"configuration",null);
+        return fail(
+            "explicit_read_approval_required",
+            None,
+            None,
+            "configuration",
+            null,
+        );
     }
     if !username_ok(username) || !secret(pat) {
-        return fail("invalid_credentials_config",None,None,"configuration",null);
+        return fail(
+            "invalid_credentials_config",
+            None,
+            None,
+            "configuration",
+            null,
+        );
     }
     let auth = replies.first().and_then(status);
     if let Some(s) = auth.filter(|s| !(200..=299).contains(s)) {
-        return fail("auth_http_error",Some(s),auth,"authentication",null);
+        return fail("auth_http_error", Some(s), auth, "authentication", null);
     }
     let Some(Reply::Json(_, body)) = replies.first() else {
-        return fail("auth_network_or_response_error",None,auth,"authentication",null);
+        return fail(
+            "auth_network_or_response_error",
+            None,
+            auth,
+            "authentication",
+            null,
+        );
     };
     if !body["access_token"].as_str().is_some_and(secret) {
-        return fail("invalid_auth_response",auth,auth,"authentication",null);
+        return fail("invalid_auth_response", auth, auth, "authentication", null);
     }
     let http = replies.get(1).and_then(status);
     if let Some(s) = http.filter(|s| !(200..=299).contains(s)) {
-        return fail("list_http_error",Some(s),auth,"list",null);
+        return fail("list_http_error", Some(s), auth, "list", null);
     }
     let Some(Reply::Json(_, body)) = replies.get(1) else {
-        return fail("list_network_or_response_error",None,auth,"list",null);
+        return fail("list_network_or_response_error", None, auth, "list", null);
     };
     let Some(rows) = rows(body) else {
-        return fail("unrecognized_list_shape",http,auth,"list",json!({"body_type":body_type(body),"sandboxes_is_array":body["sandboxes"].is_array(),"items_is_array":body["items"].is_array()}));
+        return fail(
+            "unrecognized_list_shape",
+            http,
+            auth,
+            "list",
+            json!({"body_type":body_type(body),"sandboxes_is_array":body["sandboxes"].is_array(),"items_is_array":body["items"].is_array()}),
+        );
     };
     let count = rows.len();
-    let declared = body["total_count"].as_u64().filter(|n| *n <= 9_007_199_254_740_991 && *n >= count as u64);
-    let cursor = body["next_page_cursor"].as_str().filter(|s| !s.is_empty()).map(|_|true);
+    let declared = body["total_count"]
+        .as_u64()
+        .filter(|n| *n <= 9_007_199_254_740_991 && *n >= count as u64);
+    let cursor = body["next_page_cursor"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(|_| true);
     json!({"status":"partial","http_status":http,"auth_http_status":auth,"stage":"list","error":null,"inventory":{"returned_count":count,"reported_total_count":declared,"next_cursor_present":cursor,"complete":false,"account_identity_verified":false,"active_count":null,"credit_balance_usd":null}})
 }
