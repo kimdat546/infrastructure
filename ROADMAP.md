@@ -14,7 +14,7 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 | P2 | FinOps & inventory | Partial; dated inventory and offline adapters | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
 | P3 | Compute | Partial; bounded standard GitHub CI proven, other execution locked | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
 | P4 | Private machines/network | Inventory/design only | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
-| P5 | Dashboard/observability | 2/8 synthetic screens; no live service | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
+| P5 | Dashboard/observability | 8/8 synthetic read-only routes implemented; no live service | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
 | P6 | Deployment | Not operational | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
 | P7 | Optimization | Policy design only | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
 

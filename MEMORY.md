@@ -9,3 +9,4 @@
 - MCP and Docker orchestration paused unless a concrete blocker makes them necessary. Offline migration may proceed. Existing approved Large profile's special rules stay in AGENTS.md/policies; do not assume current credit or execution permission.
 - Use active draft PR, not main; read SESSION_HANDOFF.md first, update evidence after each session. Prior Git and billing observations remain historical. Temporary public repo was owner choice for standard CI; return private when appropriate, but public history may already have been copied. No private data in public previews.
 - Vietnamese communication, compact concrete results and links; no asynchronous work claims.
+- Owner requests faster independent workstreams and sub-agents where available. Use existing execution tools and scoped parallel batches; no new agent framework solely for development. Do not claim actual delegation unless a callable agent tool is available and used.
