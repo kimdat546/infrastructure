@@ -38,6 +38,16 @@ async function runChecks(){
   assert(diag.result_type==="object"&&diag.known_container_types.data==="array"&&unexpected.report.endpoints.usage.data===null,"unexpected usage shape reported without inferring usage");
   assert(!JSON.stringify(diag).includes(token)&&!JSON.stringify(diag).includes('"secret"'),"diagnostics omit raw values and dynamic keys");
   assert(malformed.report.endpoints.usage.diagnostic.body_type==="unparseable","invalid JSON diagnosed without raw body");
+  const wrap=await run([baseResponses[0],{status:200,result:{data:baseResponses[1].result,rows:2}},baseResponses[2],baseResponses[3]]);
+  assert(wrap.report.status==="available"&&wrap.report.endpoints.usage.data.wrapper==="data_rows","wrapped usage supported");
+  const cut=await run([baseResponses[0],{status:200,result:{data:baseResponses[1].result,rows:3}},baseResponses[2],baseResponses[3]]);
+  assert(cut.report.status==="partial"&&cut.report.endpoints.usage.data.truncated,"count mismatch partial");
+  const badCount=await run([baseResponses[0],{status:200,result:{data:baseResponses[1].result,rows:1}},baseResponses[2],baseResponses[3]]);
+  assert(badCount.report.endpoints.usage.error==="invalid_response","impossible count rejected");
+  const unknown=await run([baseResponses[0],{status:200,result:{data:[{timestamp:"2026-12-15",value:9,secret:token}],rows:1}},baseResponses[2],baseResponses[3]]);
+  assert(unknown.report.status==="partial"&&unknown.report.endpoints.usage.diagnostic.known_field_types[0].ts==="undefined"&&!JSON.stringify(unknown.report).includes(token),"unknown nested shape sanitized");
+  const neg=await run([baseResponses[0],{status:200,result:{data:baseResponses[1].result.map(x=>({...x,workersRequests:-1})),rows:2}},baseResponses[2],baseResponses[3]]);
+  assert(neg.report.status==="partial"&&neg.report.endpoints.usage.data.days[0].metrics.workersRequests===null,"negative usage rejected");
   return checks;
 }
 

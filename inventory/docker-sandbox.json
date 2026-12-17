@@ -24,5 +24,18 @@
     "large": 34.67
   },
   "api_connected": false,
-  "actual_cash_charge": null
+  "actual_cash_charge": null,
+  "bridge": {
+    "state": "offline_foundation",
+    "execution_enabled": false,
+    "api_version": "v0 experimental",
+    "credential_names": [
+      "DOCKER_SANDBOX_USERNAME",
+      "DOCKER_SANDBOX_PAT"
+    ],
+    "proposed_work_minutes": 30,
+    "proposed_provider_ttl_minutes": 60,
+    "proposed_max_estimated_credit_usd": 0.5,
+    "account_features_verified": false
+  }
 }

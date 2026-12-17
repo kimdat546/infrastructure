@@ -19,7 +19,7 @@
     },
     {
       "id": "docker_sandbox",
-      "state": "snapshot_only"
+      "state": "read_only_client_prepared_no_live_test"
     },
     {
       "id": "coolify",
@@ -47,7 +47,7 @@
     },
     {
       "id": "cloudflare_billing_token",
-      "state": "live_authenticated_usage_wrapper_mismatch_identified"
+      "state": "wrapper_parser_updated_offline_live_unverified"
     }
   ]
 }

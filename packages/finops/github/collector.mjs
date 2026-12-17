@@ -44,6 +44,13 @@ function normalizeUsage(body,c,summary=false,hasNext=false){
   return {row_count:rows.length,has_next_page:hasNext,coverage_status:complete?"reported_rows_valid":"partial_or_empty",amounts_reconcile:reconciles,rows,by_product_sku_unit:aggregates,returned_rows_totals:totals,amount_currency:null,amount_currency_note:"Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",notes:"Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."};
 }
 
+async function denialDiagnostic(response){
+  const h=k=>response.headers?.get?.(k)??null;
+  let message="";
+  try{const b=await response.json();if(typeof b?.message==="string")message=b.message.slice(0,500).toLowerCase()}catch{}
+  return {category:h("x-ratelimit-remaining")==="0"||/rate limit/.test(message)?"rate_limit":/resource not accessible/.test(message)?"resource_not_accessible":/enhanced billing/.test(message)?"enhanced_billing_mentioned":/user-agent/.test(message)?"user_agent_mentioned":"unknown",
+    accepted_plan_read:/(?:^|[;,\s])plan=read(?:$|[;,\s])/.test(h("x-accepted-github-permissions")??""),retry_after_present:h("retry-after")!==null};
+}
 async function collectGitHubBilling(options,{fetcher=globalThis.fetch,signalFactory=()=>AbortSignal.timeout(10000)}={}){
   const c=githubConfig(options);
   const root="https://api.github.com/users/"+encodeURIComponent(c.username)+"/settings/billing/usage";
@@ -51,9 +58,9 @@ async function collectGitHubBilling(options,{fetcher=globalThis.fetch,signalFact
   const endpoints={};
   for(const [name,url] of [["usage",root+query],["summary",root+"/summary"+query]]){
     let response;
-    try{response=await fetcher(url,{method:"GET",redirect:"error",headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10"},signal:signalFactory()})}
+    try{response=await fetcher(url,{method:"GET",redirect:"error",headers:{Authorization:"Bearer "+c.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10","User-Agent":"personal-infrastructure-finops/1"},signal:signalFactory()})}
     catch{endpoints[name]={status:"unavailable",http_status:null,error:"network_timeout_or_redirect",data:null};continue}
-    if(!response.ok){const status=response.status;endpoints[name]={status:status===401||status===403?"denied":"unavailable",http_status:status,error:status===429?"rate_limited":"http_error",data:null};continue}
+    if(!response.ok){const status=response.status;endpoints[name]={status:status===401||status===403?"denied":"unavailable",http_status:status,error:status===429?"rate_limited":"http_error",data:null,...(status===403||status===429?{diagnostic:await denialDiagnostic(response)}:{})};continue}
     try{
       const link=response.headers?.get?.("link")??"";
       const body=await response.json();

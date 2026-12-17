@@ -1,6 +1,6 @@
 # Project state
 
-As of 2026-12-17. Phase 2 GitHub and Cloudflare billing collector preparation. No deployments, workflow activation, external resource creation or new credentials authorized.
+As of 2026-12-17. Phase 3 Compute Bridge foundation; Phase 2 billing partial. No deployments, workflow activation, external resource creation or new credentials authorized.
 
 | Area | State | Evidence / next action |
 |---|---|---|
@@ -11,7 +11,7 @@ As of 2026-12-17. Phase 2 GitHub and Cloudflare billing collector preparation. N
 | VPS | Owner-reported | Need sanitized system/container snapshot |
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
-| Docker Sandbox | Screenshot only | Need approved account, expiry, billing method and authenticated read-only list |
+| Docker Sandbox | Offline foundation | Auth/list adapter and planning guards; no live connection; execution disabled |
 | GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; GH_BILLING_TOKEN received in second probe; usage and summary both 403 |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
@@ -35,3 +35,6 @@ GH_BILLING_TOKEN confirmed in repository secrets by owner screenshot; GITHUB_ pr
 
 ## Second live FinOps probe — 2026-12-17
 Owner approved one run only. Run 50015800381 attempt 1, timeout 3 minutes; 20 seconds approximate wall-clock. Native Node 22.23.5: 3 suites / 39 assertions passed; Python inventory validator passed. Both secrets present; GitHub usage and summary HTTP 403, cause not determined. Cloudflare four endpoints HTTP 200; usage result wrapper is object with data array and numeric rows, nested row schema unknown. No usage or invoice inferred. Partial / exit 2. Temporary workflow removed, no rerun or schedule. See reports/finops/2026-12-17-second-live-probe.json. Next: investigate GitHub token permission/account eligibility and support Cloudflare wrapper with strict tests; another live run requires fresh approval and budget check. Actual billed minutes and cash cost unknown. No budget, production or main changes.
+
+Phase 3 foundation (2026-12-17): Docker v0 auth/list-only adapter and pure cost/lifecycle guards; no create/exec/stop/delete, no token or live call. Proposed 30-minute work/60-minute provider TTL, $0.50 estimated cap, policy disabled. Credit $185.35 historical; eligibility, expiry and features unknown. Cloudflare wrapper patch offline; inner row schema/count semantics unverified. GitHub 403 documentation conflict and sanitized diagnostics; root cause unknown. See packages/compute/docker/README.md and runbooks/GITHUB_BILLING_403.md. Next: eligible account verification, scoped token, separately approved list-only probe. No workflow or resource creation.
+Offline JS mock assertions passed: {"cloudflare":22,"github":18,"docker":24}. Native Node wrappers not executed for this revision.

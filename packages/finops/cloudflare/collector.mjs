@@ -32,12 +32,17 @@ function normalizeSubscriptions(result,info,secret){
 function normalizeUsage(result,info,secret,c){
   const metrics=["workersRequests","workersKVReads","streamMinutesViewed","rateLimitingRequestsAllowed","loadBalancingQueries","argoAcceleratedBytes","imageResizingRequests","spectrumBytesTransferred","mediaUniqueTransformations"];
   const start=Date.parse(c.since)/1000,end=Date.parse(c.until)/1000;
-  const rows=requireRows(result).map(x=>({ts:num(x.ts),metrics:Object.fromEntries(metrics.map(k=>[k,num(x[k])]))}));
+  const wrapped=record(result)&&Array.isArray(result.data);
+  const raw=wrapped?result.data:result;
+  const declared=wrapped?result.rows:null;
+  if(wrapped&&(!Number.isSafeInteger(declared)||declared<raw.length))throw new Error("invalid wrapper count");
+  const truncated=wrapped&&declared!==raw.length;
+  const rows=requireRows(raw).map(x=>({ts:num(x.ts),metrics:Object.fromEntries(metrics.map(k=>[k,Number.isFinite(x[k])&&x[k]>=0?x[k]:null]))}));
   const byDay=new Map();
   let invalid=0;
   for(const row of rows){if(!Number.isInteger(row.ts)||row.ts<start||row.ts>=end||row.ts%86400!==0||byDay.has(row.ts)){invalid++;continue}byDay.set(row.ts,row)}
   const days=Array.from({length:c.days},(_,i)=>byDay.get(start+i*86400)??{ts:start+i*86400,metrics:Object.fromEntries(metrics.map(k=>[k,null]))});
-  return {since_utc:c.since,until_exclusive_utc:c.until,granularity:"day",expected_days:c.days,observed_days:byDay.size,unexpected_or_duplicate_rows:invalid,coverage_complete:byDay.size===c.days&&invalid===0,days,notes:"Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."};
+  return {since_utc:c.since,until_exclusive_utc:c.until,granularity:"day",expected_days:c.days,observed_days:byDay.size,unexpected_or_duplicate_rows:invalid,coverage_complete:byDay.size===c.days&&invalid===0&&!truncated,wrapper:wrapped?'data_rows':'array',declared_rows:declared,truncated,days,notes:"Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."};
 }
 
 function normalizeHistory(result,info,secret){
@@ -53,11 +58,11 @@ function normalizeCredits(result,info,secret){
 function usageShape(body){
   const type=v=>v===null?"null":Array.isArray(v)?"array":typeof v;
   const r=record(body)?body.result:undefined;
-  const sample=Array.isArray(r)?r.slice(0,3):[];
+  const sample=(Array.isArray(r)?r:record(r)&&Array.isArray(r.data)?r.data:[]).slice(0,3);
   const fields=["ts","workersRequests","workersKVReads"];
   return {body_type:type(body),success_type:type(record(body)?body.success:undefined),
     success_is_true:record(body)&&body.success===true,result_type:type(r),
-    result_count:Array.isArray(r)?r.length:null,
+    result_count:Array.isArray(r)?r.length:null,nested_data_count:record(r)&&Array.isArray(r.data)?r.data.length:null,
     known_container_types:Object.fromEntries(["data","rows","usage","result"].map(k=>[k,type(record(r)?r[k]:undefined)])),
     sample_row_types:sample.map(type),
     known_field_types:sample.map(row=>Object.fromEntries(fields.map(k=>[k,type(record(row)?row[k]:undefined)])))};
@@ -80,6 +85,7 @@ async function collectBilling(options,{fetcher=globalThis.fetch,signalFactory=()
       if(name==="usage")diagnostic=usageShape(body);
       if(!record(body)||body.success!==true||body.result===null||body.result===undefined)throw new Error("invalid envelope");
       endpoints[name]={status:"ok",http_status:status,error:null,data:normalize(body.result,body.result_info,c.token,c)};
+      if(name==="usage"&&(!endpoints[name].data.coverage_complete||endpoints[name].data.days.some(d=>d.metrics.workersRequests===null)))endpoints[name].diagnostic=diagnostic;
     }catch{endpoints[name]={status:"unavailable",http_status:status,error:"invalid_response",data:null,...(name==="usage"?{diagnostic:diagnostic??{body_type:"unparseable"}}:{})}}
   }
   const complete=Object.values(endpoints).every(x=>x.status==="ok")&&endpoints.usage.data.coverage_complete&&endpoints.usage.data.days.every(x=>x.metrics.workersRequests!==null)&&endpoints.subscriptions.data.items.length>0&&endpoints.subscriptions.data.pagination.complete!==false;

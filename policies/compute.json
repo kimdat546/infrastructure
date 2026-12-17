@@ -15,7 +15,14 @@
     "allow_account_rotation": false,
     "require_provider_ttl": true,
     "require_cleanup_verification": true,
-    "allow_production": false
+    "allow_production": false,
+    "foundation": {
+      "execution_disabled": true,
+      "proposed_default_size": "small",
+      "proposed_max_work_minutes": 30,
+      "proposed_provider_ttl_minutes": 60,
+      "proposed_credit_cap_usd": 0.5
+    }
   },
   "thinkpad": {
     "heavy_builds_allowed": false,

@@ -32,3 +32,5 @@
 - Native tests and inventory validator pass on corrected secret/diagnostic revision.
 - Both secrets injected; GitHub billing endpoints denied (403), Cloudflare usage wrapper mismatch identified via type-only diagnostic. Preserve unknown usage and invoice.
 - Save sanitized report, remove temporary workflow, no rerun/schedule, budget change or deployment.
+
+Phase 3 foundation (2026-12-17): Docker v0 auth/list-only adapter and pure cost/lifecycle guards; no create/exec/stop/delete, no token or live call. Proposed 30-minute work/60-minute provider TTL, $0.50 estimated cap, policy disabled. Credit $185.35 historical; eligibility, expiry and features unknown. Cloudflare wrapper patch offline; inner row schema/count semantics unverified. GitHub 403 documentation conflict and sanitized diagnostics; root cause unknown. See packages/compute/docker/README.md and runbooks/GITHUB_BILLING_403.md. Next: eligible account verification, scoped token, separately approved list-only probe. No workflow or resource creation.

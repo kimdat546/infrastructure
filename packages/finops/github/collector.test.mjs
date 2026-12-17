@@ -28,6 +28,10 @@ async function githubChecks(){
  const malformed=await run([{status:200,invalid:true},{status:200,body:{usageItems:"not rows"}}]);assert(malformed.result.endpoints.usage.error==="invalid_response"&&malformed.result.endpoints.summary.error==="invalid_response","malformed JSON and schema handled");
  let count=0;for(const invalid of [{...opts,username:"../x"},{...opts,token:""},{...opts,month:13},{...opts,year:2027}]){try{githubConfig(invalid)}catch{count++}}
  assert(count===4,"invalid config rejected");
+ const limited403=await run([{status:403,body:{message:"API rate limit exceeded "+token}},valid[1]]);
+ assert(limited403.result.endpoints.usage.diagnostic.category==="rate_limit"&&!JSON.stringify(limited403.result).includes(token),"403 classified without raw error");
+ const perm=await run([{status:403,body:{message:"Resource not accessible by personal access token"}},valid[1]]);
+ assert(perm.result.endpoints.usage.diagnostic.category==="resource_not_accessible","permission category not root cause proof");
  return checks;
 }
 
