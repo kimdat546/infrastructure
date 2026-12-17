@@ -1,5 +1,7 @@
 # Project state
 
+**Current priority (2026-12-18):** see SESSION_HANDOFF.md; MCP work paused. Historical sections below are evidence, not active next steps.
+
 As of 2026-12-17. Phase 3 Compute Bridge foundation; Phase 2 billing partial. No deployments, workflow activation, external resource creation or new credentials authorized.
 
 | Area | State | Evidence / next action |
@@ -150,3 +152,7 @@ Owner retried reconnect after temporary observability was enabled. Cloudflare Ac
 - Owner supplied Mac Terminal output HTTP 401 from the unauthenticated POST initialize probe on prior working endpoint; owner-observed evidence, not independently executed here. Authenticated get_system_status succeeded before and after rollout.
 - Node v22.16.0 full candidate regression 79/79 passed, eight test files, mock Docker/network fixtures only. Reconstructed local candidate and verified all 16 relevant Git blobs against immutable source 99d6663ed2a9af4e21414494be93bd689e5a16ce. No real Docker provider requests. Uploaded six exact runtime modules, version ea513f3e-6916-4c5d-9250-c296c73dd7ed; deployment fd3d53c3-ff0f-4cd7-987c-5b38aa064fde verified at 100%. Rollback version 9dabcedf-50e5-438d-a7d3-8bf7870fe731 verified exists, actual rollback not exercised. Existing auth bindings preserved; diagnostic binding removed, observability null, DOCKER_READ_ENABLED=false and DOCKER_DISCOVERY_ENABLED=false, no Docker credentials. Post-deploy actual MCP discovery call returns expected discovery_disabled (connector surfaces INVALID_ARGUMENT). No sandbox, workflow, production change or paid upgrade.
 - NEXT: owner enters scoped DOCKER_SANDBOX_USERNAME and DOCKER_SANDBOX_PAT via Cloudflare Worker Secrets UI only, both read flags remain false. Verify binding names/types without values, then assess bounded metadata-only gate and enable read flags. Current credit/identity/TTL and durable lifecycle gates still outstanding. Anonymous denial verified on preceding version, not repeated against new version; authorization unchanged and mock deny regressions pass. No background execution.
+
+
+## 2026-12-18 — priority reset / compact handoff
+Owner explicitly prioritizes main development/infrastructure outcomes over building MCP support tooling; pause OAuth reconnect debugging, Docker discovery and sandbox orchestration. Keep existing connectors and safe dev state. Latest Cloudflare readback version 943f2130-cf13-4331-aa5c-1e69b52743ec at 100%, both Docker flags false, PAT secret_text, username plain_text, observability null. Current MCP connection expired; no reconnect required for paused work. Old PAT revocation owner-reported setup correction only, not independently verified. No cloud mutation, Docker call, new job, workflow or paid upgrade during compaction. See SESSION_HANDOFF.md for current resume direction; older next-step lists are superseded. Full historical handoff remains in immutable commit 966ac3b330252d09fc58c16fb2d875b918d8789b.
