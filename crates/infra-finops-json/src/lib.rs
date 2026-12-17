@@ -264,6 +264,7 @@ pub mod adapter;
 #[cfg(unix)]
 pub mod curl_transport;
 pub mod dashboard;
+pub mod inventory;
 
 // Summary is supplemental, never added to primary usage totals.
 fn github_summary_json(
