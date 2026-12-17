@@ -246,6 +246,46 @@ mod tests {
         }
     }
     #[test]
+    fn child_lock_probe() {
+        let Some(root) = std::env::var_os("INFRA_TEST_JOURNAL_ROOT") else {
+            return;
+        };
+        let mode = std::env::var("INFRA_TEST_JOURNAL_MODE").unwrap();
+        let root = PathBuf::from(root);
+        if mode == "held" {
+            assert!(matches!(
+                DurableJournal::acquire(&root, "fixture-child-00000001"),
+                Err(Error::Storage(StoreError::LockHeld))
+            ));
+        } else {
+            assert_eq!(mode, "abandon");
+            let _held = DurableJournal::acquire(&root, "fixture-child-00000001").unwrap();
+            // No explicit release: process exit must retain the lock.
+        }
+    }
+    #[test]
+    fn independent_process_contention_and_abandoned_lock() {
+        let dir = Dir::new();
+        let journal = DurableJournal::acquire(&dir.0, TOKEN).unwrap();
+        let run = |mode: &str| {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "durable_journal::tests::child_lock_probe"])
+                .env_clear()
+                .env("INFRA_TEST_JOURNAL_ROOT", &dir.0)
+                .env("INFRA_TEST_JOURNAL_MODE", mode)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        };
+        run("held");
+        journal.release().unwrap();
+        run("abandon");
+        assert!(matches!(
+            DurableJournal::acquire(&dir.0, TOKEN),
+            Err(Error::Storage(StoreError::LockHeld))
+        ));
+    }
+    #[test]
     fn sha256_known_vector_and_invalid_envelopes() {
         assert_eq!(
             format!("{:x}", Sha256::digest(b"abc")),

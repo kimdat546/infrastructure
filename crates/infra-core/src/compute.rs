@@ -116,16 +116,18 @@ pub struct Plan {
     pub reserve: Option<MicroUsd>,
     pub blockers: Vec<Block>,
 }
+pub fn allowed_job(job: &Job<'_>) -> bool {
+    probe_name(job.name)
+        && !protected_name(job.name)
+        && job.size == Size::Micro
+        && job.work_seconds == 300
+        && job.ttl_seconds == 3600
+        && job.timeout == TimeoutAction::Delete
+        && job.task == Task::SmokeEcho
+}
 pub fn preflight(job: &Job<'_>, credit: &Credit, e: &Evidence, now: u64) -> Plan {
     let mut blockers = Vec::new();
-    if !probe_name(job.name)
-        || protected_name(job.name)
-        || job.size != Size::Micro
-        || job.work_seconds != 300
-        || job.ttl_seconds != 3600
-        || job.timeout != TimeoutAction::Delete
-        || job.task != Task::SmokeEcho
-    {
+    if !allowed_job(job) {
         blockers.push(Block::Job);
     }
     let reserve = estimate(
@@ -391,4 +393,76 @@ mod tests {
             CleanupAction::VerifiedAbsent
         );
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FoundationBlock {
+    Policy,
+    Size,
+    Work,
+    Ttl,
+    Estimate,
+    Reserve,
+    Credit,
+    Disabled,
+}
+pub struct FoundationCredit {
+    pub balance: MicroUsd,
+    pub observed_ms: u64,
+    pub expires_ms: u64,
+    pub eligible: bool,
+    pub currency_usd: bool,
+}
+pub struct FoundationInput {
+    pub size: Option<Size>,
+    pub work_minutes: Option<u64>,
+    pub ttl_minutes: Option<u64>,
+    pub now_ms: Option<u64>,
+    pub credit: Option<FoundationCredit>,
+    pub policy_disabled: bool,
+}
+pub struct FoundationPlan {
+    pub estimate: Option<MicroUsd>,
+    pub blockers: Vec<FoundationBlock>,
+}
+impl FoundationPlan {
+    pub const fn launch_allowed(&self) -> bool {
+        false
+    }
+}
+pub fn foundation_plan(i: &FoundationInput) -> FoundationPlan {
+    use FoundationBlock::*;
+    let mut blockers = Vec::new();
+    if !i.policy_disabled {
+        blockers.push(Policy);
+    }
+    if !matches!(i.size, Some(crate::compute::Size::Micro | crate::compute::Size::Small | crate::compute::Size::Medium)) {
+        blockers.push(Size);
+    }
+    if !i.work_minutes.is_some_and(|n| (1..=30).contains(&n)) {
+        blockers.push(Work);
+    }
+    if i.ttl_minutes != Some(60) || i.work_minutes.zip(i.ttl_minutes).is_some_and(|(w,t)| w >= t) {
+        blockers.push(Ttl);
+    }
+    let estimate = i.size.zip(i.ttl_minutes.and_then(|t|t.checked_mul(60))).and_then(|(size,secs)| {
+        estimate(size,secs,RateBasis::FoundationRoundedHourly)
+    });
+    if estimate.is_none() {
+        blockers.push(Estimate);
+    }
+    if estimate.is_none_or(|x| x.value() > 500_000) {
+        blockers.push(Reserve);
+    }
+    let credit_valid = i.credit.as_ref().zip(i.now_ms).zip(estimate).is_some_and(|((c,now),cost)| {
+        c.eligible && c.currency_usd && c.balance >= cost
+            && now.checked_sub(c.observed_ms).is_some_and(|age| age <= 3_600_000)
+            && i.ttl_minutes.and_then(|t|t.checked_mul(60_000))
+                .and_then(|t|now.checked_add(t)).is_some_and(|end|c.expires_ms>end)
+    });
+    if !credit_valid {
+        blockers.push(Credit);
+    }
+    blockers.push(Disabled);
+    FoundationPlan { estimate, blockers }
 }

@@ -392,3 +392,5 @@ pub mod docker_wire;
 pub mod docker_credit;
 
 pub mod docker_read;
+
+pub mod docker_plan;

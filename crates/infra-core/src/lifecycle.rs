@@ -1,7 +1,7 @@
 //! Pure journal transition and request-intent model, no filesystem or HTTP.
 //! The caller must persist intent atomically before dispatch in a future adapter.
 //! Evidence fields here are mock inputs, not independently authenticated proof.
-use crate::compute::{probe_name, protected_name, valid_id};
+use crate::compute::{Job, allowed_job, probe_name, protected_name, valid_id};
 use std::collections::BTreeSet;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Phase {
@@ -92,6 +92,82 @@ impl Intent {
     pub const fn wire_body(&self) -> Option<&'static str> {
         None
     }
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct CreatePlan {
+    pub name: String,
+    pub kit: &'static str,
+    pub size: &'static str,
+    pub ttl_seconds: u64,
+    pub on_timeout: &'static str,
+    pub network: &'static str,
+}
+impl CreatePlan {
+    pub const fn live_allowed(&self) -> bool { false }
+    pub const fn wire_body(&self) -> Option<&'static str> { None }
+}
+pub fn create_plan(job: &Job<'_>) -> Result<CreatePlan, Reject> {
+    if !allowed_job(job) {
+        return Err(Reject::State);
+    }
+    Ok(CreatePlan {
+        name: job.name.into(),
+        kit: "shell",
+        size: "micro",
+        ttl_seconds: 3600,
+        on_timeout: "delete",
+        network: "deny_all",
+    })
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct ExecPlan {
+    pub argv: [&'static str; 2],
+    pub timeout_seconds: u64,
+}
+impl ExecPlan {
+    pub const fn live_allowed(&self) -> bool { false }
+    pub const fn wire_body(&self) -> Option<&'static str> { None }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrphanReason {
+    OwnedIdStillVisible,
+    UnresolvedJournal,
+    UnownedPrefixManualReview,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct OrphanCandidate {
+    pub name: String,
+    pub reason: OrphanReason,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct OrphanReport {
+    pub complete: bool,
+    pub candidates: Vec<OrphanCandidate>,
+}
+impl OrphanReport {
+    pub fn blocks_new_jobs(&self) -> bool {
+        !self.complete || !self.candidates.is_empty()
+    }
+    pub const fn automatic_deletion(&self) -> bool { false }
+}
+pub fn detect_orphans(jobs: &[Journal], inventory: &Inventory<'_>) -> OrphanReport {
+    if !valid_inventory(inventory) || jobs.len() > 1000 {
+        return OrphanReport { complete: false, candidates: vec![] };
+    }
+    let mut candidates = Vec::new();
+    for j in jobs.iter().filter(|j| j.account == inventory.account && j.blocks_new_jobs()) {
+        let visible = inventory.rows.iter().any(|r| Some(r.id.as_str()) == j.resource_id());
+        candidates.push(OrphanCandidate {
+            name: j.name.clone(),
+            reason: if visible { OrphanReason::OwnedIdStillVisible } else { OrphanReason::UnresolvedJournal },
+        });
+    }
+    for row in inventory.rows {
+        if probe_name(&row.name) && !jobs.iter().any(|j| j.owns(row)) {
+            candidates.push(OrphanCandidate { name: row.name.clone(), reason: OrphanReason::UnownedPrefixManualReview });
+        }
+    }
+    OrphanReport { complete: true, candidates }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recovery {
@@ -269,6 +345,20 @@ impl Journal {
         self.phase = Phase::ExecPending;
         Ok(())
     }
+    /// Semantic preview after exec intent was persisted. Never a wire request.
+    pub fn exec_plan(&self, row: &Row, now_ms: u64) -> Result<ExecPlan, Reject> {
+        self.intent(Operation::Exec, Some(row))?;
+        let (observed, deadline) = self.ttl.ok_or(Reject::Ttl)?;
+        let work_end = observed.checked_add(300_000).ok_or(Reject::Ttl)?.min(deadline);
+        if now_ms < observed || deadline.checked_sub(now_ms).is_none_or(|n| n < 300_000) {
+            return Err(Reject::Ttl);
+        }
+        let timeout_seconds = work_end.checked_sub(now_ms).ok_or(Reject::Ttl)? / 1000;
+        if timeout_seconds == 0 {
+            return Err(Reject::Ttl);
+        }
+        Ok(ExecPlan { argv: ["echo", "infra-smoke-ok"], timeout_seconds: timeout_seconds.min(300) })
+    }
     pub fn cleanup(&mut self) -> Result<(), Reject> {
         if !self.receipt_bound
             || !matches!(
@@ -378,6 +468,31 @@ mod tests {
             complete: true,
             rows,
         }
+    }
+    #[test]
+    fn orphan_detection_and_fixed_exec_preview_never_authorize() {
+        let old = row("old", "web-box");
+        assert!(!detect_orphans(&[], &inv(std::slice::from_ref(&old))).blocks_new_jobs());
+        let unknown = row("unknown", NAME);
+        let report = detect_orphans(&[], &inv(std::slice::from_ref(&unknown)));
+        assert_eq!(report.candidates[0].reason, OrphanReason::UnownedPrefixManualReview);
+        assert!(report.blocks_new_jobs());
+        assert!(!report.automatic_deletion());
+        let mut j = Journal::start(NAME, "key1", &inv(&[old])).unwrap();
+        let r = row("new", NAME);
+        j.receipt("key1", &r, true, 1).unwrap();
+        let report = detect_orphans(std::slice::from_ref(&j), &inv(std::slice::from_ref(&r)));
+        assert_eq!(report.candidates[0].reason, OrphanReason::OwnedIdStillVisible);
+        assert!(report.blocks_new_jobs());
+        assert!(detect_orphans(&[], &Inventory { account: "account", complete: false, rows: &[] }).blocks_new_jobs());
+        assert!(j.exec_plan(&r, 1).is_err());
+        j.exec(&r, 1).unwrap();
+        let plan = j.exec_plan(&r, 1).unwrap();
+        assert_eq!(plan.argv, ["echo", "infra-smoke-ok"]);
+        assert_eq!(plan.timeout_seconds, 300);
+        assert!(!plan.live_allowed());
+        assert_eq!(plan.wire_body(), None);
+        assert!(j.exec_plan(&r, 300_001).is_err());
     }
     #[test]
     fn restored_state_rejects_invalid_ownership_and_ttl() {
