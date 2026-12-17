@@ -1,0 +1,27 @@
+{
+  "status": "offline_pass",
+  "as_of": "2026-12-17",
+  "base": "f170321c9ccda0bc9f0a2e754531cbc2ef511540",
+  "credit_snapshot": {
+    "available_usd": 185.35,
+    "expires_display": "2027-05-01",
+    "eligibility_verified": false
+  },
+  "native_node": "22.16.0",
+  "test_cases_passed": 5,
+  "test_cases_failed": 0,
+  "expected_git_blobs": {
+    "lifecycle.mjs": "c19c5447272db478d492abd2e6f0d285b9712a81",
+    "lifecycle.test.mjs": "5e3c7d772c98cd16f6c204f8f1031cd13f0d430e"
+  },
+  "live_transport": false,
+  "github_workflow_runs": 0,
+  "docker_api_calls": 0,
+  "credit_used_usd": 0,
+  "limitations": [
+    "simulation only",
+    "wire schemas unverified",
+    "durable journal and exclusive lease not implemented",
+    "provider hard stop unknown"
+  ]
+}

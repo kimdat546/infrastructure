@@ -22,6 +22,21 @@
       "proposed_max_work_minutes": 30,
       "proposed_provider_ttl_minutes": 60,
       "proposed_credit_cap_usd": 0.5
+    },
+    "phase3b": {
+      "execution_enabled": false,
+      "mode": "simulation_only",
+      "first_job_size": "micro",
+      "first_job_work_seconds": 300,
+      "provider_ttl_seconds": 3600,
+      "on_timeout": "delete",
+      "reserve_cap_usd": 0.07,
+      "minimum_available_credit_usd": 1,
+      "require_verified_no_paid_overage": true,
+      "require_durable_journal": true,
+      "require_exclusive_lease": true,
+      "protect_existing_resources": true,
+      "allowed_task": "smoke_echo"
     }
   },
   "thinkpad": {

@@ -8,15 +8,15 @@
   "accrued_compute": 35.72,
   "credit_applied_to_next_bill": 35.72,
   "available_to_spend": 185.35,
-  "expiration": null,
+  "expiration": "2027-05-01",
   "eligibility_verified": false,
   "other_accounts": "reported, not inventoried; no pooling or automatic account rotation",
   "hourly_rates_estimated": {
-    "micro": 0.07,
-    "small": 0.14,
-    "medium": 0.28,
-    "large": 0.56,
-    "xl": 1.12
+    "micro": 0.069984,
+    "small": 0.140004,
+    "medium": 0.280008,
+    "large": 0.560016,
+    "xl": 1.119996
   },
   "current_period_compute_by_size": {
     "small": 1,
@@ -26,7 +26,7 @@
   "api_connected": true,
   "actual_cash_charge": null,
   "bridge": {
-    "state": "metadata_api_verified_console_baseline_refreshed_compute_disabled",
+    "state": "phase3b_offline_lifecycle_simulation",
     "execution_enabled": false,
     "api_version": "v0 experimental",
     "credential_names": [
@@ -66,7 +66,22 @@
       "web-box"
     ],
     "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
-    "next_gate": "Expand Show credits; verify promo expiry/eligibility, selected account identity, applicable tariff and provider TTL/cleanup guarantees before separately approved compute. Offline design may proceed when requested."
+    "next_gate": "Verify API account identity, promo eligibility, fresh credit and tariff, hard paid-overage protection, v0 mutation schemas and TTL capability, durable journal, exclusive lease; separate approval before implementing live transport. No compute permitted.",
+    "lifecycle": {
+      "state_machine": "simulation_only",
+      "live_transport": false,
+      "proposed_first_job": {
+        "size": "micro",
+        "task": "smoke_echo",
+        "work_seconds": 300,
+        "ttl_seconds": 3600,
+        "on_timeout": "delete",
+        "estimated_full_ttl_usd": 0.069984,
+        "cap_usd": 0.07,
+        "minimum_available_credit_usd": 1
+      },
+      "native_test_cases_passed": 5
+    }
   },
   "service": "Docker Agentic Platform",
   "console_urls": {
@@ -81,7 +96,7 @@
     "billing_cycle_display": "Dec 1 - Feb 1",
     "billed_display": "Jan 1",
     "expected_total_excl_tax_usd": 35.72,
-    "credit_details_expanded": false,
+    "credit_details_expanded": true,
     "visible_sandbox_count": 3,
     "visible_running_count": 0,
     "visible_paused_count": 3,
@@ -116,5 +131,27 @@
     "https://docs.docker.com/agentic-platform/signup/",
     "https://docs.docker.com/agentic-platform/sandboxes",
     "https://docs.docker.com/ai/sandboxes/cloud/usage/"
-  ]
+  ],
+  "expiration_source": "Owner expanded credits screenshot, 2026-12-17; date only, exact timezone unknown",
+  "credit_grants": [
+    {
+      "name": "WeAreDevelopers 2026 Promotion",
+      "displayed_usd": 225,
+      "status": "Active",
+      "expires_display": "May 1, 2027"
+    },
+    {
+      "name": "Signup Credit",
+      "displayed_usd": 25,
+      "status": "Active",
+      "expires_display": "May 1, 2027"
+    }
+  ],
+  "per_second_rates_displayed": {
+    "micro": 0.00001944,
+    "small": 0.00003889,
+    "medium": 0.00007778,
+    "large": 0.00015556,
+    "xl": 0.00031111
+  }
 }
