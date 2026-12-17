@@ -112,12 +112,14 @@
       "migration_hold": true
     },
     "rust_migration": {
-      "status": "native_storage_draft_uncompiled",
-      "tests_authored": 33,
+      "status": "parity_oracle_ready_compiler_blocked",
+      "tests_authored": 34,
       "tests_executed": 0,
       "js_reference_cases_passed": 24,
       "phase3e_paused": true,
-      "native_store_codec_integrated": false
+      "native_store_codec_integrated": false,
+      "rate_vectors": 40,
+      "credit_vectors": 22
     },
     "development_builder": {
       "state": "blocked_before_provisioning",

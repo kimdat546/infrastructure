@@ -2,7 +2,8 @@
 # No credentials, installations, network requests, deployment or Docker operations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v cargo >/dev/null
+node scripts/generate_docker_parity.mjs | cmp - fixtures/migration/docker-parity.tsv
+command -v cargo >/dev/null || { printf '%s\n' 'RUST_CHECK=NOT_RUN_CARGO_MISSING'; exit 1; }
 command -v rustc >/dev/null
 export CARGO_NET_OFFLINE=true
 rustc --version
