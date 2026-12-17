@@ -6,8 +6,7 @@ const MAX_SAFE: u64 = 9_007_199_254_740_991;
 
 fn integer(v: &Value) -> Option<u64> {
     let n = v.as_f64()?;
-    (n.is_finite() && n >= 0.0 && n <= MAX_SAFE as f64 && n.fract() == 0.0)
-        .then_some(n as u64)
+    (n.is_finite() && n >= 0.0 && n <= MAX_SAFE as f64 && n.fract() == 0.0).then_some(n as u64)
 }
 fn reason(r: Reject) -> &'static str {
     match r {
