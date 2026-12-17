@@ -96,7 +96,14 @@ fn github_endpoint(reply: WireReply<'_>, c: &GitHubContext<'_>, summary: bool) -
     let p = if summary {
         github_summary_json(response, c.username, c.year, c.month, reply.link, c.secret)
     } else {
-        github_usage_json(response.http, c.year, c.month, response.body, reply.link, c.secret)
+        github_usage_json(
+            response.http,
+            c.year,
+            c.month,
+            response.body,
+            reply.link,
+            c.secret,
+        )
     };
     let data = if p["endpoint_status"] == "ok" {
         let rows = github_rows(reply, c, summary).unwrap_or_default();
@@ -161,7 +168,12 @@ fn value_type(v: Option<&Value>) -> &'static str {
 }
 
 fn known_types(v: Option<&Value>, fields: &[&str]) -> Value {
-    Value::Object(fields.iter().map(|k| ((*k).into(), json!(value_type(v.and_then(|v| v.get(k)))))).collect())
+    Value::Object(
+        fields
+            .iter()
+            .map(|k| ((*k).into(), json!(value_type(v.and_then(|v| v.get(k))))))
+            .collect(),
+    )
 }
 
 fn usage_shape(reply: WireReply<'_>) -> Value {
@@ -170,7 +182,10 @@ fn usage_shape(reply: WireReply<'_>) -> Value {
     };
     let result = body.get("result");
     let sample = result
-        .and_then(|v| v.as_array().or_else(|| v.get("data").and_then(Value::as_array)))
+        .and_then(|v| {
+            v.as_array()
+                .or_else(|| v.get("data").and_then(Value::as_array))
+        })
         .map_or(&[][..], |rows| &rows[..rows.len().min(3)]);
     json!({"body_type":value_type(Some(&body)),"success_type":value_type(body.get("success")),
         "success_is_true":body["success"]==true,"result_type":value_type(result),
@@ -203,7 +218,10 @@ fn cf_usage_data(c: &CloudflareContext<'_>, usage: WireReply<'_>, projection: &V
         .into_iter()
         .flatten()
         .map(|d| {
-            let metrics: Map<String, Value> = METRICS.iter().map(|k| ((*k).into(),d[*k].clone())).collect();
+            let metrics: Map<String, Value> = METRICS
+                .iter()
+                .map(|k| ((*k).into(), d[*k].clone()))
+                .collect();
             json!({"ts":d["ts"],"metrics":metrics})
         })
         .collect();
@@ -216,10 +234,22 @@ fn cf_usage_data(c: &CloudflareContext<'_>, usage: WireReply<'_>, projection: &V
 
 pub fn cloudflare(c: &CloudflareContext<'_>, replies: [WireReply<'_>; 4]) -> Value {
     let [subscriptions, usage, history, credits] = replies;
-    let p = cloudflare_json(c.since.seconds(), c.until.seconds(), usage.response, subscriptions.response, history.response, credits.response);
+    let p = cloudflare_json(
+        c.since.seconds(),
+        c.until.seconds(),
+        usage.response,
+        subscriptions.response,
+        history.response,
+        credits.response,
+    );
     let subs = cf_details_rows(subscriptions.response, c.secret, true);
     let hist = cf_details_rows(history.response, c.secret, false);
-    let details = cloudflare_details(subscriptions.response, history.response, credits.response, c.secret);
+    let details = cloudflare_details(
+        subscriptions.response,
+        history.response,
+        credits.response,
+        c.secret,
+    );
     let sub_data = if subs["status"] == "ok" {
         json!({"items":subs["items"],"pagination":subs["pagination"],"returned_price_sum_usd":p["returned_subscription_sum_usd"],"price_sum_scope":"returned subscriptions only; not invoice, accrued cost or cash paid"})
     } else {
@@ -231,7 +261,10 @@ pub fn cloudflare(c: &CloudflareContext<'_>, replies: [WireReply<'_>; 4]) -> Val
         Value::Null
     };
     let usage_data = cf_usage_data(c, usage, &p);
-    let usage_incomplete = p["coverage_complete"] != true || p["days"].as_array().is_none_or(|rows| rows.iter().any(|d|d["workersRequests"].is_null()));
+    let usage_incomplete = p["coverage_complete"] != true
+        || p["days"]
+            .as_array()
+            .is_none_or(|rows| rows.iter().any(|d| d["workersRequests"].is_null()));
     let mut usage_endpoint = endpoint(usage, &p["endpoint_status"], usage_data);
     if matches!(usage.response.http, Some(200..=299)) && usage_incomplete {
         usage_endpoint["diagnostic"] = usage_shape(usage);
@@ -244,12 +277,26 @@ pub fn cloudflare(c: &CloudflareContext<'_>, replies: [WireReply<'_>; 4]) -> Val
 }
 
 /// Inputs must be the sanitized provider reports from the read-only adapter.
-pub fn combined(collected_at: &str, github: Option<Result<Value, Error>>, cloudflare: Option<Result<Value, Error>>) -> Value {
+pub fn combined(
+    collected_at: &str,
+    github: Option<Result<Value, Error>>,
+    cloudflare: Option<Result<Value, Error>>,
+) -> Value {
     fn provider(name: &str, value: Option<Result<Value, Error>>) -> Value {
         match value {
             None => json!({"status":"not_configured","data":null}),
-            Some(Ok(data)) if data["provider"] == name && matches!(data["status"].as_str(),Some("available"|"partial"|"denied"|"unavailable"|"not_configured")) => json!({"status":data["status"],"data":data}),
-            _ => json!({"status":"unavailable","data":null,"error":"configuration_or_collection_failed"}),
+            Some(Ok(data))
+                if data["provider"] == name
+                    && matches!(
+                        data["status"].as_str(),
+                        Some("available" | "partial" | "denied" | "unavailable" | "not_configured")
+                    ) =>
+            {
+                json!({"status":data["status"],"data":data})
+            }
+            _ => {
+                json!({"status":"unavailable","data":null,"error":"configuration_or_collection_failed"})
+            }
         }
     }
     let g = provider("github", github);

@@ -99,7 +99,10 @@ fn has_next(link: Option<&str>) -> bool {
                 }
                 found_rel = true;
                 let relation = value.trim().trim_matches('"').trim_matches('\'');
-                if !matches!(relation.to_ascii_lowercase().as_str(), "prev" | "previous" | "first" | "last") {
+                if !matches!(
+                    relation.to_ascii_lowercase().as_str(),
+                    "prev" | "previous" | "first" | "last"
+                ) {
                     return true;
                 }
             }
