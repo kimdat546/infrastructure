@@ -22,3 +22,7 @@ Validated on GitHub Actions 50126011836: 46 Rust tests and 3 TypeScript gallery 
 From root, fetch locked Rust dependencies, then `bash apps/dashboard/prepare-demo.sh`. In apps/dashboard use `npm ci`, `npm run check`, `npm run dev` or `npm run build`. Local static output only; no deployment or provider requests. Browser tests use Playwright Chromium. Overview and FinOps are implemented; remaining navigation marked planned. JSON generated solely by Rust demo and ignored by Git. npm lock retained and npm ci verified with scripts disabled. Full dependency audit required before rollout.
 
 Green CI 50127750398: Svelte typecheck, static build and two Chromium smoke tests passed. To reproduce, use `npm ci --ignore-scripts --no-audit --no-fund`, generate demo, run `npm run check`, `npm run build`, `./node_modules/.bin/playwright install chromium`, `npm test`. No full visual/a11y audit or deployment yet.
+
+## Rendered preview
+
+Actual synthetic Chromium screenshots from green run 50130079564: [Overview light](docs/preview/overview-light.jpg), [FinOps dark](docs/preview/finops-dark.jpg), [FinOps mobile](docs/preview/finops-mobile.jpg). Three browser tests pass; tested contrast minima 5.49:1 and 7.08:1. Mobile tables scroll horizontally. No live telemetry or deployment; full accessibility and security audits remain.
