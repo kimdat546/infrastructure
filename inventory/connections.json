@@ -15,7 +15,7 @@
     },
     {
       "id": "github_billing",
-      "state": "owner_reported_secret_saved_not_tested"
+      "state": "dashboard_quota_budget_observed_owner_reported_secret_saved_live_not_tested"
     },
     {
       "id": "docker_sandbox",

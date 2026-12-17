@@ -14,3 +14,7 @@
 - Add GitHub personal usage/preview summary adapter, offline tests, standalone CLI and combined provider report.
 - 16 GitHub and 6 integration mock assertions passed in JS authoring runtime; retain Cloudflare tests. No live tokens, provider mutations, workflow execution or paid resources.
 - Add GitHub billing inventory; actual quota and spending budget unknown. Prepare combined disabled workflow template.
+
+## 2026-12-17 — GitHub dashboard baseline
+- Record owner-provided billing overview and budgets screenshots, including account-specific compute, storage, discounted subscription and repository count.
+- Record five displayed $0 hard-stop budgets and enabled included alerts. Preserve unknown invoice and untested live token status. No active workflow or provider settings changed.

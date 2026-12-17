@@ -1,13 +1,15 @@
 {
   "as_of": "2026-12-17",
   "github": {
-    "plan": "Pro (owner reported)",
+    "plan": "Pro (owner dashboard screenshot)",
     "accessible_repositories": 100,
     "public": 64,
     "private": 36,
     "scope": "pre-bootstrap scan",
-    "billing_status": "owner_reported_token_saved_live_not_tested",
-    "billing_snapshot": "github-billing.json"
+    "billing_status": "dashboard_quota_budget_observed_token_live_not_tested",
+    "billing_snapshot": "github-billing.json",
+    "dashboard_repository_count": 117,
+    "dashboard_repository_count_as_of": "2026-12-17"
   },
   "vercel": {
     "plan": "Hobby (owner reported)",
