@@ -24,7 +24,9 @@ pub enum Error {
     Poisoned,
 }
 impl From<io::Error> for Error {
-    fn from(e: io::Error) -> Self { Self::Io(e) }
+    fn from(e: io::Error) -> Self {
+        Self::Io(e)
+    }
 }
 fn exists(path: &Path) -> Result<bool, Error> {
     match fs::symlink_metadata(path) {
@@ -35,20 +37,35 @@ fn exists(path: &Path) -> Result<bool, Error> {
 }
 fn private_file(path: &Path, uid: u32, limit: u64) -> Result<Vec<u8>, Error> {
     let meta = fs::symlink_metadata(path)?;
-    if !meta.is_file() || meta.uid() != uid || meta.mode() & 0o077 != 0 || meta.nlink() != 1 || meta.len() > limit {
+    if !meta.is_file()
+        || meta.uid() != uid
+        || meta.mode() & 0o077 != 0
+        || meta.nlink() != 1
+        || meta.len() > limit
+    {
         return Err(Error::InvalidFile);
     }
     let file = File::open(path)?;
     let opened = file.metadata()?;
-    if opened.ino() != meta.ino() || opened.dev() != meta.dev() { return Err(Error::InvalidFile); }
+    if opened.ino() != meta.ino() || opened.dev() != meta.dev() {
+        return Err(Error::InvalidFile);
+    }
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > limit { return Err(Error::InvalidFile); }
+    if bytes.len() as u64 > limit {
+        return Err(Error::InvalidFile);
+    }
     Ok(bytes)
 }
-fn sync_dir(path: &Path) -> Result<(), Error> { File::open(path)?.sync_all()?; Ok(()) }
+fn sync_dir(path: &Path) -> Result<(), Error> {
+    File::open(path)?.sync_all()?;
+    Ok(())
+}
 fn valid_token(token: &str) -> bool {
-    (16..=80).contains(&token.len()) && token.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    (16..=80).contains(&token.len())
+        && token
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Lock is intentionally retained on drop/crash; only explicit successful release removes it.
@@ -66,57 +83,100 @@ impl LockedStore {
     /// Root must already exist, be owner-private and not be a symlink.
     /// Token is supplied by the caller; production requires a reviewed unique nonce source.
     pub fn acquire(root: &Path, token: &str) -> Result<Self, Error> {
-        if !valid_token(token) { return Err(Error::InvalidToken); }
+        if !valid_token(token) {
+            return Err(Error::InvalidToken);
+        }
         let meta = fs::symlink_metadata(root)?;
-        if !meta.is_dir() || meta.mode() & 0o077 != 0 { return Err(Error::PrivateDirectory); }
+        if !meta.is_dir() || meta.mode() & 0o077 != 0 {
+            return Err(Error::PrivateDirectory);
+        }
         let root = root.canonicalize()?;
         let resolved = fs::symlink_metadata(&root)?;
-        if resolved.dev() != meta.dev() || resolved.ino() != meta.ino() { return Err(Error::PrivateDirectory); }
-        let mut lock = match OpenOptions::new().write(true).create_new(true).mode(0o600).open(root.join(LOCK)) {
+        if resolved.dev() != meta.dev() || resolved.ino() != meta.ino() {
+            return Err(Error::PrivateDirectory);
+        }
+        let mut lock = match OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(root.join(LOCK))
+        {
             Ok(file) => file,
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(Error::LockHeld),
             Err(e) => return Err(e.into()),
         };
         // On any error retain the lock for manual inspection, never silently steal it.
-        if lock.metadata()?.uid() != meta.uid() { return Err(Error::PrivateDirectory); }
+        if lock.metadata()?.uid() != meta.uid() {
+            return Err(Error::PrivateDirectory);
+        }
         lock.write_all(token.as_bytes())?;
         lock.sync_all()?;
         sync_dir(&root)?;
-        let store = Self { root, token: token.into(), uid: meta.uid(), root_dev: meta.dev(), root_ino: meta.ino(), poisoned: false };
+        let store = Self {
+            root,
+            token: token.into(),
+            uid: meta.uid(),
+            root_dev: meta.dev(),
+            root_ino: meta.ino(),
+            poisoned: false,
+        };
         store.check_lock()?;
         Ok(store)
     }
     fn check_lock(&self) -> Result<(), Error> {
-        if self.poisoned { return Err(Error::Poisoned); }
+        if self.poisoned {
+            return Err(Error::Poisoned);
+        }
         let meta = fs::symlink_metadata(&self.root)?;
-        if !meta.is_dir() || meta.uid() != self.uid || meta.mode() & 0o077 != 0 || meta.dev() != self.root_dev || meta.ino() != self.root_ino {
+        if !meta.is_dir()
+            || meta.uid() != self.uid
+            || meta.mode() & 0o077 != 0
+            || meta.dev() != self.root_dev
+            || meta.ino() != self.root_ino
+        {
             return Err(Error::PrivateDirectory);
         }
-        if private_file(&self.root.join(LOCK), self.uid, 80)? != self.token.as_bytes() { return Err(Error::LockLost); }
-        if exists(&self.root.join(TEMP))? { return Err(Error::InterruptedWrite); }
+        if private_file(&self.root.join(LOCK), self.uid, 80)? != self.token.as_bytes() {
+            return Err(Error::LockLost);
+        }
+        if exists(&self.root.join(TEMP))? {
+            return Err(Error::InterruptedWrite);
+        }
         Ok(())
     }
     fn read_checked(&self, validate: &impl Fn(&[u8]) -> bool) -> Result<Option<Vec<u8>>, Error> {
         self.check_lock()?;
         let path = self.root.join(SNAPSHOT);
-        if !exists(&path)? { return Ok(None); }
+        if !exists(&path)? {
+            return Ok(None);
+        }
         let bytes = private_file(&path, self.uid, MAX_BYTES)?;
-        if !validate(&bytes) { return Err(Error::InvalidRecord); }
+        if !validate(&bytes) {
+            return Err(Error::InvalidRecord);
+        }
         Ok(Some(bytes))
     }
     /// Validation is mandatory; supplied by the codec layer, not implemented here.
     pub fn read(&mut self, validate: impl Fn(&[u8]) -> bool) -> Result<Option<Vec<u8>>, Error> {
         let result = self.read_checked(&validate);
-        if result.is_err() { self.poisoned = true; }
+        if result.is_err() {
+            self.poisoned = true;
+        }
         result
     }
     /// Replace an opaque validated snapshot. Never overwrites an invalid prior snapshot.
     pub fn replace(&mut self, bytes: &[u8], validate: impl Fn(&[u8]) -> bool) -> Result<(), Error> {
         let result = (|| {
             self.read_checked(&validate)?;
-            if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES || !validate(bytes) { return Err(Error::InvalidRecord); }
+            if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES || !validate(bytes) {
+                return Err(Error::InvalidRecord);
+            }
             let temp = self.root.join(TEMP);
-            let mut file = OpenOptions::new().write(true).create_new(true).mode(0o600).open(&temp)?;
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&temp)?;
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
@@ -124,7 +184,9 @@ impl LockedStore {
             sync_dir(&self.root)?;
             Ok(())
         })();
-        if result.is_err() { self.poisoned = true; }
+        if result.is_err() {
+            self.poisoned = true;
+        }
         result
     }
     /// Explicitly release only a healthy lock and a codec-validated snapshot.
@@ -148,15 +210,28 @@ mod tests {
     struct TestDir(PathBuf);
     impl TestDir {
         fn new() -> Self {
-            let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-            let path = std::env::temp_dir().join(format!("infra-native-test-{}-{stamp}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed)));
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir().join(format!(
+                "infra-native-test-{}-{stamp}-{}",
+                std::process::id(),
+                COUNTER.fetch_add(1, Ordering::Relaxed)
+            ));
             fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
             Self(path)
         }
     }
-    impl Drop for TestDir { fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); } }
+    impl Drop for TestDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
     // Deliberately fake fixture codec. Not SHA-256 and not safe for a real journal.
-    fn valid(bytes: &[u8]) -> bool { matches!(bytes, b"mock:pending" | b"mock:closed") }
+    fn valid(bytes: &[u8]) -> bool {
+        matches!(bytes, b"mock:pending" | b"mock:closed")
+    }
     #[test]
     fn roundtrip_and_explicit_release() {
         let dir = TestDir::new();
@@ -174,9 +249,15 @@ mod tests {
     fn lock_contention_and_drop_do_not_steal() {
         let dir = TestDir::new();
         let store = LockedStore::acquire(&dir.0, TOKEN).unwrap();
-        assert!(matches!(LockedStore::acquire(&dir.0, OTHER), Err(Error::LockHeld)));
+        assert!(matches!(
+            LockedStore::acquire(&dir.0, OTHER),
+            Err(Error::LockHeld)
+        ));
         drop(store);
-        assert!(matches!(LockedStore::acquire(&dir.0, OTHER), Err(Error::LockHeld)));
+        assert!(matches!(
+            LockedStore::acquire(&dir.0, OTHER),
+            Err(Error::LockHeld)
+        ));
     }
     #[test]
     fn interrupted_write_stays_blocked() {
@@ -193,7 +274,10 @@ mod tests {
         let mut store = LockedStore::acquire(&dir.0, TOKEN).unwrap();
         store.replace(b"mock:pending", valid).unwrap();
         fs::write(dir.0.join(SNAPSHOT), b"corrupt").unwrap();
-        assert!(matches!(store.replace(b"mock:closed", valid), Err(Error::InvalidRecord)));
+        assert!(matches!(
+            store.replace(b"mock:closed", valid),
+            Err(Error::InvalidRecord)
+        ));
         assert!(store.release(valid).is_err());
         assert_eq!(fs::read(dir.0.join(SNAPSHOT)).unwrap(), b"corrupt");
     }
@@ -201,7 +285,10 @@ mod tests {
     fn rejects_public_root_and_symlink_snapshot() {
         let dir = TestDir::new();
         fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(matches!(LockedStore::acquire(&dir.0, TOKEN), Err(Error::PrivateDirectory)));
+        assert!(matches!(
+            LockedStore::acquire(&dir.0, TOKEN),
+            Err(Error::PrivateDirectory)
+        ));
         fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o700)).unwrap();
         let mut store = LockedStore::acquire(&dir.0, TOKEN).unwrap();
         symlink(dir.0.join(LOCK), dir.0.join(SNAPSHOT)).unwrap();
@@ -215,6 +302,9 @@ mod tests {
         assert!(matches!(store.read(valid), Err(Error::LockLost)));
         let other = TestDir::new();
         let mut store = LockedStore::acquire(&other.0, TOKEN).unwrap();
-        assert!(matches!(store.replace(&vec![0; MAX_BYTES as usize + 1], |_| true), Err(Error::InvalidRecord)));
+        assert!(matches!(
+            store.replace(&vec![0; MAX_BYTES as usize + 1], |_| true),
+            Err(Error::InvalidRecord)
+        ));
     }
 }
