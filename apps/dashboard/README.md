@@ -19,4 +19,6 @@ Validated on GitHub Actions 50126011836: 46 Rust tests and 3 TypeScript gallery 
 
 ## SvelteKit dashboard (synthetic-only)
 
-From root, fetch locked Rust dependencies, then `bash apps/dashboard/prepare-demo.sh`. In apps/dashboard use `npm ci`, `npm run check`, `npm run dev` or `npm run build`. Local static output only; no deployment or provider requests. Browser tests use Playwright Chromium. Overview and FinOps are implemented; remaining navigation marked planned. JSON generated solely by Rust demo and ignored by Git. Initial npm lock resolution and dependency audit required before rollout.
+From root, fetch locked Rust dependencies, then `bash apps/dashboard/prepare-demo.sh`. In apps/dashboard use `npm ci`, `npm run check`, `npm run dev` or `npm run build`. Local static output only; no deployment or provider requests. Browser tests use Playwright Chromium. Overview and FinOps are implemented; remaining navigation marked planned. JSON generated solely by Rust demo and ignored by Git. npm lock retained and npm ci verified with scripts disabled. Full dependency audit required before rollout.
+
+Green CI 50127750398: Svelte typecheck, static build and two Chromium smoke tests passed. To reproduce, use `npm ci --ignore-scripts --no-audit --no-fund`, generate demo, run `npm run check`, `npm run build`, `./node_modules/.bin/playwright install chromium`, `npm test`. No full visual/a11y audit or deployment yet.
