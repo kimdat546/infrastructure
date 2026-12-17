@@ -1,0 +1,55 @@
+<script lang="ts">
+  import '../app.css';
+  import { page } from '$app/state';
+  import { onMount } from 'svelte';
+  import { goto } from '$app/navigation';
+  import type { Snippet } from 'svelte';
+  let { children }: { children: Snippet } = $props();
+  let theme = $state('system');
+  let collapsed = $state(false);
+  let search = $state('');
+  let palette: HTMLDialogElement;
+  let opener: HTMLButtonElement;
+  const links = [
+    {label:'Overview', icon:'grid', href:'/'}, {label:'Compute',icon:'cpu'},
+    {label:'Machines',icon:'server'}, {label:'Projects',icon:'folder'},
+    {label:'Network',icon:'network'}, {label:'FinOps',icon:'wallet',href:'/finops/'},
+    {label:'Activity',icon:'activity'}, {label:'Policies',icon:'shield'}
+  ];
+  const available = links.filter(l=>l.href);
+  const icons: Record<string,string> = {grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',cpu:'M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4',server:'M3 4h18v6H3z M3 14h18v6H3z M7 7h1 M7 17h1',folder:'M3 5h7l2 3h9v12H3z',network:'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',wallet:'M3 5h17v15H3z M20 11h-6v5h6',activity:'M2 12h5l3-8 4 16 3-8h5',shield:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z'};
+  onMount(()=>{try{const saved=localStorage.getItem('infra-theme');if(saved==='light'||saved==='dark')theme=saved;}catch{}});
+  $effect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('infra-theme',theme);}catch{}});
+  function openPalette(){ search=''; palette.showModal(); }
+  function shortcut(e:KeyboardEvent){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!palette.open)openPalette();}}
+  function select(href:string){palette.close();void goto(href);}
+</script>
+<svelte:window onkeydown={shortcut}/>
+<a class="skip" href="#main">Skip to content</a>
+<div class:collapsed class="shell">
+  <aside>
+    <div class="identity"><span class="brand-mark" aria-hidden="true">▦</span><div class="brand-text"><strong>Infrastructure</strong><small>CONTROL CENTER</small></div></div>
+    <button class="collapse" type="button" aria-label={collapsed?'Expand navigation':'Collapse navigation'} aria-expanded={!collapsed} onclick={()=>collapsed=!collapsed}>{collapsed?'»':'«'}</button>
+    <div class="nav-label">WORKSPACE</div>
+    <nav aria-label="Main navigation">
+      {#each links as link}
+        {#if link.href}
+          <a href={link.href} class:active={page.url.pathname===link.href} aria-current={page.url.pathname===link.href?'page':undefined} title={link.label}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[link.icon]}/></svg><span>{link.label}</span></a>
+        {:else}
+          <span class="planned" title={link.label+' — planned'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[link.icon]}/></svg><span>{link.label}</span><small>Planned</small></span>
+        {/if}
+      {/each}
+    </nav>
+    <div class="sidebar-bottom"><span aria-hidden="true">◉</span><span>Read-only workspace</span></div>
+  </aside>
+  <div class="workspace">
+    <header class="toolbar"><span class="breadcrumb">Workspace / {page.url.pathname==='/finops/'?'FinOps':'Overview'}</span><div class="toolbar-actions"><button type="button" bind:this={opener} onclick={openPalette}>Find page <kbd>⌘ K</kbd></button><label>Theme <select bind:value={theme}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
+    <main id="main">{@render children()}</main>
+    <footer>Infrastructure · Contract v1 · Synthetic preview only</footer>
+  </div>
+</div>
+<dialog bind:this={palette} onclose={()=>opener?.focus()} aria-labelledby="palette-title">
+  <div class="dialog-head"><h2 id="palette-title">Find a page</h2><button type="button" onclick={()=>palette.close()}>Close</button></div>
+  <label>Search pages <input bind:value={search} placeholder="Overview or FinOps" /></label>
+  <div class="palette-list">{#each available.filter(l=>l.label.toLowerCase().includes(search.toLowerCase())) as l}<button type="button" onclick={()=>select(l.href!)}>{l.label}</button>{:else}<p>No matching pages.</p>{/each}</div>
+</dialog>
