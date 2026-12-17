@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   probe:
-    if: ${{ inputs.confirm == 'APPROVE_LIST_ONLY' && github.run_attempt == 1 && github.ref == 'refs/heads/REPLACE_WITH_APPROVED_BRANCH' }}
+    if: ${{ github.event.repository.private == true && inputs.confirm == 'APPROVE_LIST_ONLY' && github.run_attempt == 1 && github.ref == 'refs/heads/REPLACE_WITH_APPROVED_BRANCH' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -27,12 +27,16 @@ jobs:
           fetch-depth: 1
       - name: Native offline tests
         run: |
-          node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
-          node --test packages/compute/docker/foundation.test.mjs
           cargo fetch --locked
+          cargo test --workspace --locked --offline
           cargo run --locked --offline -q -p infra-finops-json --bin infra -- inventory validate
       - name: Docker metadata only
         env:
           DOCKER_SANDBOX_USERNAME: ${{ secrets.DOCKER_SANDBOX_USERNAME }}
           DOCKER_SANDBOX_PAT: ${{ secrets.DOCKER_SANDBOX_PAT }}
-        run: node packages/compute/docker/cli.mjs --approved-list
+        run: |
+          umask 077
+          report=$(mktemp)
+          trap 'rm -f "$report"' EXIT
+          cargo run --locked --offline -q -p infra-finops-json --bin infra -- docker list --approved-list > "$report"
+          echo 'Metadata-only probe completed; report not published.'

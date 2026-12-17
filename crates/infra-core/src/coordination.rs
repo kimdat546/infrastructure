@@ -90,7 +90,10 @@ impl Coordinator {
         {
             return Err(Reject::AcquireBlocked);
         }
-        let expiry = now_ms.checked_add(300000).ok_or(Reject::InvalidTime)?;
+        let expiry = now_ms
+            .checked_add(300_000)
+            .filter(|n| *n <= 9_007_199_254_740_991)
+            .ok_or(Reject::InvalidTime)?;
         let epoch = self
             .epoch
             .checked_add(1)
@@ -147,6 +150,17 @@ mod tests {
     use super::*;
     fn reserve() -> MicroUsd {
         MicroUsd::new(69984)
+    }
+    #[test]
+    fn unsafe_time_and_unverified_acquisition_fail_closed() {
+        let mut c = Coordinator::default();
+        assert!(c.acquire("a", "job", reserve(), false, 0).is_err());
+        assert_eq!(
+            c.acquire("a", "job", reserve(), true, 9_007_199_254_740_991),
+            Err(Reject::InvalidTime)
+        );
+        assert!(!c.blocks_new_jobs());
+        assert_eq!(c.epoch(), 0);
     }
     #[test]
     fn stale_fence_rejected_after_close() {

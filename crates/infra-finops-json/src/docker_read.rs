@@ -458,6 +458,29 @@ mod tests {
         assert!(!r.to_string().contains("fixture-"));
     }
     #[test]
+    fn discovery_partial_denial_and_protected_name_counts() {
+        let mut t = mock(vec![
+            token(),
+            response(403, json!({})),
+            response(
+                200,
+                json!({"actions":{"sandbox.create":{"served":true,"inputs":{"on_timeout":true}}}}),
+            ),
+            response(
+                200,
+                json!({"sandboxes":[{"name":"mono-reset-log"},{"name":"mono-settings-parity"},{"name":"web-box"}]}),
+            ),
+        ]);
+        let r = discover(&mut t, true, "fixture-user", "fixture-pat");
+        assert_eq!(t.calls.len(), 4);
+        assert_eq!(r["endpoints"]["openapi"]["http_status"], 403);
+        assert_eq!(r["endpoints"]["openapi"]["status"], "unavailable");
+        assert!(r["endpoints"]["features"]["data"]["on_timeout_input"].is_null());
+        assert_eq!(r["endpoints"]["identity_evidence"]["data"]["all_three_match"], true);
+        assert_eq!(r["account_identity_verified"], false);
+        assert_eq!(r["live_mutation_allowed"], false);
+    }
+    #[test]
     fn blocked_auth_oversize_redirect_and_failure_never_retry() {
         let mut t = mock(vec![]);
         assert_eq!(

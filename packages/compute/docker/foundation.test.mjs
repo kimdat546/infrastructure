@@ -1,21 +1,7 @@
 import { test } from 'node:test';
-import { listDockerSandboxes } from './client.mjs';
 import { estimateCompute,planCompute,assessLifecycle } from './guards.mjs';
 async function checks(){
  const passed=[];const assert=(v,n)=>{if(!v)throw Error("FAIL "+n);passed.push(n)};
- const pat="fake-pat",bearer="fake-bearer",opts={username:"demo",pat,approvedReadOnly:true};
- async function run(responses,options=opts){const calls=[];const report=await listDockerSandboxes(options,{signalFactory:()=>undefined,fetcher:async(url,init)=>{calls.push({url,init});const r=responses.shift();if(!r||r.throw)throw Error(pat);return {ok:r.status===200,status:r.status,json:async()=>r.body}}});return {calls,report}}
- const ok=await run([{status:200,body:{access_token:bearer}},{status:200,body:{sandboxes:[{id:"test",secret:pat}]}}]);
- assert(ok.calls.length===2&&ok.calls[0].url==="https://hub.docker.com/v2/auth/token"&&ok.calls[0].init.method==="POST"&&JSON.parse(ok.calls[0].init.body).secret===pat,"fixed auth host and payload");
- assert(ok.calls[1].url==="https://public-api.docker.com/v0/sandboxes"&&ok.calls[1].init.method==="GET"&&ok.calls[1].init.headers.Authorization==="Bearer "+bearer&&ok.calls.every(c=>c.init.redirect==="error"),"only metadata GET; no redirects");
- assert(ok.report.inventory.returned_count===1&&!ok.report.inventory.complete&&ok.report.inventory.active_count===null,"list not complete");
- assert(!JSON.stringify(ok.report).includes(pat)&&!JSON.stringify(ok.report).includes(bearer),"credentials omitted");
- assert((await run([],{...opts,approvedReadOnly:false})).calls.length===0,"approval before network");
- assert((await run([{status:403}])).calls.length===1,"auth denied stops");
- assert((await run([{status:200,body:{}}])).calls.length===1,"missing bearer stops");
- const rate=await run([{status:200,body:{access_token:bearer}},{status:429}]);assert(rate.calls.length===2&&rate.report.http_status===429,"no retries");
- assert((await run([{status:200,body:{access_token:bearer}},{status:200,body:{unexpected:[]}}])).report.inventory===null,"unrecognized shape not zero");
- assert(!JSON.stringify((await run([{throw:true}])).report).includes(pat),"network error sanitized");
  assert(estimateCompute({size:"micro",seconds:3600}).estimated_compute_usd===.07,"micro estimate");
  assert(estimateCompute({size:"small",seconds:1800}).estimated_compute_usd===.070002,"small rounded estimate");
  let bad=0;for(const x of [{size:"bad",seconds:1},{size:"small",seconds:0},{size:"small",seconds:Infinity}]){try{estimateCompute(x)}catch{bad++}}assert(bad===3,"invalid estimates");
@@ -31,12 +17,6 @@ async function checks(){
  assert(!assessLifecycle({ownedId:"a",observedId:"a",state:"stopped"}).cleanup_verified,"stop not deletion");
  assert(!assessLifecycle({ownedId:"a",observedId:"a",state:"running",providerTtlVerified:true,deadlinePassed:true}).cleanup_verified,"timeout not cleanup");
  assert(assessLifecycle({ownedId:"a",observedId:"a",state:"absent",confirmedAbsent:true}).cleanup_verified,"verified absence");
- const page=await run([{status:200,body:{access_token:bearer}},{status:200,body:{sandboxes:[{id:"private-id"}],total_count:2,next_page_cursor:"private-cursor"}}]);
- assert(page.report.auth_http_status===200&&page.report.http_status===200&&page.report.stage==="list","auth and list status separate");
- assert(page.report.inventory.reported_total_count===2&&page.report.inventory.next_cursor_present===true&&!page.report.inventory.complete,"pagination evidence only");
- assert(!JSON.stringify(page.report).includes("private-id")&&!JSON.stringify(page.report).includes("private-cursor")&&page.calls.length===2,"no identifier or cursor leakage, no next-page request");
- const denyList=await run([{status:200,body:{access_token:bearer}},{status:403}]);assert(denyList.report.auth_http_status===200&&denyList.report.http_status===403&&denyList.report.stage==="list","list denial distinct from auth denial");
- const weird=await run([{status:200,body:{access_token:bearer}},{status:200,body:{private_key:pat}}]);assert(weird.report.diagnostic.body_type==="object"&&!JSON.stringify(weird.report).includes(pat)&&!JSON.stringify(weird.report).includes("private_key"),"shape diagnostics allowlisted");
  return passed;
 }
-test("Docker foundation mock checks",async()=>console.log((await checks()).join("\n")));
+test("Remaining legacy Docker guard checks",async()=>console.log((await checks()).join("\n")));
