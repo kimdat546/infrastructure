@@ -259,3 +259,71 @@ pub fn combined_json(github: ProviderStatus, cloudflare: ProviderStatus) -> Valu
         "new_jobs_allowed":r.new_jobs_allowed,"invoice":r.invoice_usd
     })
 }
+
+pub mod adapter;
+#[cfg(unix)]
+pub mod curl_transport;
+
+// Summary is supplemental, never added to primary usage totals.
+fn github_summary_json(
+    response: Response<'_>,
+    username: &str,
+    year: u16,
+    month: u8,
+    link: Option<&str>,
+    secret: &str,
+) -> Value {
+    let valid = parse(response.body).and_then(|mut v| {
+        if v.get("user").is_some_and(|u| {
+            !u.as_str().is_some_and(|u| u.eq_ignore_ascii_case(username))
+        }) {
+            return None;
+        }
+        if let Some(period) = v.get("timePeriod").filter(|p| !p.is_null()) {
+            if period.get("year").and_then(Value::as_u64) != Some(u64::from(year))
+                || period.get("month").is_some_and(|m| m.as_u64() != Some(u64::from(month)))
+            {
+                return None;
+            }
+        }
+        let rows = v.get_mut("usageItems")?.as_array_mut()?;
+        if rows.len() > MAX_ROWS {
+            return None;
+        }
+        for row in rows {
+            let row = row.as_object_mut()?;
+            row.insert("date".into(), json!(format!("{year:04}-{month:02}-01")));
+            row.insert("quantity".into(), row.get("grossQuantity").cloned().unwrap_or(Value::Null));
+        }
+        serde_json::to_vec(&v).ok()
+    });
+    github_usage_json(response.http, year, month, valid.as_deref().unwrap_or(b""), link, secret)
+}
+
+fn pagination(body: &Value, returned: usize) -> Value {
+    let total = body.get("result_info").and_then(|v| v.get("total_count")).and_then(count);
+    json!({"returned":returned,"total_count":total,"complete":total.map(|n| n==returned)})
+}
+
+fn cf_details_rows(response: Response<'_>, secret: &str, subscription: bool) -> Value {
+    let body = success(response);
+    let data = body.as_ref().and_then(|v| records(v.get("result")?));
+    let items = data.as_ref().map(|rows| rows.iter().map(|r| {
+        let s = |k| clean(r.get(k),secret);
+        if subscription {
+            let plan = r.get("rate_plan").and_then(Value::as_object);
+            json!({"plan_id":clean(plan.and_then(|p|p.get("id")),secret),"plan_name":clean(plan.and_then(|p|p.get("public_name")),secret),"scope":clean(plan.and_then(|p|p.get("scope")),secret),"zone":clean(r.get("zone").and_then(|z|z.get("name")),secret),"currency":s("currency"),"reported_subscription_price":num(r,"price"),"state":s("state"),"frequency":s("frequency"),"period_start":s("current_period_start"),"period_end":s("current_period_end"),"intent":s("intent"),"included_users":r.get("component_values").and_then(Value::as_array).and_then(|a|a.iter().find(|x|x.get("name").and_then(Value::as_str)==Some("users"))).and_then(|x|x.get("value")).and_then(Value::as_f64)})
+        } else {
+            json!({"occurred_at":s("occurred_at"),"type":s("type"),"action":s("action"),"status":s("status"),"currency":s("currency"),"amount":num(r,"amount"),"amount_to_pay":num(r,"amount_to_pay")})
+        }
+    }).collect::<Vec<_>>());
+    json!({"status":ep(envelope_status(response,true)),"items":items,"pagination":data.as_ref().zip(body.as_ref()).map(|(r,b)|pagination(b,r.len()))})
+}
+
+fn cloudflare_details(subscriptions:Response<'_>, history:Response<'_>, credits:Response<'_>, secret:&str)->Value {
+    let body = success(credits);
+    let credit = body.as_ref().and_then(|v|v.get("result")).and_then(Value::as_object).map(|r| {
+        json!({"currency":clean(r.get("currency"),secret),"confirmed_balance_cents":num(r,"confirmed_balance_cents"),"original_amount_cents":num(r,"original_amount_cents"),"percent_consumed":num(r,"percent_consumed"),"days_remaining":num(r,"days_remaining"),"eligible":r.get("eligible").and_then(Value::as_bool),"has_record":r.get("has_record").and_then(Value::as_bool),"valid_from":clean(r.get("valid_from"),secret),"valid_to":clean(r.get("valid_to"),secret)})
+    });
+    json!({"subscriptions":cf_details_rows(subscriptions,secret,true),"history":cf_details_rows(history,secret,false),"credits":{"status":ep(envelope_status(credits,false)),"data":credit}})
+}
