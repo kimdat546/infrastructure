@@ -98,3 +98,7 @@ Cloudflare accepted five runtime modules from immutable source commit 93b115b8d7
 
 ## Durable cross-chat continuity — 2026-12-17
 Owner requests autonomous routine development and no repetition across chat context limits. The active branch SESSION_HANDOFF.md is the canonical concise resume checkpoint; read it before historical documents. Maintain it after every session with tested commit, deployment/flags, verified evidence, remaining blockers and exact next action. Preserve the Rust-first design and temporary Worker-native MCP transport for Docker development; use the existing draft PR, not main as the current source. No credentials or transcript dumps.
+
+
+## Stable working principle — 2026-12-18
+Owner wants actual project outcomes, not tool-building for its own sake. Reuse existing connectors and execution options; defer infrastructure/MCP improvements unless a concrete task is blocked and benefit outweighs development time. Preserve zero incremental cash target and existing protections. Keep compact repository handoff, avoid asking for repeated context or small approvals. Current priority lives in SESSION_HANDOFF.md.
