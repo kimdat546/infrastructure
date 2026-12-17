@@ -109,7 +109,9 @@ fn valid_date(date: &str, year: u16, month: u8) -> bool {
     };
     date[..4].parse::<u16>().ok() == Some(year)
         && date[5..7].parse::<u8>().ok() == Some(month)
-        && date[8..].parse::<u8>().is_ok_and(|d| (1..=max).contains(&d))
+        && date[8..]
+            .parse::<u8>()
+            .is_ok_and(|d| (1..=max).contains(&d))
 }
 
 fn amounts(rows: &[&GitHubRow<'_>]) -> Amounts {
@@ -316,7 +318,9 @@ fn daily(start: i64, end: i64, usage: UsageRows<'_>) -> Option<DayCoverage> {
 pub fn cloudflare(input: CloudflareInput<'_>) -> CloudflareProjection {
     let mut endpoint = endpoint(input.http);
     let coverage = if endpoint == Endpoint::Ok {
-        input.usage.and_then(|rows| daily(input.start, input.end, rows))
+        input
+            .usage
+            .and_then(|rows| daily(input.start, input.end, rows))
     } else {
         None
     };
@@ -327,14 +331,18 @@ pub fn cloudflare(input: CloudflareInput<'_>) -> CloudflareProjection {
         if rows.is_empty() || rows.iter().any(|r| r.currency != Some("USD")) {
             return None;
         }
-        let total = rows.iter().try_fold(0.0, |s, r| Some(s + finite(r.price)?))?;
+        let total = rows
+            .iter()
+            .try_fold(0.0, |s, r| Some(s + finite(r.price)?))?;
         round(total, 100.0)
     });
-    let complete = coverage.as_ref().is_some_and(|c| {
-        c.complete && c.days.iter().all(|d| d.metrics[0].is_some())
-    }) && input.subscriptions.is_some_and(|s| {
-        !s.is_empty() && input.subscription_total_count.is_none_or(|n| n == s.len())
-    }) && input.history == Endpoint::Ok
+    let complete = coverage
+        .as_ref()
+        .is_some_and(|c| c.complete && c.days.iter().all(|d| d.metrics[0].is_some()))
+        && input.subscriptions.is_some_and(|s| {
+            !s.is_empty() && input.subscription_total_count.is_none_or(|n| n == s.len())
+        })
+        && input.history == Endpoint::Ok
         && input.credits == Endpoint::Ok;
     CloudflareProjection {
         endpoint,
