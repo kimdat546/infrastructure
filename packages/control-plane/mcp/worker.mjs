@@ -1,9 +1,10 @@
 // Read-only transport candidate; not a complete MCP SDK or OAuth server.
-// No outbound HTTP or Docker credentials are used by this Worker.
+// Docker discovery requires two explicit server flags, verified owner identity and secrets. No mutations.
 import {verifyAccessToken} from './oauth-verify.mjs';
 import {verifyAccessAssertion} from './access-verify.mjs';
 import {loadAccessJwks} from './access-jwks.mjs';
-import {publicStatus} from './read-tools.mjs';
+import {publicStatus,discoverySummary} from './read-tools.mjs';
+import {discover} from './docker-read.mjs';
 const VERSION='2025-11-25', MAX_BODY=16384;
 const META='/.well-known/oauth-protected-resource/mcp';
 const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -43,7 +44,7 @@ async function bounded(req){
   const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength}
   return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
-const tools=['get_system_status','docker_discovery_summary'].map(name=>({name,description:name==='get_system_status'?'Read development builder configuration; execution remains disabled.':'Report that Docker discovery is disabled in this transport candidate.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:false},securitySchemes:[{type:'oauth2',scopes:['infra:read']}]}));
+const tools=['get_system_status','docker_discovery_summary'].map(name=>({name,description:name==='get_system_status'?'Read development builder configuration; execution remains disabled.':'Read sanitized Docker API capability and inventory counts when explicitly enabled; never mutate a sandbox.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false,openWorldHint:name==='docker_discovery_summary'},securitySchemes:[{type:'oauth2',scopes:['infra:read']}]}));
 export async function handleRequest(req,env,now=Math.floor(Date.now()/1000)){
   const cfg=configuration(env);
   if(!cfg)return response({error:'not_configured'},503);
@@ -81,7 +82,7 @@ export async function handleRequest(req,env,now=Math.floor(Date.now()/1000)){
   if(msg.method==='tools/call'){
     const p=msg.params;
     if(!obj(p)||!tools.some(t=>t.name===p.name)||Object.keys(p).some(k=>!['name','arguments','_meta'].includes(k))||(p.arguments!==undefined&&(!obj(p.arguments)||Object.keys(p.arguments).length)))return error(id,-32602,'Invalid params');
-    const result=p.name==='get_system_status'?publicStatus(identity,cfg.owner):{error:'discovery_disabled',execution_enabled:false};
+    const result=p.name==='get_system_status'?publicStatus(identity,cfg.owner):env.DOCKER_DISCOVERY_ENABLED==='true'&&env.DOCKER_READ_ENABLED==='true'?await discoverySummary(identity,env,discover):{error:'discovery_disabled',execution_enabled:false};
     return rpc(id,{content:[{type:'text',text:JSON.stringify(result)}],isError:!!result.error});
   }
   return error(id,-32601,'Method not found');
