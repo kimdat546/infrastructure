@@ -22,3 +22,23 @@ test('managed OAuth metadata is left to Access, not generated locally',async()=>
 test('wrong mode, missing audience, disabled flag fail closed',async()=>{for(const patch of [{MCP_AUTH_MODE:'unknown'},{MCP_ACCESS_AUD:''},{MCP_READ_ENABLED:'false'}])assert.equal((await call(undefined,{bindings:{...env,...patch}})).status,503);});
 test('reject wrong host despite valid assertion',async()=>assert.equal((await call(undefined,{target:'https://other.example/mcp'})).status,403));
 test('remote JWKS mode uses only configured issuer, never forwards authorization',async()=>{const prior=globalThis.fetch;let calls=0;try{globalThis.fetch=async(u,opts)=>{calls++;assert.equal(u,env.MCP_ISSUER+'/cdn-cgi/access/certs');assert.equal(opts.redirect,'error');assert.deepEqual(opts.headers,{Accept:'application/json'});return Response.json({keys:[jwk]});};const bindings={...env,MCP_ACCESS_JWKS_MODE:'remote',MCP_PUBLIC_JWKS:undefined};assert.equal((await call(undefined,{bindings})).status,200);assert.equal(calls,1);assert.equal((await call(undefined,{bindings,headers:{'Cf-Access-Jwt-Assertion':''}})).status,401);assert.equal(calls,1);globalThis.fetch=async()=>new Response('unavailable',{status:503});assert.equal((await call(undefined,{bindings})).status,401);}finally{globalThis.fetch=prior;}});
+
+test('Docker discovery uses both gates, authenticated owner and configured secrets',async()=>{
+ const prior=globalThis.fetch;let calls=0;
+ const bindings={...env,DOCKER_DISCOVERY_ENABLED:'true',DOCKER_SANDBOX_USERNAME:'mock-user'};
+ const request=msg('tools/call',{name:'docker_discovery_summary'});
+ try{
+  const expected=['https://hub.docker.com/v2/auth/token','https://public-api.docker.com/v0/openapi','https://public-api.docker.com/v0/features','https://public-api.docker.com/v0/sandboxes'];
+  const fixtures=[{access_token:'mock-token'},{openapi:'3.1.0',paths:{}},{actions:{}},{sandboxes:[{id:'private-id'}]}];
+  globalThis.fetch=async(url,opts)=>{assert.equal(url,expected[calls]);assert.equal(opts.method,calls===0?'POST':'GET');return Response.json(fixtures[calls++])};
+  assert.equal((await call(request,{bindings,headers:{'Cf-Access-Jwt-Assertion':''}})).status,401);
+  for(const patch of [{DOCKER_DISCOVERY_ENABLED:'false'},{DOCKER_READ_ENABLED:'false'},{DOCKER_SANDBOX_USERNAME:undefined}]){
+   const d=await (await call(request,{bindings:{...bindings,...patch}})).json();assert.equal(d.result.isError,true);
+  }
+  assert.equal(calls,0);
+  const d=await (await call(request,{bindings})).json();
+  assert.equal(calls,4);const result=JSON.parse(d.result.content[0].text);
+  assert.equal(result.returned_count,1);assert.equal(result.execution_enabled,false);assert.equal(result.account_identity_verified,false);
+  assert.ok(!JSON.stringify(d).includes('mock-token')&&!JSON.stringify(d).includes('private-id')&&!JSON.stringify(d).includes('mock-secret'));
+ }finally{globalThis.fetch=prior;}
+});
