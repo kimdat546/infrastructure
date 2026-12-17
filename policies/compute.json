@@ -47,6 +47,14 @@
       "auto_steal_lock": false,
       "auto_retry_mutation": false,
       "require_authenticated_receipt_and_fresh_inventory": true
+    },
+    "phase3d": {
+      "execution_enabled": false,
+      "discovery_approved": false,
+      "shared_state_deployed": false,
+      "automatic_takeover": false,
+      "require_fenced_single_writer": true,
+      "require_provider_hard_stop": true
     }
   },
   "thinkpad": {

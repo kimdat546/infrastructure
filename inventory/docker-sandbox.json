@@ -26,7 +26,7 @@
   "api_connected": true,
   "actual_cash_charge": null,
   "bridge": {
-    "state": "phase3c_local_journal_and_locked_request_preparation",
+    "state": "phase3d_read_only_discovery_prepared_shared_state_design",
     "execution_enabled": false,
     "api_version": "v0 experimental",
     "credential_names": [
@@ -66,7 +66,7 @@
       "web-box"
     ],
     "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
-    "next_gate": "Obtain exact authenticated v0 OpenAPI and feature contract with separately approved read-only preflight; verify account identity, tariff, promo eligibility and provider no-paid-overage guarantee. Design durable shared storage/lock for future runner and bind real receipts/inventory. No live mutation authorized.",
+    "next_gate": "Separate approval for bounded read-only discovery after fresh GitHub quota evidence; obtain pinned full v0 schema and authoritative account identity; verify hard stop and design/deploy isolated shared state only after separate authorization. No compute.",
     "lifecycle": {
       "state_machine": "simulation_only",
       "live_transport": false,
@@ -91,6 +91,16 @@
       "recovery": "manual_reconcile_no_retry",
       "native_test_cases_passed": 7,
       "provider_hard_stop_verified": false
+    },
+    "phase3d": {
+      "discovery_live_tested": false,
+      "account_identity_verified": false,
+      "wire_schema_verified": false,
+      "provider_hard_stop_verified": false,
+      "shared_state_deployed": false,
+      "shared_model": "offline_only",
+      "candidate_backend": "SQLite-backed Cloudflare Durable Object; new isolated namespace only after approval",
+      "native_tests_passed": 6
     }
   },
   "service": "Docker Agentic Platform",

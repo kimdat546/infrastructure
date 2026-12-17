@@ -19,7 +19,7 @@
     },
     {
       "id": "docker_sandbox",
-      "state": "auth_list_verified_phase3c_local_journal_transport_locked",
+      "state": "auth_list_verified_phase3d_discovery_prepared_execution_disabled",
       "console_url": "https://agentic-platform.docker.com/"
     },
     {
