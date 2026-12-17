@@ -143,7 +143,7 @@
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     },
     "mcp": {
-      "state": "managed_access_candidate_tested_closed_prior_deployment",
+      "state": "access_app_created_closed_worker",
       "owner_reports_custom_mcp_ui": true,
       "chatgpt_connected": false,
       "oauth_verified": false,
@@ -176,15 +176,15 @@
       "token_verifier_tests_passed": 17,
       "token_verifier_integrated": false,
       "http_candidate_tests_passed": 12,
-      "total_mcp_node_tests_passed": 57,
+      "total_mcp_node_tests_passed": 60,
       "token_verifier_integrated_in_local_candidate": true,
       "protocol_full_compatibility_verified": false,
       "authorization_provider_configured": false,
       "docker_discovery_hard_disabled": true,
       "worker_name": "infra-mcp-dev",
-      "deployment_id": "7642c544-c1a2-4de9-bdaa-a3ee2de4a354",
-      "version_id": "f436b38e-935a-48e4-8c74-62841a85288e",
-      "deployed_source_commit": "3a35dd88e4d45b60afd76df0c933d42d2f07eca8",
+      "deployment_id": "766d2c63-9ef4-425b-8e45-c6b3b3cc8424",
+      "version_id": "6d3b1c4a-0b25-412e-b0b6-b9b53935e49f",
+      "deployed_source_commit": "3a2802f00a9c77a0ffc5b2dd58feb6a0e796d5c9",
       "workers_dev_enabled": false,
       "previews_enabled": false,
       "read_enabled": false,
@@ -202,7 +202,13 @@
         "explicit_target_conflict": false,
         "managed_oauth_api_schema_present": true
       },
-      "access_app_created": false
+      "access_app_created": true,
+      "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d",
+      "worker_id": "8f1ff88e05b9440da937c87ea0e8a20d",
+      "managed_oauth_configured": true,
+      "owner_policy_verified": true,
+      "remote_jwks_candidate_tested": true,
+      "planned_resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp"
     }
   },
   "service": "Docker Agentic Platform",

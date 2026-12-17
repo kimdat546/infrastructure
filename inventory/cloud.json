@@ -77,11 +77,12 @@
     "workers_plan_owner_reported": "Free",
     "workers_plan_api_verified": false,
     "mcp_dev": {
-      "status": "deployed_closed",
+      "status": "access_app_created_closed",
       "workers_dev_enabled": false,
       "previews_enabled": false,
       "execution_enabled": false,
-      "source_commit": "3a35dd88e4d45b60afd76df0c933d42d2f07eca8"
+      "source_commit": "3a2802f00a9c77a0ffc5b2dd58feb6a0e796d5c9",
+      "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d"
     }
   }
 }

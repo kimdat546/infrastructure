@@ -2,6 +2,7 @@
 // No outbound HTTP or Docker credentials are used by this Worker.
 import {verifyAccessToken} from './oauth-verify.mjs';
 import {verifyAccessAssertion} from './access-verify.mjs';
+import {loadAccessJwks} from './access-jwks.mjs';
 import {publicStatus} from './read-tools.mjs';
 const VERSION='2025-11-25', MAX_BODY=16384;
 const META='/.well-known/oauth-protected-resource/mcp';
@@ -14,12 +15,16 @@ function configuration(env){
   const resource=exactHttps(env.MCP_RESOURCE_URL),issuer=exactHttps(mode==='cloudflare_access'?env.MCP_ISSUER+'/':env.MCP_ISSUER);
   if(!resource||resource.pathname!=='/mcp'||!issuer||typeof env.OWNER_SUBJECT!=='string'||!env.OWNER_SUBJECT||env.OWNER_SUBJECT.length>2048)return null;
   try{
-    if(typeof env.MCP_PUBLIC_JWKS!=='string'||env.MCP_PUBLIC_JWKS.length>32768)return null;
-    const jwks=JSON.parse(env.MCP_PUBLIC_JWKS);
-    if(!Array.isArray(jwks?.keys)||!jwks.keys.length||jwks.keys.length>16||jwks.keys.some(k=>!obj(k)||Object.hasOwn(k,'d')))return null;
+    const remote=mode==='cloudflare_access'&&env.MCP_ACCESS_JWKS_MODE==='remote';
+    let jwks=null;
+    if(!remote){
+      if(typeof env.MCP_PUBLIC_JWKS!=='string'||env.MCP_PUBLIC_JWKS.length>32768)return null;
+      jwks=JSON.parse(env.MCP_PUBLIC_JWKS);
+      if(!Array.isArray(jwks?.keys)||!jwks.keys.length||jwks.keys.length>16||jwks.keys.some(k=>!obj(k)||Object.hasOwn(k,'d')))return null;
+    }
     if(mode==='cloudflare_access'){
       if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.MCP_ISSUER)||!(/^[a-f0-9]{64}$/.test(env.MCP_ACCESS_AUD??''))||!env.OWNER_SUBJECT.includes('@'))return null;
-      return {mode,resource,issuer:env.MCP_ISSUER,audience:env.MCP_ACCESS_AUD,owner:env.OWNER_SUBJECT,ownerEmail:env.OWNER_SUBJECT,jwks};
+      return {mode,resource,issuer:env.MCP_ISSUER,audience:env.MCP_ACCESS_AUD,owner:env.OWNER_SUBJECT,ownerEmail:env.OWNER_SUBJECT,jwks,remote};
     }
     return {mode,resource,issuer:issuer.href,audience:resource.href,owner:env.OWNER_SUBJECT,jwks};
   }catch{return null}
@@ -47,7 +52,9 @@ export async function handleRequest(req,env,now=Math.floor(Date.now()/1000)){
   if(url.search||url.hash)return response({error:'not_found'},404);
   if(cfg.mode==='rfc9068'&&url.pathname===META&&req.method==='GET')return response({resource:cfg.audience,authorization_servers:[cfg.issuer],scopes_supported:['infra:read'],bearer_methods_supported:['header']});
   if(url.pathname!=='/mcp')return response({error:'not_found'},404);
-  const identity=cfg.mode==='cloudflare_access'?await verifyAccessAssertion(req.headers.get('cf-access-jwt-assertion'),cfg,now):await verifyAccessToken(req.headers.get('authorization'),cfg,now);
+  const assertion=req.headers.get('cf-access-jwt-assertion');
+  if(cfg.remote&&assertion&&assertion.length<=16384&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(assertion))cfg.jwks=await loadAccessJwks(cfg.issuer);
+  const identity=cfg.mode==='cloudflare_access'?await verifyAccessAssertion(assertion,cfg,now):await verifyAccessToken(req.headers.get('authorization'),cfg,now);
   if(!identity)return cfg.mode==='cloudflare_access'?response({error:'unauthorized'},401,{'WWW-Authenticate':'Bearer error="invalid_token"'}):response({error:'unauthorized'},401,{'WWW-Authenticate':'Bearer resource_metadata="'+cfg.resource.origin+META+'", scope="infra:read"'});
   if(req.method!=='POST')return response(null,405,{Allow:'POST'});
   if(req.headers.has('mcp-session-id'))return response({error:'sessions_unsupported'},400);
