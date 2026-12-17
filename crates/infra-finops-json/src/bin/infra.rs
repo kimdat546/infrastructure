@@ -59,7 +59,9 @@ fn main() -> ExitCode {
     } else if args.len() == 1 && args[0] == "--help" {
         println!("infra demo    Print synthetic dashboard contract v1 (offline only)");
         println!("infra inventory validate    Validate local inventory and locked policies");
-        println!("infra finops github|cloudflare|collect --live    Read-only; prior approval required");
+        println!(
+            "infra finops github|cloudflare|collect --live    Read-only; prior approval required"
+        );
         ExitCode::SUCCESS
     } else {
         eprintln!("No network requests made. Use infra --help.");

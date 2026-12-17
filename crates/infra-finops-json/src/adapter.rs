@@ -304,7 +304,8 @@ pub fn cloudflare(
     until: Date,
     today: Date,
 ) -> Result<Value, Error> {
-    let [subs, usage, history, credits] = cloudflare_requests(transport, account, token, since, until, today)?;
+    let [subs, usage, history, credits] =
+        cloudflare_requests(transport, account, token, since, until, today)?;
     let mut report = cloudflare_json(
         since.seconds(),
         until.seconds(),
@@ -339,8 +340,13 @@ pub fn collect_github(
     c: &crate::wire::GitHubContext<'_>,
     today: Date,
 ) -> Result<Value, Error> {
-    let [usage, summary] = github_requests(transport, c.username, c.secret, c.year, c.month, today)?;
-    Ok(crate::wire::github(c, wire_reply(&usage), wire_reply(&summary)))
+    let [usage, summary] =
+        github_requests(transport, c.username, c.secret, c.year, c.month, today)?;
+    Ok(crate::wire::github(
+        c,
+        wire_reply(&usage),
+        wire_reply(&summary),
+    ))
 }
 
 pub fn collect_cloudflare(
@@ -350,5 +356,8 @@ pub fn collect_cloudflare(
     today: Date,
 ) -> Result<Value, Error> {
     let replies = cloudflare_requests(transport, account, c.secret, c.since, c.until, today)?;
-    Ok(crate::wire::cloudflare(c, replies.each_ref().map(wire_reply)))
+    Ok(crate::wire::cloudflare(
+        c,
+        replies.each_ref().map(wire_reply),
+    ))
 }

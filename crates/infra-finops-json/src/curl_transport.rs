@@ -36,13 +36,22 @@ fn decode(bytes: &[u8]) -> Result<Reply, Error> {
         if fields.is_empty() || fields.iter().any(|v| !v.is_string()) {
             return None;
         }
-        Some(fields.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(","))
+        Some(
+            fields
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .collect::<Vec<_>>()
+                .join(","),
+        )
     };
-    let link = headers.get("link").map(|_| header("link").unwrap_or_else(|| "invalid".into()));
+    let link = headers
+        .get("link")
+        .map(|_| header("link").unwrap_or_else(|| "invalid".into()));
     let diagnostics = DiagnosticHeaders {
         rate_limit_zero: header("x-ratelimit-remaining").is_some_and(|v| v.trim() == "0"),
         accepted_plan_read: header("x-accepted-github-permissions").is_some_and(|v| {
-            v.split(|c: char| c == ',' || c == ';' || c.is_ascii_whitespace()).any(|s| s == "plan=read")
+            v.split(|c: char| c == ',' || c == ';' || c.is_ascii_whitespace())
+                .any(|s| s == "plan=read")
         }),
         retry_after_present: headers.get("retry-after").is_some(),
     };
