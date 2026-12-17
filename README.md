@@ -1,8 +1,9 @@
 # Personal Cloud Infrastructure
 
-Private control-plane repository for kimdat546. Phase 1 is documentation and inventory only; nothing in this repository is deployed automatically.
+Private control-plane repository for kimdat546. Phase 1 began as documentation and inventory only. The active draft PR includes later offline and isolated development work; nothing in this repository is deployed automatically.
 
 ## Start here
+0. [SESSION_HANDOFF.md](SESSION_HANDOFF.md) — current checkpoint, active branch, verified evidence and exact resume actions; read this first.
 1. [AGENTS.md](AGENTS.md) — operating rules for humans and coding agents.
 2. [PROJECT_STATE.md](PROJECT_STATE.md) — current state, blockers, next action.
 3. [MEMORY.md](MEMORY.md) — durable technical context, not secrets.
