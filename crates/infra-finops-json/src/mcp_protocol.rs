@@ -201,7 +201,7 @@ pub fn handle(
 mod tests{
     use super::*;
     fn normalize(v:&mut Value){
-        if let Some(content)=v["result"]["content"].as_array_mut(){
+        if let Some(content)=v.get_mut("result").and_then(|r| r.get_mut("content")).and_then(Value::as_array_mut){
             for c in content {
                 if let Some(text)=c["text"].as_str(){
                     if let Ok(parsed)=serde_json::from_str::<Value>(text){c["text"]=parsed;}
