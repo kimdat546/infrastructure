@@ -1,10 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { mkdir } from 'node:fs/promises';
 
-const directory = process.env.PREVIEW_DIR ?? 'test-results/preview';
+const directory = 'test-results/preview';
 
 test('render synthetic desktop and mobile previews, validate contrast and keyboard', async ({ page }) => {
-  await mkdir(directory, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/');
