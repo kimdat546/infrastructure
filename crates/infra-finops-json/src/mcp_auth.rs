@@ -156,7 +156,7 @@ pub fn verify<'a>(authorization: Option<&str>, c: &Config<'a>, now: u64) -> Resu
     if modulus.len()<256 || modulus[0]==0 || k["e"]!="AQAB" {return Err(Deny::KeyParameters);}
     let sig=decode(s).ok_or(Deny::Parse)?;
     let signed=token.get(..h.len()+1+p.len()).ok_or(Deny::Parse)?;
-    RsaPublicKeyComponents { n: &modulus, e: &[1,0,1] }
+    RsaPublicKeyComponents { n: modulus.as_slice(), e: &[1u8,0,1][..] }
         .verify(&RSA_PKCS1_2048_8192_SHA256,signed.as_bytes(),&sig)
         .map_err(|_|Deny::Signature)?;
     let identity_ok=claim["iss"]==c.issuer && match c.mode {
@@ -210,6 +210,26 @@ mod tests {
         }
         for (status,redirected,body) in [(302,false,value.to_string().into_bytes()),(200,true,value.to_string().into_bytes()),(206,false,value.to_string().into_bytes()),(200,false,vec![b' ';65_537]),(200,false,b"{".to_vec()),(200,false,b"{\"keys\":[]}".to_vec()),(200,false,b"{\"keys\":[{\"d\":\"private\"}]}".to_vec())] {
             assert!(load_access_jwks(issuer,|_|Some(JwksReply{status,redirected,body})).is_none());
+        }
+    }
+    #[test]
+    fn independently_signed_negative_claims() {
+        let f: Value = serde_json::from_str(include_str!("../../../fixtures/migration/mcp-signed-tokens.json")).unwrap();
+        let jwks = json!({"keys":[f["jwk"]]});
+        let cases = f["cases"].as_array().expect("independent signed cases");
+        assert!(cases.len() >= 28);
+        let aud = "a".repeat(64);
+        for c in cases {
+            let cfg = if c["mode"] == "oauth" {
+                Config { mode: Mode::OAuth, issuer: "https://issuer.example/", audience: "https://resource.example/mcp", owner: "fixture-owner", jwks: &jwks }
+            } else {
+                Config { mode: Mode::Access, issuer: "https://fixture.cloudflareaccess.com", audience: &aud, owner: "fixture@example.test", jwks: &jwks }
+            };
+            let result = verify(c["token"].as_str(), &cfg, 100000);
+            assert_eq!(result.is_ok(), c["accepted"] == true, "{}", c["name"]);
+            if let Ok(identity) = result {
+                assert_eq!(identity.read_identity().scopes, &["infra:read"]);
+            }
         }
     }
     #[test]
