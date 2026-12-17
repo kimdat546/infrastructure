@@ -120,7 +120,7 @@ pub fn access_issuer(s: &str) -> bool {
         && !team.starts_with('-')
         && !team.ends_with('-')
 }
-fn keys(jwks: &Value) -> Option<&[Value]> {
+pub(crate) fn keys(jwks: &Value) -> Option<&[Value]> {
     let list = jwks["keys"].as_array()?;
     (!list.is_empty()
         && list.len() <= 16
@@ -145,7 +145,7 @@ fn object(s: &str) -> Option<Value> {
     let v: Value = serde_json::from_slice(&decode(s)?).ok()?;
     v.is_object().then_some(v)
 }
-fn config_valid(c: &Config<'_>, now: u64) -> bool {
+pub(crate) fn config_valid(c: &Config<'_>, now: u64) -> bool {
     safe(c.owner)
         && now <= MAX_SAFE
         && match c.mode {
