@@ -145,7 +145,11 @@ impl LockedStore {
             return Err(Error::LegacyJournal);
         }
         for entry in fs::read_dir(&self.root)? {
-            if entry?.file_name().to_string_lossy().starts_with("journal.tmp-") {
+            if entry?
+                .file_name()
+                .to_string_lossy()
+                .starts_with("journal.tmp-")
+            {
                 return Err(Error::InterruptedWrite);
             }
         }

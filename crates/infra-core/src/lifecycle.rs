@@ -125,7 +125,9 @@ impl Journal {
             || s.baseline_ids.len() > 1000
             || s.baseline_names.len() > s.baseline_ids.len()
             || s.baseline_ids.iter().any(|id| !valid_id(id))
-            || s.baseline_names.iter().any(|n| n.len() > 128 || n == &s.name)
+            || s.baseline_names
+                .iter()
+                .any(|n| n.len() > 128 || n == &s.name)
             || s.resource_id.as_ref().is_some_and(|id| !valid_id(id))
         {
             return Err(Reject::Baseline);
@@ -135,9 +137,7 @@ impl Journal {
         if ids.len() != s.baseline_ids.len() || names.len() != s.baseline_names.len() {
             return Err(Reject::Baseline);
         }
-        if s.receipt_bound
-            && s.resource_id.as_ref().is_none_or(|id| ids.contains(id))
-        {
+        if s.receipt_bound && s.resource_id.as_ref().is_none_or(|id| ids.contains(id)) {
             return Err(Reject::Ownership);
         }
         if let Some((observed, deadline)) = s.ttl {
@@ -151,9 +151,7 @@ impl Journal {
             }
         }
         let valid_phase = match s.phase {
-            Phase::CreatePending => {
-                s.resource_id.is_none() && !s.receipt_bound && s.ttl.is_none()
-            }
+            Phase::CreatePending => s.resource_id.is_none() && !s.receipt_bound && s.ttl.is_none(),
             Phase::Owned | Phase::ExecPending => s.receipt_bound && s.ttl.is_some(),
             Phase::CleanupPending | Phase::Closed => s.receipt_bound,
             Phase::Reconcile => true,

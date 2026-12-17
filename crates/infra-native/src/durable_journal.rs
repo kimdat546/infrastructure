@@ -65,7 +65,8 @@ fn encode(j: &Journal) -> Option<Vec<u8>> {
     Journal::restore(j.snapshot()).ok()?;
     let r = record(j);
     let checksum = hash(&r)?;
-    let bytes = serde_json::to_vec(&json!({"version":VERSION,"record":r,"checksum":checksum})).ok()?;
+    let bytes =
+        serde_json::to_vec(&json!({"version":VERSION,"record":r,"checksum":checksum})).ok()?;
     (bytes.len() <= MAX_BYTES).then_some(bytes)
 }
 fn strings(v: &Value) -> Option<Vec<String>> {
@@ -165,9 +166,10 @@ impl DurableJournal {
         request_key: &str,
         inventory: &Inventory<'_>,
     ) -> Result<Journal, Error> {
-        if self.read()?.is_some_and(|j| {
-            j.blocks_new_jobs() || j.snapshot().request_key == request_key
-        }) {
+        if self
+            .read()?
+            .is_some_and(|j| j.blocks_new_jobs() || j.snapshot().request_key == request_key)
+        {
             return Err(Error::UnresolvedJob);
         }
         self.persist(Journal::start(name, request_key, inventory)?)
@@ -208,7 +210,10 @@ mod tests {
     struct Dir(PathBuf);
     impl Dir {
         fn new() -> Self {
-            let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+            let stamp = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
             let path = std::env::temp_dir().join(format!(
                 "infra-typed-{}-{stamp}-{}",
                 std::process::id(),
@@ -224,7 +229,11 @@ mod tests {
         }
     }
     fn inventory(rows: &[Row]) -> Inventory<'_> {
-        Inventory { account: "fixture-account", complete: true, rows }
+        Inventory {
+            account: "fixture-account",
+            complete: true,
+            rows,
+        }
     }
     fn row() -> Row {
         Row {
@@ -266,12 +275,27 @@ mod tests {
         let mut j = DurableJournal::acquire(&dir.0, "fixture-lock-00000002").unwrap();
         assert_eq!(j.read().unwrap().unwrap().phase(), Phase::CreatePending);
         let r = row();
-        j.apply(Event::Receipt { key: "fixture-key", row: &r, ttl_verified: true, observed_ms: 1 }).unwrap();
-        assert!(j.apply(Event::Exec { row: &r, now_ms: 300_001 }).is_err());
+        j.apply(Event::Receipt {
+            key: "fixture-key",
+            row: &r,
+            ttl_verified: true,
+            observed_ms: 1,
+        })
+        .unwrap();
+        assert!(
+            j.apply(Event::Exec {
+                row: &r,
+                now_ms: 300_001
+            })
+            .is_err()
+        );
         j.apply(Event::Exec { row: &r, now_ms: 2 }).unwrap();
         j.apply(Event::Cleanup).unwrap();
         assert!(j.apply(Event::Close(inventory(&[r]))).is_err());
-        assert_eq!(j.apply(Event::Close(inventory(&[]))).unwrap().phase(), Phase::Closed);
+        assert_eq!(
+            j.apply(Event::Close(inventory(&[]))).unwrap().phase(),
+            Phase::Closed
+        );
         assert!(j.start(NAME, "fixture-key", &inventory(&[])).is_err());
         j.release().unwrap();
     }
