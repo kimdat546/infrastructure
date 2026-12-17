@@ -1,0 +1,75 @@
+{
+  "as_of": "2026-12-17",
+  "servers": [
+    {
+      "id": "mac",
+      "source": "owner report",
+      "role": "management",
+      "os": "macOS",
+      "runtime": [
+        "OrbStack",
+        "Coolify"
+      ],
+      "ram_gib": null,
+      "live_connected": false,
+      "network": "private tailnet",
+      "notes": "Coolify controls remote hosts; may be unavailable while Mac is off"
+    },
+    {
+      "id": "vps",
+      "source": "owner report",
+      "role": "production candidate",
+      "os": "Debian",
+      "ram_gib": 4,
+      "runtime": [
+        "Docker"
+      ],
+      "cpu_threads": null,
+      "disk_gib": null,
+      "live_connected": false,
+      "network": "private tailnet"
+    },
+    {
+      "id": "thinkpad-e480",
+      "source": "owner docker ps/stats and free/df snapshot plus repository inventory",
+      "os": "Debian 13",
+      "cpu": "Intel i5-8250U",
+      "cpu_threads": 8,
+      "ram_gib": 7.7,
+      "ram_available_gib": 3.6,
+      "ram_used_gib": 4.1,
+      "swap_total_gib": 7.9,
+      "swap_used_mib": 41,
+      "root_disk_gib": 225,
+      "root_available_gib": 199,
+      "load_1min": 0.24,
+      "max_reported_thermal_c": 55,
+      "thermal_sensor_unknown": true,
+      "uptime_days_approx": 19.6,
+      "running_containers": 16,
+      "healthy_reported": 5,
+      "container_names": [
+        "docker-nginx-1",
+        "docker-worker-1",
+        "docker-api-1",
+        "docker-agent_backend-1",
+        "docker-worker_beat-1",
+        "docker-api_websocket-1",
+        "docker-plugin_daemon-1",
+        "docker-sandbox-1",
+        "docker-ssrf_proxy-1",
+        "docker-db_postgres-1",
+        "docker-redis-1",
+        "docker-web-1",
+        "docker-qdrant-1",
+        "docker-agent_ssrf_proxy-1",
+        "docker-local_sandbox-1",
+        "adguardhome"
+      ],
+      "network": "Headscale/Tailscale, owner reports services private; firewall verification pending",
+      "live_connected": false,
+      "heavy_builds_allowed": false,
+      "backup": "age encrypted configuration backups weekly; restore verification unknown"
+    }
+  ]
+}

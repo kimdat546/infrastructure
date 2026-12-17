@@ -1,0 +1,38 @@
+{
+  "currency": "USD",
+  "monthly_incremental_cash_budget": 0,
+  "allow_paid_overage": false,
+  "unknown_cost_action": "block_new_potentially_billable_action",
+  "approval_required": [
+    "paid_resource",
+    "plan_upgrade",
+    "budget_increase",
+    "quota_overage",
+    "new_subscription"
+  ],
+  "alert_percent": [
+    70,
+    90,
+    100
+  ],
+  "track": [
+    "actual_invoice",
+    "accrued_cost",
+    "credit_balance",
+    "credit_expiry",
+    "included_quota",
+    "reset_period",
+    "estimated_cost",
+    "last_updated",
+    "source"
+  ],
+  "fixed_costs_owner_input": [
+    "ChatGPT Plus",
+    "GitHub Pro",
+    "VPS",
+    "domains",
+    "ThinkPad electricity"
+  ],
+  "usage_unknown_is_zero": false,
+  "notes": "No hard guarantee until provider budgets verified. R2, model inference and third-party APIs tracked independently."
+}

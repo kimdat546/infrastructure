@@ -1,0 +1,73 @@
+{
+  "as_of": "2026-12-17",
+  "github": {
+    "plan": "Pro (owner reported)",
+    "accessible_repositories": 100,
+    "public": 64,
+    "private": 36,
+    "scope": "pre-bootstrap scan",
+    "billing_status": "unknown"
+  },
+  "vercel": {
+    "plan": "Hobby (owner reported)",
+    "projects": 7,
+    "billing_status": "unverified_404_costs_not_found"
+  },
+  "cloudflare": {
+    "source": "prior authenticated API inventory",
+    "zones": [
+      {
+        "name": "casium.tech",
+        "plan": "Free Website"
+      },
+      {
+        "name": "clairesjourney.com",
+        "plan": "Free Website"
+      },
+      {
+        "name": "hypercoding.dev",
+        "plan": "Free Website"
+      },
+      {
+        "name": "kimdat546.cv",
+        "plan": "Free Website"
+      }
+    ],
+    "workers": [
+      "casium-knowledge",
+      "kimdat546-cv",
+      "monoptah-web",
+      "ngoc-blog-comments",
+      "personal-finance",
+      "rainjar",
+      "rainjar-preview",
+      "zptah-landing-preview"
+    ],
+    "pages": [
+      {
+        "name": "papercraft-garden",
+        "domain": "garden.hypercoding.dev"
+      }
+    ],
+    "d1": [
+      "minevo-preview",
+      "minevo",
+      "monoptah",
+      "rainjar",
+      "casium-knowledge",
+      "ngoc-blog-comments",
+      "personal-finance"
+    ],
+    "r2": [
+      "casium-knowledge-backups",
+      "monoptah-transfers",
+      "personal-finance-files",
+      "rainjar-files",
+      "wesee-video"
+    ],
+    "access_apps": 7,
+    "tunnels_returned": 0,
+    "billing_status": "denied_403_billing_read",
+    "usage": null
+  }
+}

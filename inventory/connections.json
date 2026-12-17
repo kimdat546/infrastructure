@@ -1,0 +1,49 @@
+{
+  "as_of": "2026-12-17",
+  "connections": [
+    {
+      "id": "github",
+      "state": "connected_read_write_permission_reported"
+    },
+    {
+      "id": "vercel",
+      "state": "connected_inventory_billing_unverified"
+    },
+    {
+      "id": "cloudflare",
+      "state": "connected_inventory_billing_denied"
+    },
+    {
+      "id": "github_billing",
+      "state": "unknown"
+    },
+    {
+      "id": "docker_sandbox",
+      "state": "snapshot_only"
+    },
+    {
+      "id": "coolify",
+      "state": "not_connected"
+    },
+    {
+      "id": "headscale",
+      "state": "not_connected"
+    },
+    {
+      "id": "thinkpad",
+      "state": "snapshot_only"
+    },
+    {
+      "id": "vps",
+      "state": "owner_report_only"
+    },
+    {
+      "id": "mac",
+      "state": "owner_report_only"
+    },
+    {
+      "id": "monitoring",
+      "state": "not_implemented"
+    }
+  ]
+}

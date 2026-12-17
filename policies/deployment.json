@@ -1,0 +1,21 @@
+{
+  "enabled": false,
+  "production_requires_explicit_approval": true,
+  "default_branch_strategy": "feature_branch_pr",
+  "preferred_hosts": [
+    "cloudflare_for_compatible_web",
+    "vps_for_persistent_backend",
+    "vercel_if_needed"
+  ],
+  "require": [
+    "target_identity",
+    "cost_check",
+    "test_results",
+    "immutable_artifact_or_commit",
+    "backup_if_stateful",
+    "health_check",
+    "rollback_plan"
+  ],
+  "allow_public_admin_endpoints": false,
+  "allow_automatic_dns_cutover": false
+}

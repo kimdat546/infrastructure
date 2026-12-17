@@ -1,0 +1,32 @@
+{
+  "default_access": "read_only",
+  "secrets_in_git": false,
+  "public_admin_ports": false,
+  "arbitrary_remote_shell": false,
+  "allow_untrusted_self_hosted_ci": false,
+  "allow_docker_socket_for_untrusted_jobs": false,
+  "production_network": "tailnet_private",
+  "require_approval": [
+    "production_change",
+    "dns_change",
+    "database_migration",
+    "data_delete",
+    "restart",
+    "firewall_acl_change",
+    "credential_grant",
+    "server_install"
+  ],
+  "credential_rules": [
+    "least privilege",
+    "separate read and deploy",
+    "rotate and revoke",
+    "no secret values in logs",
+    "no production secrets in build sandbox"
+  ],
+  "data_rules": [
+    "redact logs",
+    "do not inspect customer data for inventory",
+    "do not prune volumes without approval",
+    "do not share Dify internal databases"
+  ]
+}

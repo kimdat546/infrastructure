@@ -1,0 +1,92 @@
+{
+  "as_of": "2026-12-17",
+  "source": "prior Vercel API reads and selected GitHub package/config/README files; not full audit",
+  "vercel": [
+    {
+      "name": "ngoc-blog",
+      "framework": "nextjs",
+      "node": "22.x",
+      "last_build": "READY",
+      "candidate": "Cloudflare static or Workers after tests"
+    },
+    {
+      "name": "du-hoc-demo-site",
+      "framework": null,
+      "node": "26.x",
+      "last_build": "READY",
+      "candidate": "inspect source first"
+    },
+    {
+      "name": "hypercoding",
+      "framework": "nextjs",
+      "node": "26.x",
+      "last_build": "READY",
+      "candidate": "inspect source first"
+    },
+    {
+      "name": "minevo-web",
+      "framework": "sveltekit",
+      "node": "24.x",
+      "last_build": "READY",
+      "candidate": "Workers adapter compatibility test"
+    },
+    {
+      "name": "unemployment-journey",
+      "framework": "nextjs",
+      "node": "22.x",
+      "last_build": "READY",
+      "candidate": "keep until SSR and image parity tested"
+    },
+    {
+      "name": "bantraicay",
+      "framework": "nextjs",
+      "node": "24.x",
+      "last_build": "READY",
+      "candidate": "inspect payment/backend first"
+    },
+    {
+      "name": "wandering-tales-web",
+      "framework": "nextjs",
+      "node": "22.x",
+      "last_build": "ERROR",
+      "candidate": "diagnose build; Convex and Maps dependencies"
+    }
+  ],
+  "selected_repositories": [
+    {
+      "name": "minevo",
+      "stack": [
+        "SvelteKit",
+        "Hono",
+        "Bun",
+        "D1",
+        "Gemini",
+        "Telegram"
+      ],
+      "source": "https://github.com/kimdat546/minevo/blob/main/README.md"
+    },
+    {
+      "name": "personal-finance-tracking-v3",
+      "stack": [
+        "Next.js",
+        "PostgreSQL",
+        "Drizzle",
+        "Cloudflare Email Worker",
+        "Coolify planned"
+      ],
+      "source": "https://github.com/kimdat546/personal-finance-tracking-v3/blob/finance-tracker-mvp/README.md"
+    },
+    {
+      "name": "thinkpad-server",
+      "stack": [
+        "Debian",
+        "Headscale",
+        "Tailscale",
+        "age",
+        "etckeeper"
+      ],
+      "source": "https://github.com/kimdat546/thinkpad-server/blob/main/README.md"
+    }
+  ],
+  "notes": "Vercel build state is not end-to-end uptime. No migration approved."
+}

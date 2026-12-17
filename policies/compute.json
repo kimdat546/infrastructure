@@ -1,0 +1,30 @@
+{
+  "default_order": [
+    "chatgpt_sandbox",
+    "included_github_hosted_runner",
+    "approved_docker_cloud_sandbox"
+  ],
+  "docker_sandbox": {
+    "enabled": false,
+    "default_size": "medium",
+    "max_job_minutes": 60,
+    "max_concurrent_jobs": 1,
+    "max_estimated_cost_per_job_usd": 1,
+    "require_known_eligible_credit": true,
+    "require_approval_first_job": true,
+    "allow_account_rotation": false,
+    "require_provider_ttl": true,
+    "require_cleanup_verification": true,
+    "allow_production": false
+  },
+  "thinkpad": {
+    "heavy_builds_allowed": false,
+    "self_hosted_runner_enabled": false,
+    "minimum_available_ram_before_light_job_gib": 3,
+    "reserve_ram_gib": 1.5
+  },
+  "vps": {
+    "development_builds_allowed": false
+  },
+  "notes": "No job execution until Phase 2/3 gates. Numeric caps are proposed, not active."
+}

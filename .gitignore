@@ -1,0 +1,16 @@
+# Local credentials and runtime data (not a substitute for secret scanning)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.agekey
+credentials.json
+secrets/
+node_modules/
+__pycache__/
+*.pyc
+*.sqlite*
+*.log

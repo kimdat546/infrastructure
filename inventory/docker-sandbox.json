@@ -1,0 +1,28 @@
+{
+  "as_of": "2026-12-17",
+  "source": "owner screenshot and owner report; no API access",
+  "currency": "USD",
+  "account_alias": "owner-screenshot-account",
+  "promo_original_reported": 250,
+  "settled_balance": 221.07,
+  "accrued_compute": 35.72,
+  "credit_applied_to_next_bill": 35.72,
+  "available_to_spend": 185.35,
+  "expiration": null,
+  "eligibility_verified": false,
+  "other_accounts": "reported, not inventoried; no pooling or automatic account rotation",
+  "hourly_rates_estimated": {
+    "micro": 0.07,
+    "small": 0.14,
+    "medium": 0.28,
+    "large": 0.56,
+    "xl": 1.12
+  },
+  "current_period_compute_by_size": {
+    "small": 1,
+    "medium": 0.05,
+    "large": 34.67
+  },
+  "api_connected": false,
+  "actual_cash_charge": null
+}
