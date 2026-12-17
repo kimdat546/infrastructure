@@ -1,0 +1,46 @@
+# INERT. Do not install until fresh quota and $0 Actions hard-stop evidence
+# satisfy the owner's conditional approval. Replace parent placeholder only
+# after checking the dedicated test branch. Do not reset/reuse that branch.
+name: Docker capability discovery once
+on:
+  push:
+    branches:
+      - phase-3/docker-discovery-once
+    paths:
+      - .github/workflows/docker-discovery-once.yml
+permissions:
+  contents: read
+concurrency:
+  group: docker-discovery-once
+  cancel-in-progress: false
+jobs:
+  probe:
+    if: ${{ github.event.before == 'REPLACE_WITH_VERIFIED_TEST_BRANCH_PARENT' && github.run_attempt == 1 && github.event.head_commit.message == 'Run approved Docker capability discovery once' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout exact reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 776cce1c040a698687281da37d4c24c84b3cb2ef
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Native offline tests
+        run: |
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+          node --test packages/compute/docker/foundation.test.mjs packages/compute/docker/lifecycle.test.mjs packages/compute/docker/adapter.test.mjs packages/compute/docker/discovery.test.mjs
+          python3 scripts/validate_inventory.py
+      - name: Docker read-only capability discovery
+        env:
+          DOCKER_SANDBOX_USERNAME: ${{ secrets.DOCKER_SANDBOX_USERNAME }}
+          DOCKER_SANDBOX_PAT: ${{ secrets.DOCKER_SANDBOX_PAT }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {discover} from './packages/compute/docker/discovery.mjs';
+          const env=process.env;
+          const configured={username:Boolean(env.DOCKER_SANDBOX_USERNAME),pat:Boolean(env.DOCKER_SANDBOX_PAT)};
+          const report=await discover({username:env.DOCKER_SANDBOX_USERNAME,pat:env.DOCKER_SANDBOX_PAT,approvedReadOnly:true});
+          console.log('DOCKER_DISCOVERY_JSON='+JSON.stringify({configured,report,collected_at:new Date().toISOString()}));
+          if(report.auth_http_status!==200||['openapi','features','identity_evidence'].some(k=>report.endpoints[k]?.status!=='observed'))process.exitCode=2;
+          NODE

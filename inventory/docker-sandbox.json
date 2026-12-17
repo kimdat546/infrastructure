@@ -66,7 +66,7 @@
       "web-box"
     ],
     "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
-    "next_gate": "Separate approval for bounded read-only discovery after fresh GitHub quota evidence; obtain pinned full v0 schema and authoritative account identity; verify hard stop and design/deploy isolated shared state only after separate authorization. No compute.",
+    "next_gate": "Owner conditional approval for one Phase 3E probe received; fresh quota and budget evidence required before activation. No mutation or compute authorization.",
     "lifecycle": {
       "state_machine": "simulation_only",
       "live_transport": false,
@@ -101,6 +101,14 @@
       "shared_model": "offline_only",
       "candidate_backend": "SQLite-backed Cloudflare Durable Object; new isolated namespace only after approval",
       "native_tests_passed": 6
+    },
+    "phase3e": {
+      "state": "blocked_before_workflow",
+      "reason": "current_github_quota_unverified",
+      "template": "templates/workflows/docker-discovery-once.yml.disabled",
+      "workflow_runs_started": 0,
+      "report": "reports/compute/2026-12-17-phase3e-preflight.json",
+      "live_tested": false
     }
   },
   "service": "Docker Agentic Platform",
