@@ -43,10 +43,18 @@ impl Request<'_> {
     }
 }
 
+#[derive(Default)]
+pub struct DiagnosticHeaders {
+    pub rate_limit_zero: bool,
+    pub accepted_plan_read: bool,
+    pub retry_after_present: bool,
+}
+
 pub struct Reply {
     pub status: u16,
     pub body: Vec<u8>,
     pub link: Option<String>,
+    pub diagnostics: DiagnosticHeaders,
 }
 
 /// Implementations must enforce GET, TLS verification, no redirect/retry, 10s
@@ -107,7 +115,7 @@ impl Date {
         (years + months + i64::from(self.day) - 1) * 86400
     }
 
-    fn previous(self) -> Self {
+    pub(crate) fn previous(self) -> Self {
         if self.day > 1 {
             return Self {
                 day: self.day - 1,
@@ -172,14 +180,14 @@ fn diagnostic(reply: &Result<Reply, Error>) -> Value {
     }
 }
 
-pub fn github(
+fn github_requests(
     transport: &mut impl Transport,
     username: &str,
     token: &str,
     year: u16,
     month: u8,
     today: Date,
-) -> Result<Value, Error> {
+) -> Result<[Result<Reply, Error>; 2], Error> {
     if username.is_empty()
         || username.len() > 39
         || !username.as_bytes()[0].is_ascii_alphanumeric()
@@ -211,6 +219,18 @@ pub fn github(
             token,
         },
     );
+    Ok([primary, summary])
+}
+
+pub fn github(
+    transport: &mut impl Transport,
+    username: &str,
+    token: &str,
+    year: u16,
+    month: u8,
+    today: Date,
+) -> Result<Value, Error> {
+    let [primary, summary] = github_requests(transport, username, token, year, month, today)?;
     let r = response(&primary);
     let mut report = github_usage_json(
         r.http,
@@ -233,14 +253,14 @@ pub fn github(
     Ok(report)
 }
 
-pub fn cloudflare(
+fn cloudflare_requests(
     transport: &mut impl Transport,
     account: &str,
     token: &str,
     since: Date,
     until: Date,
     today: Date,
-) -> Result<Value, Error> {
+) -> Result<[Result<Reply, Error>; 4], Error> {
     let span = until.seconds() - since.seconds();
     if account.len() != 32
         || !account.bytes().all(|b| b.is_ascii_hexdigit())
@@ -273,6 +293,18 @@ pub fn cloudflare(
         "/billing/history?page=1&per_page=20",
     );
     let credits = request(Route::CloudflareCredits, "/billing/credits");
+    Ok([subs, usage, history, credits])
+}
+
+pub fn cloudflare(
+    transport: &mut impl Transport,
+    account: &str,
+    token: &str,
+    since: Date,
+    until: Date,
+    today: Date,
+) -> Result<Value, Error> {
+    let [subs, usage, history, credits] = cloudflare_requests(transport, account, token, since, until, today)?;
     let mut report = cloudflare_json(
         since.seconds(),
         until.seconds(),
@@ -289,4 +321,34 @@ pub fn cloudflare(
     );
     report["transport"] = json!({"subscriptions":diagnostic(&subs),"usage":diagnostic(&usage),"history":diagnostic(&history),"credits":diagnostic(&credits)});
     Ok(report)
+}
+
+fn wire_reply(r: &Result<Reply, Error>) -> crate::wire::WireReply<'_> {
+    let reply = r.as_ref().ok();
+    crate::wire::WireReply {
+        response: response(r),
+        link: reply.and_then(|r| r.link.as_deref()),
+        rate_limit_zero: reply.is_some_and(|r| r.diagnostics.rate_limit_zero),
+        accepted_plan_read: reply.is_some_and(|r| r.diagnostics.accepted_plan_read),
+        retry_after_present: reply.is_some_and(|r| r.diagnostics.retry_after_present),
+    }
+}
+
+pub fn collect_github(
+    transport: &mut impl Transport,
+    c: &crate::wire::GitHubContext<'_>,
+    today: Date,
+) -> Result<Value, Error> {
+    let [usage, summary] = github_requests(transport, c.username, c.secret, c.year, c.month, today)?;
+    Ok(crate::wire::github(c, wire_reply(&usage), wire_reply(&summary)))
+}
+
+pub fn collect_cloudflare(
+    transport: &mut impl Transport,
+    account: &str,
+    c: &crate::wire::CloudflareContext<'_>,
+    today: Date,
+) -> Result<Value, Error> {
+    let replies = cloudflare_requests(transport, account, c.secret, c.since, c.until, today)?;
+    Ok(crate::wire::cloudflare(c, replies.each_ref().map(wire_reply)))
 }

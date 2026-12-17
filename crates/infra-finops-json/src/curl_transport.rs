@@ -1,5 +1,5 @@
 //! Native transport using the OS-provided curl executable, without a shell.
-use super::adapter::{Error, Reply, Request, Route, Transport};
+use super::adapter::{DiagnosticHeaders, Error, Reply, Request, Route, Transport};
 use std::io::{Read, Write};
 use std::process::{Command, Stdio};
 
@@ -30,12 +30,27 @@ fn decode(bytes: &[u8]) -> Result<Reply, Error> {
     if !headers.is_object() {
         return Err(Error::Protocol);
     }
-    // Any Link header means incomplete until pagination parsing is reviewed.
-    let link = headers.get("link").map(|_| "present".to_owned());
+    let header = |name: &str| -> Option<String> {
+        let value = headers.get(name)?;
+        let fields = value.as_array()?;
+        if fields.is_empty() || fields.iter().any(|v| !v.is_string()) {
+            return None;
+        }
+        Some(fields.iter().filter_map(serde_json::Value::as_str).collect::<Vec<_>>().join(","))
+    };
+    let link = headers.get("link").map(|_| header("link").unwrap_or_else(|| "invalid".into()));
+    let diagnostics = DiagnosticHeaders {
+        rate_limit_zero: header("x-ratelimit-remaining").is_some_and(|v| v.trim() == "0"),
+        accepted_plan_read: header("x-accepted-github-permissions").is_some_and(|v| {
+            v.split(|c: char| c == ',' || c == ';' || c.is_ascii_whitespace()).any(|s| s == "plan=read")
+        }),
+        retry_after_present: headers.get("retry-after").is_some(),
+    };
     Ok(Reply {
         status,
         body: bytes[..pos].to_vec(),
         link,
+        diagnostics,
     })
 }
 
@@ -121,7 +136,7 @@ mod tests {
         let r = decode(b"{}\nINFRA_HTTP_META\n200\n{\"link\":[\"ignored\"]}").unwrap();
         assert_eq!(r.status, 200);
         assert_eq!(r.body, b"{}");
-        assert_eq!(r.link.as_deref(), Some("present"));
+        assert_eq!(r.link.as_deref(), Some("ignored"));
         assert!(matches!(decode(b"malformed"), Err(Error::Protocol)));
         let mut big = vec![b' '; 1024 * 1024 + 1];
         big.extend_from_slice(b"\nINFRA_HTTP_META\n200\n{}");

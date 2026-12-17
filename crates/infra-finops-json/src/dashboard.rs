@@ -24,6 +24,7 @@ impl Transport for DemoTransport {
             status,
             body: body.to_string().into_bytes(),
             link: None,
+            diagnostics: Default::default(),
         })
     }
 }

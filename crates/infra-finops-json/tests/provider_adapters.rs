@@ -19,6 +19,7 @@ fn reply(status: u16, body: &str) -> Result<Reply, Error> {
         status,
         body: body.as_bytes().to_vec(),
         link: None,
+        diagnostics: Default::default(),
     })
 }
 

@@ -298,6 +298,8 @@ pub mod adapter;
 #[cfg(unix)]
 pub mod curl_transport;
 pub mod dashboard;
+#[cfg(unix)]
+pub mod finops_cli;
 pub mod inventory;
 pub mod wire;
 
