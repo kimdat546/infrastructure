@@ -261,6 +261,7 @@ pub fn combined_json(github: ProviderStatus, cloudflare: ProviderStatus) -> Valu
 }
 
 pub mod adapter;
+pub mod dashboard;
 #[cfg(unix)]
 pub mod curl_transport;
 
