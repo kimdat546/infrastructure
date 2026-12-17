@@ -1,5 +1,5 @@
 {
-  "extends": "./.svelte-kit/tsconfig.json",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
     "strict": true,
     "allowJs": true,
@@ -9,5 +9,14 @@
     "resolveJsonModule": true,
     "skipLibCheck": true,
     "moduleResolution": "bundler"
-  }
+  },
+  "include": [
+    "src",
+    "e2e",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ],
+  "exclude": [
+    "src/service-worker"
+  ]
 }
