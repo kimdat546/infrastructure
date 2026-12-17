@@ -117,6 +117,25 @@
       "tests_executed": 0,
       "js_reference_cases_passed": 19,
       "phase3e_paused": true
+    },
+    "development_builder": {
+      "state": "blocked_before_provisioning",
+      "owner_preference": "Large 8 vCPU / 16 GiB; speed first; XL review later",
+      "owner_reports_pat_lifecycle_permissions": true,
+      "live_lifecycle_permission_verified": false,
+      "credentials": "existing GitHub Secrets only",
+      "requested_scope": "one isolated development builder, create/execute/cleanup only for own resource",
+      "credit_snapshot_usd": 185.35,
+      "provider_hard_stop_verified": false,
+      "workflow_installed": false,
+      "live_compute_allowed": false,
+      "blockers": [
+        "provider no-paid-overage protection unverified",
+        "fresh GitHub quota and account budget unavailable",
+        "fresh eligible Docker credit and account identity unverified",
+        "exact v0 mutation schemas and TTL enforcement unverified",
+        "native and shared durable execution transport disabled"
+      ]
     }
   },
   "service": "Docker Agentic Platform",

@@ -61,6 +61,32 @@
       "phase3e_activation_paused": true,
       "require_behavioral_parity": true,
       "require_reviewed_rust_probe_approval": true
+    },
+    "development_builder": {
+      "execution_enabled": false,
+      "default_size": "large",
+      "vcpu": 8,
+      "memory_gib": 16,
+      "heavy_size": "xl",
+      "heavy_size_requires_separate_review": true,
+      "max_concurrent_builders": 1,
+      "max_session_seconds": 3600,
+      "proposed_work_seconds": 3000,
+      "provider_timeout_action": "delete",
+      "estimated_full_ttl_microusd": 560016,
+      "reserve_cap_microusd": 570000,
+      "require_verified_no_paid_overage": true,
+      "require_fresh_eligible_credit": true,
+      "require_verified_account_identity": true,
+      "require_verified_provider_ttl": true,
+      "require_owned_resource_receipt": true,
+      "require_durable_journal_and_exclusive_lock": true,
+      "require_verified_cleanup": true,
+      "auto_retry_create": false,
+      "auto_resume": false,
+      "production_access": false,
+      "source": "owner preference speed-first; console rate snapshot 2026-12-17, not current tariff",
+      "note": "Separate disabled development profile; original Micro smoke guards unchanged. XL exceeds historical $1 cap and is not enabled. No billing, lifecycle or workflow gate waived."
     }
   },
   "thinkpad": {

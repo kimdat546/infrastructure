@@ -1,0 +1,28 @@
+{
+  "as_of": "2026-12-17",
+  "base": "23cdee7bf4434c8f5c5646c4177360d8c61c100b",
+  "status": "blocked_before_provisioning_or_build",
+  "owner_reports_pat_full_lifecycle": true,
+  "actual_lifecycle_verified": false,
+  "development_profile": {
+    "size": "large",
+    "vcpu": 8,
+    "ram_gib": 16,
+    "ttl_seconds": 3600,
+    "estimated_reserve_usd": 0.560016,
+    "cap_usd": 0.57,
+    "execution_enabled": false
+  },
+  "local_toolchain_available": false,
+  "rust_tests_executed": 0,
+  "github_quota_currently_verified": false,
+  "provider_hard_stop_verified": false,
+  "build_template": "templates/workflows/rust-offline-build-once.yml.disabled",
+  "build_timeout_minutes": 10,
+  "estimated_github_compute_usd": 0.06,
+  "workflows_started": 0,
+  "docker_api_requests": 0,
+  "sandboxes_created": 0,
+  "cloud_credit_consumed_usd": 0,
+  "deployment": false
+}

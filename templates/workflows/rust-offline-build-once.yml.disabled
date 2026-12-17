@@ -1,0 +1,30 @@
+# INERT. Activation requires fresh quota and budget verification and approval
+# of this build-only workflow. Pin exact reviewed revision and dedicated branch parent.
+name: Rust offline build once
+on:
+  push:
+    branches:
+      - phase-r/rust-offline-build-once
+    paths:
+      - .github/workflows/rust-offline-build-once.yml
+permissions:
+  contents: read
+concurrency:
+  group: rust-offline-build-once
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: ${{ github.event.before == 'REPLACE_WITH_VERIFIED_TEST_BRANCH_PARENT' && github.run_attempt == 1 && github.event.head_commit.message == 'Run approved Rust offline build once' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: REPLACE_WITH_REVIEWED_SOURCE_SHA
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Offline workspace validation
+        env:
+          CARGO_NET_OFFLINE: "true"
+        run: bash scripts/validate_rust_offline.sh

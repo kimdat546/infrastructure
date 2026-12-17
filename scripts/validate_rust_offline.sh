@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# No credentials, installations, network requests, deployment or Docker operations.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v cargo >/dev/null
+command -v rustc >/dev/null
+export CARGO_NET_OFFLINE=true
+rustc --version
+cargo --version
+cargo check --workspace --offline
+cargo test --workspace --offline
+# Formatting/lint/wasm are independent validation gates, not silent successes.
+status=0
+cargo fmt --all --check || status=1
+cargo clippy --workspace --all-targets --offline -- -D warnings || status=1
+if command -v rustup >/dev/null && rustup target list --installed | grep -Fxq wasm32-unknown-unknown; then
+  cargo check -p infra-core --target wasm32-unknown-unknown --offline || status=1
+else
+  printf '%s\n' 'WASM_CHECK=NOT_RUN_TARGET_NOT_INSTALLED'
+  status=1
+fi
+exit "$status"
