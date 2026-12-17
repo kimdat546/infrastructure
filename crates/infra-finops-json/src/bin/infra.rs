@@ -56,16 +56,43 @@ fn main() -> ExitCode {
             eprintln!("Native FinOps transport unavailable on this target.");
             ExitCode::FAILURE
         }
+    } else if args.len() == 3
+        && args[0] == "docker"
+        && ((args[1] == "list" && args[2] == "--approved-list")
+            || (args[1] == "discover" && args[2] == "--approved-read"))
+    {
+        #[cfg(unix)]
+        {
+            use infra_finops_json::docker_read::{discover, list, native::Curl};
+            let username = std::env::var("DOCKER_SANDBOX_USERNAME").unwrap_or_default();
+            let pat = std::env::var("DOCKER_SANDBOX_PAT").unwrap_or_default();
+            if args[1] == "list" {
+                let r = list(&mut Curl, true, &username, &pat);
+                print_report(&r, !r["error"].is_null())
+            } else {
+                let r = discover(&mut Curl, true, &username, &pat);
+                let partial = r["status"] != "partial" || ["openapi", "features", "identity_evidence"]
+                    .iter()
+                    .any(|k| r["endpoints"][*k]["status"] != "observed");
+                print_report(&r, partial)
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("Native Docker metadata transport unavailable on this target.");
+            ExitCode::FAILURE
+        }
     } else if args.len() == 1 && args[0] == "--help" {
         println!("infra demo    Print synthetic dashboard contract v1 (offline only)");
         println!("infra inventory validate    Validate local inventory and locked policies");
         println!(
             "infra finops github|cloudflare|collect --live    Read-only; prior approval required"
         );
+        println!("infra docker list --approved-list | discover --approved-read    Prior owner approval required");
         ExitCode::SUCCESS
     } else {
         eprintln!("No network requests made. Use infra --help.");
-        if args.first().is_some_and(|a| a == "finops") {
+        if args.first().is_some_and(|a| a == "finops" || a == "docker") {
             ExitCode::FAILURE
         } else {
             ExitCode::from(2)

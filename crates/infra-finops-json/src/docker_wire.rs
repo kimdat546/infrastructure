@@ -111,11 +111,11 @@ fn status(r: &Reply<'_>) -> Option<u16> {
     }
 }
 
-fn secret(v: &str) -> bool {
-    !v.is_empty() && v.len() <= 8192 && !v.chars().any(char::is_whitespace)
+pub(crate) fn secret(v: &str) -> bool {
+    !v.is_empty() && v.len() <= 8192 && v.bytes().all(|b| (b'!'..=b'~').contains(&b))
 }
 
-fn username_ok(v: &str) -> bool {
+pub(crate) fn username_ok(v: &str) -> bool {
     !v.is_empty()
         && v.len() <= 80
         && v.as_bytes()[0].is_ascii_alphanumeric()
