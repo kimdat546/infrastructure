@@ -141,6 +141,21 @@
       ],
       "provider_hard_stop_available_owner_report": false,
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
+    },
+    "mcp": {
+      "state": "read_only_scaffold_not_deployed",
+      "owner_reports_custom_mcp_ui": true,
+      "chatgpt_connected": false,
+      "oauth_verified": false,
+      "sdk_build_verified": false,
+      "mock_assertions_passed": 9,
+      "execution_enabled": false,
+      "worker_secret_configured": false,
+      "worker_deployed": false,
+      "tools": [
+        "get_system_status",
+        "docker_discovery_summary"
+      ]
     }
   },
   "service": "Docker Agentic Platform",
