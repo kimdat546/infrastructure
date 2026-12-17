@@ -396,3 +396,6 @@ pub mod docker_read;
 pub mod docker_plan;
 
 pub mod mcp_policy;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod mcp_auth;
