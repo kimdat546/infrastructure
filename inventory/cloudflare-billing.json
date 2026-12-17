@@ -3,7 +3,7 @@
   "source": "authenticated Cloudflare MCP GET /accounts/{account_id}/subscriptions in prior turn",
   "oauth_billing_read": "confirmed",
   "token_secret_name": "CLOUDFLARE_BILLING_TOKEN",
-  "token_status": "owner_reported_saved_unverified",
+  "token_status": "live_authenticated_partial",
   "returned_subscriptions": [
     {
       "plan_id": "teams_free",
@@ -73,6 +73,34 @@
     "R2 PAYGO can accrue usage fees despite zero returned subscription price.",
     "No Workers or clairesjourney.com subscription record returned; not proof of absence.",
     "Usage/history/credits denied despite OAuth Billing Read; token not yet tested.",
-    "Snapshot excludes identifiers, external invoice links, payment data and client secrets."
-  ]
+    "Snapshot excludes identifiers, external invoice links, payment data and client secrets.",
+    "Dedicated token returned HTTP 200 for four endpoints. Usage normalization failed; exact response shape unknown. History count and credit balance do not establish total invoiced or paid amounts."
+  ],
+  "last_live_probe": {
+    "run_id": 50012850737,
+    "at": "2026-12-17T08:43:04.761Z",
+    "endpoint_status": {
+      "subscriptions": {
+        "http": 200,
+        "normalized": true
+      },
+      "usage": {
+        "http": 200,
+        "normalized": false,
+        "error": "invalid_response"
+      },
+      "history": {
+        "http": 200,
+        "normalized": true
+      },
+      "credits": {
+        "http": 200,
+        "normalized": true
+      }
+    },
+    "history_rows_returned": 4,
+    "credit_balance_cents": 0,
+    "credit_currency": null,
+    "usage": null
+  }
 }

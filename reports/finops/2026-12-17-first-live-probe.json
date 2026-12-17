@@ -1,0 +1,74 @@
+{
+  "as_of": "2026-12-17",
+  "source": "GitHub Actions job logs and run metadata",
+  "run_id": 50012850737,
+  "job_id": 154166546283,
+  "run_url": "https://github.com/kimdat546/infrastructure/actions/runs/50012850737",
+  "reviewed_commit": "ba608dbc9cb9bb565725adc68f4879e092bccfe8",
+  "trigger_commit": "35108d3ca3eb74f33a045128b1dd35109706db81",
+  "cleanup_commit": "a6cd755a377fb0d40be3b549097f4fd376d6206c",
+  "run_attempt": 1,
+  "run_started_at": "2026-12-17T08:42:57Z",
+  "run_updated_at": "2026-12-17T08:43:09Z",
+  "run_elapsed_seconds_approx": 12,
+  "job_timeout_minutes": 3,
+  "job_billable_minutes": null,
+  "actual_incremental_cash_cost_usd": null,
+  "estimated_compute_ceiling_usd": 0.018,
+  "conclusion": "failure",
+  "reason": "collector returned partial, exit 2",
+  "native_node_version": "22.23.5",
+  "native_node_test_suites": {
+    "passed": 3,
+    "failed": 0,
+    "assertions": 36
+  },
+  "python_inventory_validator": "passed",
+  "collected_at": "2026-12-17T08:43:04.761Z",
+  "github": {
+    "secret_available_to_runner": false,
+    "status": "not_configured",
+    "requests_sent": 0,
+    "endpoint_status": null
+  },
+  "cloudflare": {
+    "secret_available_to_runner": true,
+    "account_matches": true,
+    "status": "partial",
+    "endpoint_status": {
+      "subscriptions": {
+        "http": 200,
+        "normalized": true
+      },
+      "usage": {
+        "http": 200,
+        "normalized": false,
+        "error": "invalid_response"
+      },
+      "history": {
+        "http": 200,
+        "normalized": true
+      },
+      "credits": {
+        "http": 200,
+        "normalized": true
+      }
+    },
+    "returned_subscription_count": 5,
+    "returned_subscription_price_usd": 0,
+    "history_rows_returned": 4,
+    "credit_balance_cents": 0,
+    "credit_currency": null,
+    "usage": null
+  },
+  "actual_total_invoice_usd": null,
+  "actual_total_cash_paid_usd": null,
+  "quota_baseline_complete": false,
+  "new_potentially_billable_jobs_allowed": false,
+  "notes": [
+    "Only one approved workflow attempt; no rerun or recurring trigger. Temporary workflow removed from test branch.",
+    "GitHub secret unavailable to runner; cause unverified. Do not infer token invalid or absent from all GitHub settings.",
+    "Cloudflare usage HTTP 200 but raw response shape not retained, so exact parsing failure unknown. No actual usage inferred.",
+    "Run wall-clock duration is not billed minutes; no fresh billing verification."
+  ]
+}

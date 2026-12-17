@@ -12,7 +12,7 @@ As of 2026-12-17. Phase 2 GitHub and Cloudflare billing collector preparation. N
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
 | Docker Sandbox | Screenshot only | Need approved account, expiry, billing method and authenticated read-only list |
-| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; token live test pending |
+| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; live probe received no GitHub billing secret; API untested |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
 ## Next step
@@ -26,3 +26,6 @@ Implemented GitHub personal usage and preview summary adapter, standalone CLI an
 
 ## GitHub dashboard baseline — 2026-12-17
 Owner-provided screenshots confirm discounted Pro subscription $0/month (2 years remaining displayed), $0.33 metered and $0.33 included discounts, $0 Actions billable, $0.19/$18 compute and 0/2 GB Actions storage. Five account budgets (Actions, Codespaces, Packages, Git LFS, All AI Credit SKUs) show $0 and Usage blocked; included alerts On. Account header shows 117 repositories; earlier 100-item scan retained separately. See inventory/github-billing.json. Next: native offline tests and separately approved one-time live billing probe; no workflow activated, no budget changes, no paid resources. Dashboard snapshot is not a live token test or invoice.
+
+## First live FinOps probe — 2026-12-17
+One owner-approved run, GitHub Actions run 50012850737, attempt 1, 3-minute timeout, completed in about 12 seconds wall-clock. Native Node 22.23.5 tests: 3 suites / 36 assertions passed; Python inventory validator passed. Cloudflare dedicated token returned HTTP 200 on all four endpoints: 5 subscriptions ($0 returned base price), 4 history rows, credit balance 0 cents (currency unknown); usage normalization failed, usage remains unknown. GitHub secret was unavailable to runner, no GitHub billing request made. Partial result / exit 2. No rerun, no schedules. Temporary workflow removed from isolated branch. No main or production changes. See reports/finops/2026-12-17-first-live-probe.json. Next: verify exact repository Actions secret name/scope, inspect Cloudflare usage contract and prepare shape-only diagnostic; any further workflow requires fresh owner approval. Actual billed compute and invoice unknown; no new potentially billable jobs authorized.

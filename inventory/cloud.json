@@ -6,7 +6,7 @@
     "public": 64,
     "private": 36,
     "scope": "pre-bootstrap scan",
-    "billing_status": "dashboard_quota_budget_observed_token_live_not_tested",
+    "billing_status": "dashboard_verified_live_secret_unavailable",
     "billing_snapshot": "github-billing.json",
     "dashboard_repository_count": 117,
     "dashboard_repository_count_as_of": "2026-12-17"
@@ -70,7 +70,7 @@
     ],
     "access_apps": 7,
     "tunnels_returned": 0,
-    "billing_status": "subscriptions_verified_usage_history_credits_403",
+    "billing_status": "dedicated_token_http_200_all_four_usage_normalization_failed",
     "usage": null,
     "billing_snapshot": "cloudflare-billing.json"
   }

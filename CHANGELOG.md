@@ -18,3 +18,8 @@
 ## 2026-12-17 — GitHub dashboard baseline
 - Record owner-provided billing overview and budgets screenshots, including account-specific compute, storage, discounted subscription and repository count.
 - Record five displayed $0 hard-stop budgets and enabled included alerts. Preserve unknown invoice and untested live token status. No active workflow or provider settings changed.
+
+## 2026-12-17 — First authorized live FinOps probe
+- Re-run mock tests; native Node 22.23.5 three test suites and Python inventory validator passed in GitHub-hosted runner.
+- One live attempt: GitHub secret unavailable; Cloudflare four HTTP 200 responses, usage normalization failed. Record sanitized evidence and blockers, leave actual invoice and usage unknown.
+- Remove temporary one-shot workflow; no repeat runs, no schedules, no production changes or paid resource provisioning.

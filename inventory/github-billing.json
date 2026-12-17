@@ -5,7 +5,7 @@
   "credential": {
     "secret_name": "GITHUB_BILLING_TOKEN",
     "scope": "Plan: Read-only (owner reported)",
-    "state": "owner_reported_saved_unverified"
+    "state": "owner_reported_saved_runner_secret_unavailable"
   },
   "documented_plan_compute_credit_usd": 18,
   "documented_standard_linux_rate_usd_per_minute": 0.006,
@@ -48,12 +48,13 @@
   "spending_budget_usd": 0,
   "stop_usage_when_limit_reached": true,
   "budget_checklist": "Five account-level $0 budgets and Usage blocked status observed in owner-provided screenshot 2026-12-17. Included usage alerts On. Not a live API check or blanket guarantee; verify before running a job.",
-  "api_status": "not_tested",
+  "api_status": "live_probe_not_configured_secret_empty",
   "notes": [
     "Account-specific dashboard reports 2 GB Actions storage; public Pro plan reference lists 1 GB. Use dashboard as dated account evidence, not a general plan claim.",
     "Compute remaining is dashboard-derived: 18 - 0.19 = 17.81, not inferred from all discounts.",
     "Actual invoice total and cash paid remain unknown; screenshot is current metered usage, not a payment history.",
-    "Budget settings are point-in-time evidence, scoped to listed products. No provider settings changed. Live token verification remains pending."
+    "Budget settings are point-in-time evidence, scoped to listed products. No provider settings changed. Live token verification remains pending.",
+    "2026-12-17 one-time Actions runner did not receive GITHUB_BILLING_TOKEN. Verify exact repository secret name and scope; token validity unknown."
   ],
   "sources": [
     "https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10",
@@ -110,5 +111,11 @@
       "hard_stop_observed": true
     }
   ],
-  "dashboard_repository_count": 117
+  "dashboard_repository_count": 117,
+  "last_live_probe": {
+    "run_id": 50012850737,
+    "at": "2026-12-17T08:43:04.761Z",
+    "requests_sent": 0,
+    "status": "not_configured"
+  }
 }

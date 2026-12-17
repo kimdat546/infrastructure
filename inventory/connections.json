@@ -15,7 +15,7 @@
     },
     {
       "id": "github_billing",
-      "state": "dashboard_quota_budget_observed_owner_reported_secret_saved_live_not_tested"
+      "state": "dashboard_verified_live_secret_unavailable"
     },
     {
       "id": "docker_sandbox",
@@ -47,7 +47,7 @@
     },
     {
       "id": "cloudflare_billing_token",
-      "state": "owner_reported_secret_saved_not_tested"
+      "state": "live_authenticated_usage_normalization_pending"
     }
   ]
 }
