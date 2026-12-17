@@ -93,11 +93,11 @@ impl Date {
         Ok(Self { year, month, day })
     }
 
-    fn iso(self) -> String {
+    pub(crate) fn iso(self) -> String {
         format!("{:04}-{:02}-{:02}", self.year, self.month, self.day)
     }
 
-    fn seconds(self) -> i64 {
+    pub(crate) fn seconds(self) -> i64 {
         let years: i64 = (1970..self.year)
             .map(|y| if leap(y) { 366 } else { 365 })
             .sum();

@@ -76,8 +76,39 @@ fn amount(a: Option<Amounts>) -> Value {
 
 // Parse only the rel parameter; do not follow or emit a pagination URL.
 fn has_next(link: Option<&str>) -> bool {
-    // Conservatively treat any malformed/nonempty Link as incomplete.
-    link.is_some_and(|s| !s.trim().is_empty())
+    // A valid previous/first/last-only Link is not an unconsumed next page.
+    // Unknown or malformed parameters remain incomplete.
+    let Some(link) = link.filter(|s| !s.trim().is_empty()) else {
+        return false;
+    };
+    for part in link.split(',') {
+        let Some((url, params)) = part.trim().split_once('>') else {
+            return true;
+        };
+        if !url.starts_with('<') || !params.trim_start().starts_with(';') {
+            return true;
+        }
+        let mut found_rel = false;
+        for param in params.split(';').filter(|s| !s.trim().is_empty()) {
+            let Some((key, value)) = param.trim().split_once('=') else {
+                return true;
+            };
+            if key.trim().eq_ignore_ascii_case("rel") {
+                if found_rel {
+                    return true;
+                }
+                found_rel = true;
+                let relation = value.trim().trim_matches('"').trim_matches('\'');
+                if !matches!(relation.to_ascii_lowercase().as_str(), "prev" | "previous" | "first" | "last") {
+                    return true;
+                }
+            }
+        }
+        if !found_rel {
+            return true;
+        }
+    }
+    false
 }
 
 pub fn github_usage_json(
@@ -265,6 +296,7 @@ pub mod adapter;
 pub mod curl_transport;
 pub mod dashboard;
 pub mod inventory;
+pub mod wire;
 
 // Summary is supplemental, never added to primary usage totals.
 fn github_summary_json(
