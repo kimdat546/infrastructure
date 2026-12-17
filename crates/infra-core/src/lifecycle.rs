@@ -103,8 +103,12 @@ pub struct CreatePlan {
     pub network: &'static str,
 }
 impl CreatePlan {
-    pub const fn live_allowed(&self) -> bool { false }
-    pub const fn wire_body(&self) -> Option<&'static str> { None }
+    pub const fn live_allowed(&self) -> bool {
+        false
+    }
+    pub const fn wire_body(&self) -> Option<&'static str> {
+        None
+    }
 }
 pub fn create_plan(job: &Job<'_>) -> Result<CreatePlan, Reject> {
     if !allowed_job(job) {
@@ -125,8 +129,12 @@ pub struct ExecPlan {
     pub timeout_seconds: u64,
 }
 impl ExecPlan {
-    pub const fn live_allowed(&self) -> bool { false }
-    pub const fn wire_body(&self) -> Option<&'static str> { None }
+    pub const fn live_allowed(&self) -> bool {
+        false
+    }
+    pub const fn wire_body(&self) -> Option<&'static str> {
+        None
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OrphanReason {
@@ -148,26 +156,44 @@ impl OrphanReport {
     pub fn blocks_new_jobs(&self) -> bool {
         !self.complete || !self.candidates.is_empty()
     }
-    pub const fn automatic_deletion(&self) -> bool { false }
+    pub const fn automatic_deletion(&self) -> bool {
+        false
+    }
 }
 pub fn detect_orphans(jobs: &[Journal], inventory: &Inventory<'_>) -> OrphanReport {
     if !valid_inventory(inventory) || jobs.len() > 1000 {
-        return OrphanReport { complete: false, candidates: vec![] };
+        return OrphanReport {
+            complete: false,
+            candidates: vec![],
+        };
     }
     let mut candidates = Vec::new();
-    for j in jobs.iter().filter(|j| j.account == inventory.account && j.blocks_new_jobs()) {
+    for j in jobs
+        .iter()
+        .filter(|j| j.account == inventory.account && j.blocks_new_jobs())
+    {
         let visible = inventory.rows.iter().any(|r| j.owns(r));
         candidates.push(OrphanCandidate {
             name: j.name.clone(),
-            reason: if visible { OrphanReason::OwnedIdStillVisible } else { OrphanReason::UnresolvedJournal },
+            reason: if visible {
+                OrphanReason::OwnedIdStillVisible
+            } else {
+                OrphanReason::UnresolvedJournal
+            },
         });
     }
     for row in inventory.rows {
         if probe_name(&row.name) && !jobs.iter().any(|j| j.blocks_new_jobs() && j.owns(row)) {
-            candidates.push(OrphanCandidate { name: row.name.clone(), reason: OrphanReason::UnownedPrefixManualReview });
+            candidates.push(OrphanCandidate {
+                name: row.name.clone(),
+                reason: OrphanReason::UnownedPrefixManualReview,
+            });
         }
     }
-    OrphanReport { complete: true, candidates }
+    OrphanReport {
+        complete: true,
+        candidates,
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recovery {
@@ -349,7 +375,10 @@ impl Journal {
     pub fn exec_plan(&self, row: &Row, now_ms: u64) -> Result<ExecPlan, Reject> {
         self.intent(Operation::Exec, Some(row))?;
         let (observed, deadline) = self.ttl.ok_or(Reject::Ttl)?;
-        let work_end = observed.checked_add(300_000).ok_or(Reject::Ttl)?.min(deadline);
+        let work_end = observed
+            .checked_add(300_000)
+            .ok_or(Reject::Ttl)?
+            .min(deadline);
         if now_ms < observed || deadline.checked_sub(now_ms).is_none_or(|n| n < 300_000) {
             return Err(Reject::Ttl);
         }
@@ -357,7 +386,10 @@ impl Journal {
         if timeout_seconds == 0 {
             return Err(Reject::Ttl);
         }
-        Ok(ExecPlan { argv: ["echo", "infra-smoke-ok"], timeout_seconds: timeout_seconds.min(300) })
+        Ok(ExecPlan {
+            argv: ["echo", "infra-smoke-ok"],
+            timeout_seconds: timeout_seconds.min(300),
+        })
     }
     pub fn cleanup(&mut self) -> Result<(), Reject> {
         if !self.receipt_bound
@@ -475,16 +507,32 @@ mod tests {
         assert!(!detect_orphans(&[], &inv(std::slice::from_ref(&old))).blocks_new_jobs());
         let unknown = row("unknown", NAME);
         let report = detect_orphans(&[], &inv(std::slice::from_ref(&unknown)));
-        assert_eq!(report.candidates[0].reason, OrphanReason::UnownedPrefixManualReview);
+        assert_eq!(
+            report.candidates[0].reason,
+            OrphanReason::UnownedPrefixManualReview
+        );
         assert!(report.blocks_new_jobs());
         assert!(!report.automatic_deletion());
         let mut j = Journal::start(NAME, "key1", &inv(&[old])).unwrap();
         let r = row("new", NAME);
         j.receipt("key1", &r, true, 1).unwrap();
         let report = detect_orphans(std::slice::from_ref(&j), &inv(std::slice::from_ref(&r)));
-        assert_eq!(report.candidates[0].reason, OrphanReason::OwnedIdStillVisible);
+        assert_eq!(
+            report.candidates[0].reason,
+            OrphanReason::OwnedIdStillVisible
+        );
         assert!(report.blocks_new_jobs());
-        assert!(detect_orphans(&[], &Inventory { account: "account", complete: false, rows: &[] }).blocks_new_jobs());
+        assert!(
+            detect_orphans(
+                &[],
+                &Inventory {
+                    account: "account",
+                    complete: false,
+                    rows: &[]
+                }
+            )
+            .blocks_new_jobs()
+        );
         assert!(j.exec_plan(&r, 1).is_err());
         j.exec(&r, 1).unwrap();
         let plan = j.exec_plan(&r, 1).unwrap();

@@ -436,30 +436,53 @@ pub fn foundation_plan(i: &FoundationInput) -> FoundationPlan {
     if !i.policy_disabled {
         blockers.push(Policy);
     }
-    if !matches!(i.size, Some(crate::compute::Size::Micro | crate::compute::Size::Small | crate::compute::Size::Medium)) {
+    if !matches!(
+        i.size,
+        Some(
+            crate::compute::Size::Micro
+                | crate::compute::Size::Small
+                | crate::compute::Size::Medium
+        )
+    ) {
         blockers.push(Size);
     }
     if !i.work_minutes.is_some_and(|n| (1..=30).contains(&n)) {
         blockers.push(Work);
     }
-    if i.ttl_minutes != Some(60) || i.work_minutes.zip(i.ttl_minutes).is_some_and(|(w,t)| w >= t) {
+    if i.ttl_minutes != Some(60)
+        || i.work_minutes
+            .zip(i.ttl_minutes)
+            .is_some_and(|(w, t)| w >= t)
+    {
         blockers.push(Ttl);
     }
-    let estimate = i.size.zip(i.ttl_minutes.and_then(|t|t.checked_mul(60))).and_then(|(size,secs)| {
-        estimate(size,secs,RateBasis::FoundationRoundedHourly)
-    });
+    let estimate = i
+        .size
+        .zip(i.ttl_minutes.and_then(|t| t.checked_mul(60)))
+        .and_then(|(size, secs)| estimate(size, secs, RateBasis::FoundationRoundedHourly));
     if estimate.is_none() {
         blockers.push(Estimate);
     }
     if estimate.is_none_or(|x| x.value() > 500_000) {
         blockers.push(Reserve);
     }
-    let credit_valid = i.credit.as_ref().zip(i.now_ms).zip(estimate).is_some_and(|((c,now),cost)| {
-        c.eligible && c.currency_usd && c.balance >= cost
-            && now.checked_sub(c.observed_ms).is_some_and(|age| age <= 3_600_000)
-            && i.ttl_minutes.and_then(|t|t.checked_mul(60_000))
-                .and_then(|t|now.checked_add(t)).is_some_and(|end|c.expires_ms>end)
-    });
+    let credit_valid =
+        i.credit
+            .as_ref()
+            .zip(i.now_ms)
+            .zip(estimate)
+            .is_some_and(|((c, now), cost)| {
+                c.eligible
+                    && c.currency_usd
+                    && c.balance >= cost
+                    && now
+                        .checked_sub(c.observed_ms)
+                        .is_some_and(|age| age <= 3_600_000)
+                    && i.ttl_minutes
+                        .and_then(|t| t.checked_mul(60_000))
+                        .and_then(|t| now.checked_add(t))
+                        .is_some_and(|end| c.expires_ms > end)
+            });
     if !credit_valid {
         blockers.push(Credit);
     }
