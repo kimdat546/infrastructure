@@ -110,6 +110,13 @@
       "report": "reports/compute/2026-12-17-phase3e-preflight.json",
       "live_tested": false,
       "migration_hold": true
+    },
+    "rust_migration": {
+      "status": "partial_domain_port_uncompiled",
+      "tests_authored": 17,
+      "tests_executed": 0,
+      "js_reference_cases_passed": 19,
+      "phase3e_paused": true
     }
   },
   "service": "Docker Agentic Platform",

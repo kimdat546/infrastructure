@@ -1,0 +1,56 @@
+{
+  "as_of": "2026-12-17",
+  "base": "d5e5cca26697fb455157ceb2db25f1dcd1755d86",
+  "status": "partial_domain_port_uncompiled",
+  "rust": {
+    "toolchain_available": false,
+    "official_toolchain_download": "DNS failed",
+    "tests_authored": 17,
+    "tests_executed": 0,
+    "build_started": false,
+    "wasm_checked": false,
+    "dependencies_added": 0
+  },
+  "reference": {
+    "node": "22.16.0",
+    "docker_cases_passed": 19,
+    "docker_cases_failed": 0,
+    "foundation_assertions": 29,
+    "git_blobs": {
+      "packages/compute/docker/client.mjs": "39b19591c211788d43cc78c8eb503af3df383e90",
+      "packages/compute/docker/guards.mjs": "67c981cd81f44873d5d911f18f956b2299a057e7",
+      "packages/compute/docker/foundation.test.mjs": "38c81108a8f38e28c86382fc93d48b1d78511111",
+      "packages/compute/docker/lifecycle.mjs": "c19c5447272db478d492abd2e6f0d285b9712a81",
+      "packages/compute/docker/lifecycle.test.mjs": "5e3c7d772c98cd16f6c204f8f1031cd13f0d430e",
+      "packages/compute/docker/adapter.mjs": "5f422d5c998db645efadf49755ecd2534bcc8082",
+      "packages/compute/docker/journal.mjs": "5afb72fdf2851f954594fcd2bfc7c9db0db34f0a",
+      "packages/compute/docker/adapter.test.mjs": "86b547b32fd4d48987adfa26f6bd6a68f88f04a7",
+      "packages/compute/docker/discovery.mjs": "885be029049b72e6ee4d91d4ce62c26f5e41bcd5",
+      "packages/compute/docker/shared-model.mjs": "356d81993acaf948d1ae16ff9de9e27d2b516c41",
+      "packages/compute/docker/discovery.test.mjs": "b0f7c2dc5133b82ec06ec8f2f083ee35e4593e79"
+    },
+    "rate_vectors_extracted": 40,
+    "finops_tests_rerun": false
+  },
+  "modules": [
+    "finops",
+    "discovery",
+    "compute",
+    "coordination"
+  ],
+  "remaining": [
+    "HTTP and JSON adapters",
+    "full FinOps normalization",
+    "OpenAPI hash and exact schema",
+    "full lifecycle and orphan detection",
+    "durable journal and actual distributed state",
+    "CLI",
+    "native/Wasm validation",
+    "contract parity and cutover"
+  ],
+  "live_mutation_allowed": false,
+  "workflow_runs": 0,
+  "docker_requests": 0,
+  "cloud_resources_created": 0,
+  "credit_consumed_usd": 0
+}

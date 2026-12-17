@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
-// R1 scaffold only: pure types, not an authorization or provider adapter.
+// Offline migration: pure domain primitives, not authorization or provider adapters.
+pub mod finops;
+pub mod discovery;
+pub mod compute;
+pub mod coordination;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);
 
