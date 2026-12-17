@@ -96,8 +96,9 @@ pub fn preflight(v: &Value) -> Value {
     let c = &v["credit"];
     let e = &v["evidence"];
     // Round times conservatively for the core's seconds-based API.
-    let now = v["now_ms"].as_u64().map(|n|n.div_ceil(1000));
-    let balance = if let Some((value,observed)) = amount(&c["available_usd"]).zip(c["observed_ms"].as_u64()).filter(|_|now.is_some()) {
+    let raw_now = v["now_ms"].as_u64().filter(|n| *n <= 9_007_199_254_740_991);
+    let now = raw_now.map(|n| n.div_ceil(1000));
+    let balance = if let Some((value,observed)) = amount(&c["available_usd"]).zip(c["observed_ms"].as_u64()) .filter(|(_, observed)| raw_now.is_some_and(|n| n.checked_sub(*observed).is_some_and(|age| age <= 3_600_000))) {
         Observation::Observed { value, observed_at_unix_seconds:observed/1000 }
     } else { Observation::Unknown };
     let credit = Credit { balance,expires_at_unix_seconds:c["expires_ms"].as_u64().map(|n|n/1000),

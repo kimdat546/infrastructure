@@ -156,14 +156,14 @@ pub fn detect_orphans(jobs: &[Journal], inventory: &Inventory<'_>) -> OrphanRepo
     }
     let mut candidates = Vec::new();
     for j in jobs.iter().filter(|j| j.account == inventory.account && j.blocks_new_jobs()) {
-        let visible = inventory.rows.iter().any(|r| Some(r.id.as_str()) == j.resource_id());
+        let visible = inventory.rows.iter().any(|r| j.owns(r));
         candidates.push(OrphanCandidate {
             name: j.name.clone(),
             reason: if visible { OrphanReason::OwnedIdStillVisible } else { OrphanReason::UnresolvedJournal },
         });
     }
     for row in inventory.rows {
-        if probe_name(&row.name) && !jobs.iter().any(|j| j.owns(row)) {
+        if probe_name(&row.name) && !jobs.iter().any(|j| j.blocks_new_jobs() && j.owns(row)) {
             candidates.push(OrphanCandidate { name: row.name.clone(), reason: OrphanReason::UnownedPrefixManualReview });
         }
     }
