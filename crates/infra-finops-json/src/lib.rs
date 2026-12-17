@@ -274,14 +274,16 @@ fn github_summary_json(
     secret: &str,
 ) -> Value {
     let valid = parse(response.body).and_then(|mut v| {
-        if v.get("user").is_some_and(|u| {
-            !u.as_str().is_some_and(|u| u.eq_ignore_ascii_case(username))
-        }) {
+        if v.get("user")
+            .is_some_and(|u| !u.as_str().is_some_and(|u| u.eq_ignore_ascii_case(username)))
+        {
             return None;
         }
         if let Some(period) = v.get("timePeriod").filter(|p| !p.is_null()) {
             if period.get("year").and_then(Value::as_u64) != Some(u64::from(year))
-                || period.get("month").is_some_and(|m| m.as_u64() != Some(u64::from(month)))
+                || period
+                    .get("month")
+                    .is_some_and(|m| m.as_u64() != Some(u64::from(month)))
             {
                 return None;
             }
@@ -293,15 +295,28 @@ fn github_summary_json(
         for row in rows {
             let row = row.as_object_mut()?;
             row.insert("date".into(), json!(format!("{year:04}-{month:02}-01")));
-            row.insert("quantity".into(), row.get("grossQuantity").cloned().unwrap_or(Value::Null));
+            row.insert(
+                "quantity".into(),
+                row.get("grossQuantity").cloned().unwrap_or(Value::Null),
+            );
         }
         serde_json::to_vec(&v).ok()
     });
-    github_usage_json(response.http, year, month, valid.as_deref().unwrap_or(b""), link, secret)
+    github_usage_json(
+        response.http,
+        year,
+        month,
+        valid.as_deref().unwrap_or(b""),
+        link,
+        secret,
+    )
 }
 
 fn pagination(body: &Value, returned: usize) -> Value {
-    let total = body.get("result_info").and_then(|v| v.get("total_count")).and_then(count);
+    let total = body
+        .get("result_info")
+        .and_then(|v| v.get("total_count"))
+        .and_then(count);
     json!({"returned":returned,"total_count":total,"complete":total.map(|n| n==returned)})
 }
 
@@ -320,7 +335,12 @@ fn cf_details_rows(response: Response<'_>, secret: &str, subscription: bool) -> 
     json!({"status":ep(envelope_status(response,true)),"items":items,"pagination":data.as_ref().zip(body.as_ref()).map(|(r,b)|pagination(b,r.len()))})
 }
 
-fn cloudflare_details(subscriptions:Response<'_>, history:Response<'_>, credits:Response<'_>, secret:&str)->Value {
+fn cloudflare_details(
+    subscriptions: Response<'_>,
+    history: Response<'_>,
+    credits: Response<'_>,
+    secret: &str,
+) -> Value {
     let body = success(credits);
     let credit = body.as_ref().and_then(|v|v.get("result")).and_then(Value::as_object).map(|r| {
         json!({"currency":clean(r.get("currency"),secret),"confirmed_balance_cents":num(r,"confirmed_balance_cents"),"original_amount_cents":num(r,"original_amount_cents"),"percent_consumed":num(r,"percent_consumed"),"days_remaining":num(r,"days_remaining"),"eligible":r.get("eligible").and_then(Value::as_bool),"has_record":r.get("has_record").and_then(Value::as_bool),"valid_from":clean(r.get("valid_from"),secret),"valid_to":clean(r.get("valid_to"),secret)})

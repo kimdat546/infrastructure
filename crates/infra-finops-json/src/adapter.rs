@@ -58,7 +58,8 @@ pub trait Transport {
 fn token_ok(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 4096
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -97,7 +98,9 @@ impl Date {
     }
 
     fn seconds(self) -> i64 {
-        let years: i64 = (1970..self.year).map(|y| if leap(y) { 366 } else { 365 }).sum();
+        let years: i64 = (1970..self.year)
+            .map(|y| if leap(y) { 366 } else { 365 })
+            .sum();
         let months: i64 = (1..self.month)
             .map(|m| i64::from(month_days(self.year, m)))
             .sum();
@@ -106,14 +109,21 @@ impl Date {
 
     fn previous(self) -> Self {
         if self.day > 1 {
-            return Self { day: self.day - 1, ..self };
+            return Self {
+                day: self.day - 1,
+                ..self
+            };
         }
         let (year, month) = if self.month == 1 {
             (self.year - 1, 12)
         } else {
             (self.year, self.month - 1)
         };
-        Self { year, month, day: month_days(year, month) }
+        Self {
+            year,
+            month,
+            day: month_days(year, month),
+        }
     }
 }
 
@@ -136,9 +146,7 @@ fn get(t: &mut impl Transport, r: Request<'_>) -> Result<Reply, Error> {
     if (300..=399).contains(&reply.status) {
         return Err(Error::Redirect);
     }
-    if reply.body.len() > MAX_BODY
-        || reply.link.as_ref().is_some_and(|s| s.len() > MAX_LINK)
-    {
+    if reply.body.len() > MAX_BODY || reply.link.as_ref().is_some_and(|s| s.len() > MAX_LINK) {
         return Err(Error::Oversize);
     }
     Ok(reply)
@@ -146,8 +154,14 @@ fn get(t: &mut impl Transport, r: Request<'_>) -> Result<Reply, Error> {
 
 fn response(reply: &Result<Reply, Error>) -> Response<'_> {
     match reply {
-        Ok(r) => Response { http: Some(r.status), body: &r.body },
-        Err(_) => Response { http: None, body: b"" },
+        Ok(r) => Response {
+            http: Some(r.status),
+            body: &r.body,
+        },
+        Err(_) => Response {
+            http: None,
+            body: b"",
+        },
     }
 }
 
@@ -170,7 +184,9 @@ pub fn github(
         || username.len() > 39
         || !username.as_bytes()[0].is_ascii_alphanumeric()
         || !username.as_bytes()[username.len() - 1].is_ascii_alphanumeric()
-        || !username.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        || !username
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         || username.contains("--")
         || !token_ok(token)
         || Date::new(year, month, 1)? > today
@@ -179,21 +195,39 @@ pub fn github(
     }
     let root = format!("https://api.github.com/users/{username}/settings/billing/usage");
     let query = format!("?year={year}&month={month}");
-    let primary = get(transport, Request {
-        route: Route::GithubUsage, url: format!("{root}{query}"), token,
-    });
-    let summary = get(transport, Request {
-        route: Route::GithubSummary, url: format!("{root}/summary{query}"), token,
-    });
+    let primary = get(
+        transport,
+        Request {
+            route: Route::GithubUsage,
+            url: format!("{root}{query}"),
+            token,
+        },
+    );
+    let summary = get(
+        transport,
+        Request {
+            route: Route::GithubSummary,
+            url: format!("{root}/summary{query}"),
+            token,
+        },
+    );
     let r = response(&primary);
     let mut report = github_usage_json(
-        r.http, year, month, r.body,
-        primary.as_ref().ok().and_then(|r| r.link.as_deref()), token,
+        r.http,
+        year,
+        month,
+        r.body,
+        primary.as_ref().ok().and_then(|r| r.link.as_deref()),
+        token,
     );
     let sr = response(&summary);
     report["summary_preview"] = super::github_summary_json(
-        sr, username, year, month,
-        summary.as_ref().ok().and_then(|r| r.link.as_deref()), token,
+        sr,
+        username,
+        year,
+        month,
+        summary.as_ref().ok().and_then(|r| r.link.as_deref()),
+        token,
     );
     report["transport"] = json!({"usage":diagnostic(&primary),"summary":diagnostic(&summary)});
     Ok(report)
@@ -217,16 +251,42 @@ pub fn cloudflare(
         return Err(Error::InvalidConfig);
     }
     let root = format!("https://api.cloudflare.com/client/v4/accounts/{account}");
-    let q = format!("/billing/usage?metrics=workersRequests%2CworkersKVReads&time_delta=day&limit=100&since={}T00%3A00%3A00Z&until={}T23%3A59%3A59.000Z",since.iso(),until.previous().iso());
-    let mut request = |route, suffix: &str| get(transport, Request { route, url: format!("{root}{suffix}"), token });
+    let q = format!(
+        "/billing/usage?metrics=workersRequests%2CworkersKVReads&time_delta=day&limit=100&since={}T00%3A00%3A00Z&until={}T23%3A59%3A59.000Z",
+        since.iso(),
+        until.previous().iso()
+    );
+    let mut request = |route, suffix: &str| {
+        get(
+            transport,
+            Request {
+                route,
+                url: format!("{root}{suffix}"),
+                token,
+            },
+        )
+    };
     let subs = request(Route::CloudflareSubscriptions, "/subscriptions");
     let usage = request(Route::CloudflareUsage, &q);
-    let history = request(Route::CloudflareHistory, "/billing/history?page=1&per_page=20");
+    let history = request(
+        Route::CloudflareHistory,
+        "/billing/history?page=1&per_page=20",
+    );
     let credits = request(Route::CloudflareCredits, "/billing/credits");
     let mut report = cloudflare_json(
-        since.seconds(), until.seconds(), response(&usage), response(&subs), response(&history), response(&credits),
+        since.seconds(),
+        until.seconds(),
+        response(&usage),
+        response(&subs),
+        response(&history),
+        response(&credits),
     );
-    report["details"] = super::cloudflare_details(response(&subs), response(&history), response(&credits), token);
+    report["details"] = super::cloudflare_details(
+        response(&subs),
+        response(&history),
+        response(&credits),
+        token,
+    );
     report["transport"] = json!({"subscriptions":diagnostic(&subs),"usage":diagnostic(&usage),"history":diagnostic(&history),"credits":diagnostic(&credits)});
     Ok(report)
 }
