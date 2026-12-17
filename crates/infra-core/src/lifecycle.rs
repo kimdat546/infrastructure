@@ -1,0 +1,168 @@
+//! Pure journal transition and request-intent model, no filesystem or HTTP.
+//! The caller must persist intent atomically before dispatch in a future adapter.
+//! Evidence fields here are mock inputs, not independently authenticated proof.
+use crate::compute::{probe_name, protected_name, valid_id};
+use std::collections::BTreeSet;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Phase { CreatePending, Owned, ExecPending, CleanupPending, Reconcile, Closed }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reject { Baseline, Receipt, Ownership, Ttl, State, Absence }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Operation { Create, Inspect, Exec, Remove }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    pub id: String, pub name: String, pub account: String,
+    pub running: bool, pub delete_on_timeout: bool, pub deadline_ms: Option<u64>,
+}
+pub struct Inventory<'a> { pub account: &'a str, pub complete: bool, pub rows: &'a [Row] }
+fn valid_inventory(i: &Inventory<'_>) -> bool {
+    if !i.complete || !valid_id(i.account) || i.rows.len() > 1000 { return false; }
+    let mut ids = BTreeSet::new();
+    i.rows.iter().all(|r| valid_id(&r.id) && r.account == i.account && r.name.len() <= 128 && ids.insert(r.id.as_str()))
+}
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Journal {
+    phase: Phase, name: String, account: String, request_key: String,
+    baseline_ids: BTreeSet<String>, baseline_names: BTreeSet<String>,
+    resource_id: Option<String>, receipt_bound: bool, ttl: Option<(u64, u64)>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub struct Intent { pub method: &'static str, pub path: String }
+impl Intent {
+    pub const fn live_allowed(&self) -> bool { false }
+    pub const fn wire_body(&self) -> Option<&'static str> { None }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recovery { Closed, InventoryUnverified, ManualNoRetry, VerifyAbsence, ReviewOwnedCleanup, IdentityMismatch }
+impl Journal {
+    pub fn start(name: &str, request_key: &str, i: &Inventory<'_>) -> Result<Self, Reject> {
+        if !probe_name(name) || protected_name(name) || !valid_id(request_key) || !valid_inventory(i)
+            || i.rows.iter().any(|r| r.name == name) { return Err(Reject::Baseline); }
+        Ok(Self { phase: Phase::CreatePending, name: name.into(), account: i.account.into(), request_key: request_key.into(),
+            baseline_ids: i.rows.iter().map(|r| r.id.clone()).collect(), baseline_names: i.rows.iter().map(|r| r.name.clone()).collect(),
+            resource_id: None, receipt_bound: false, ttl: None })
+    }
+    pub fn phase(&self) -> Phase { self.phase }
+    pub fn resource_id(&self) -> Option<&str> { self.resource_id.as_deref() }
+    pub fn blocks_new_jobs(&self) -> bool { self.phase != Phase::Closed }
+    pub fn receipt(&mut self, key: &str, row: &Row, ttl_verified: bool, observed_ms: u64) -> Result<(), Reject> {
+        if self.phase != Phase::CreatePending || key != self.request_key || row.account != self.account || !valid_id(&row.id) {
+            return Err(Reject::Receipt);
+        }
+        self.resource_id = Some(row.id.clone());
+        self.receipt_bound = row.name == self.name && !protected_name(&row.name)
+            && !self.baseline_ids.contains(&row.id) && !self.baseline_names.contains(&row.name);
+        self.ttl = row.deadline_ms.filter(|deadline| {
+            self.receipt_bound && ttl_verified && row.running && row.delete_on_timeout
+                && deadline.checked_sub(observed_ms).is_some_and(|delta| delta > 0 && delta <= 3_600_000)
+        }).map(|deadline| (observed_ms, deadline));
+        self.phase = if self.ttl.is_some() { Phase::Owned } else { Phase::Reconcile };
+        Ok(())
+    }
+    pub fn owns(&self, row: &Row) -> bool {
+        self.receipt_bound && self.resource_id.as_deref() == Some(row.id.as_str())
+            && valid_id(&row.id) && row.account == self.account && row.name == self.name
+            && !protected_name(&row.name) && !self.baseline_ids.contains(&row.id) && !self.baseline_names.contains(&row.name)
+    }
+    pub fn exec(&mut self, row: &Row, now_ms: u64) -> Result<(), Reject> {
+        if self.phase != Phase::Owned || !self.owns(row) { return Err(Reject::Ownership); }
+        let (observed, deadline) = self.ttl.ok_or(Reject::Ttl)?;
+        if !row.running || !row.delete_on_timeout || row.deadline_ms != Some(deadline)
+            || !now_ms.checked_sub(observed).is_some_and(|age| age < 300_000)
+            || !deadline.checked_sub(now_ms).is_some_and(|remaining| remaining >= 300_000) {
+            return Err(Reject::Ttl);
+        }
+        self.phase = Phase::ExecPending; Ok(())
+    }
+    pub fn cleanup(&mut self) -> Result<(), Reject> {
+        if !self.receipt_bound || !matches!(self.phase, Phase::Owned | Phase::ExecPending | Phase::Reconcile) { return Err(Reject::Ownership); }
+        self.phase = Phase::CleanupPending; Ok(())
+    }
+    pub fn uncertain(&mut self) -> Result<(), Reject> {
+        if !matches!(self.phase, Phase::CreatePending | Phase::ExecPending | Phase::CleanupPending) { return Err(Reject::State); }
+        self.phase = Phase::Reconcile; Ok(())
+    }
+    pub fn close(&mut self, i: &Inventory<'_>) -> Result<(), Reject> {
+        let id = self.resource_id.as_deref().ok_or(Reject::Absence)?;
+        if !matches!(self.phase, Phase::CleanupPending | Phase::Reconcile) || !self.receipt_bound
+            || i.account != self.account || !valid_inventory(i)
+            || i.rows.iter().any(|r| r.id == id || r.name == self.name) { return Err(Reject::Absence); }
+        self.phase = Phase::Closed; Ok(())
+    }
+    pub fn intent(&self, operation: Operation, row: Option<&Row>) -> Result<Intent, Reject> {
+        if operation == Operation::Create {
+            if self.phase != Phase::CreatePending { return Err(Reject::State); }
+            return Ok(Intent { method: "POST", path: "/v0/sandboxes".into() });
+        }
+        let row = row.filter(|r| self.owns(r)).ok_or(Reject::Ownership)?;
+        let (method, suffix) = match operation {
+            Operation::Inspect => ("GET", ""),
+            Operation::Exec if self.phase == Phase::ExecPending && row.running && row.delete_on_timeout
+                && self.ttl.is_some_and(|(_, deadline)| row.deadline_ms == Some(deadline)) => ("POST", "/exec"),
+            Operation::Remove if matches!(self.phase, Phase::CleanupPending | Phase::Reconcile) => ("DELETE", ""),
+            _ => return Err(Reject::State),
+        };
+        Ok(Intent { method, path: format!("/v0/sandboxes/{}{suffix}", row.id) })
+    }
+    pub fn recover(&self, i: &Inventory<'_>) -> Recovery {
+        if self.phase == Phase::Closed { return Recovery::Closed; }
+        if i.account != self.account || !valid_inventory(i) { return Recovery::InventoryUnverified; }
+        if !self.receipt_bound { return Recovery::ManualNoRetry; }
+        match i.rows.iter().find(|r| Some(r.id.as_str()) == self.resource_id.as_deref()) {
+            None => Recovery::VerifyAbsence,
+            Some(row) if self.owns(row) => Recovery::ReviewOwnedCleanup,
+            Some(_) => Recovery::IdentityMismatch,
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const NAME: &str = "infra-probe-0123456789abcdef";
+    fn row(id: &str, name: &str) -> Row {
+        Row { id: id.into(), name: name.into(), account: "account".into(), running: true,
+            delete_on_timeout: true, deadline_ms: Some(3_600_001) }
+    }
+    fn inv(rows: &[Row]) -> Inventory<'_> { Inventory { account: "account", complete: true, rows } }
+    #[test]
+    fn fixed_intents_and_verified_absence() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[row("old", "web-box")])).unwrap();
+        let create = j.intent(Operation::Create, None).unwrap();
+        assert!(!create.live_allowed()); assert_eq!(create.wire_body(), None);
+        let r = row("new", NAME); j.receipt("key1", &r, true, 1).unwrap();
+        j.exec(&r, 2).unwrap(); assert_eq!(j.intent(Operation::Exec, Some(&r)).unwrap().path, "/v0/sandboxes/new/exec");
+        j.cleanup().unwrap(); assert_eq!(j.intent(Operation::Remove, Some(&r)).unwrap().method, "DELETE");
+        assert!(j.close(&inv(&[r])).is_err()); j.close(&inv(&[])).unwrap(); assert!(!j.blocks_new_jobs());
+    }
+    #[test]
+    fn uncertain_creation_never_retries_or_adopts() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[])).unwrap();
+        j.uncertain().unwrap();
+        assert!(j.intent(Operation::Create, None).is_err());
+        assert!(j.cleanup().is_err());
+        assert_eq!(j.recover(&inv(&[row("unknown", NAME)])), Recovery::ManualNoRetry);
+    }
+    #[test]
+    fn bad_ttl_preserves_receipt_but_disallows_exec() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[])).unwrap();
+        let mut r = row("new", NAME); r.delete_on_timeout = false;
+        j.receipt("key1", &r, false, 1).unwrap(); assert_eq!(j.resource_id(), Some("new"));
+        assert_eq!(j.phase(), Phase::Reconcile); assert!(j.exec(&r, 2).is_err());
+        assert!(j.cleanup().is_ok());
+    }
+    #[test]
+    fn existing_id_and_protected_name_cannot_be_owned() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[row("old", "web-box")])).unwrap();
+        let r = row("old", NAME); j.receipt("key1", &r, true, 1).unwrap();
+        assert_eq!(j.resource_id(), Some("old")); assert!(!j.owns(&r)); assert!(j.cleanup().is_err());
+        assert!(Journal::start("web-box", "key1", &inv(&[])).is_err());
+    }
+    #[test]
+    fn expiry_and_incomplete_inventory_fail_closed() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[])).unwrap();
+        let r = row("new", NAME); j.receipt("key1", &r, true, 1).unwrap();
+        assert!(j.exec(&r, 300_001).is_err()); j.cleanup().unwrap();
+        assert!(j.close(&Inventory { account: "account", complete: false, rows: &[] }).is_err());
+        assert_eq!(j.recover(&inv(&[])), Recovery::VerifyAbsence); assert!(j.blocks_new_jobs());
+    }
+}

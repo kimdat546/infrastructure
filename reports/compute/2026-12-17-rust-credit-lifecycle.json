@@ -1,0 +1,39 @@
+{
+  "as_of": "2026-12-17",
+  "base": "4f7231248d22f7b16080db733d045ea18cd0bbe7",
+  "status": "partial_domain_uncompiled",
+  "modules": [
+    "credit",
+    "lifecycle"
+  ],
+  "rust_tests_authored": 27,
+  "rust_tests_executed": 0,
+  "local_toolchain_available": false,
+  "official_toolchain_host_dns_resolved": false,
+  "reference": {
+    "node": "22.16.0",
+    "docker_suites": 5,
+    "cases_passed": 24,
+    "failed": 0,
+    "credit_cases_passed": 5,
+    "checked_blobs": {
+      "packages/compute/docker/credit.mjs": "9ea722b05cccb23115aafbca3f5c7a5186a1c6d4",
+      "packages/compute/docker/credit.test.mjs": "7351845726411a4f46f53aa821664294fd655bf4",
+      "packages/compute/docker/journal.mjs": "5afb72fdf2851f954594fcd2bfc7c9db0db34f0a",
+      "packages/compute/docker/adapter.mjs": "5f422d5c998db645efadf49755ecd2534bcc8082"
+    }
+  },
+  "remaining": [
+    "native/Wasm compiler validation",
+    "full HTTP/JSON adapters",
+    "durable filesystem journal and distributed storage",
+    "Large builder integration",
+    "current quota and account evidence",
+    "schema and TTL verification",
+    "parity"
+  ],
+  "execution_enabled": false,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "credit_consumed_usd": 0
+}

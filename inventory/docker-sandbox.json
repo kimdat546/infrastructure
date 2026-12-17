@@ -112,10 +112,10 @@
       "migration_hold": true
     },
     "rust_migration": {
-      "status": "partial_domain_port_uncompiled",
-      "tests_authored": 17,
+      "status": "partial_credit_lifecycle_domain_uncompiled",
+      "tests_authored": 27,
       "tests_executed": 0,
-      "js_reference_cases_passed": 19,
+      "js_reference_cases_passed": 24,
       "phase3e_paused": true
     },
     "development_builder": {
