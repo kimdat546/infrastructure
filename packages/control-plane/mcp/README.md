@@ -12,3 +12,6 @@ References:
 - https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
 
 Mock tool-policy functions were exercised with nine passing assertions in the current JS tool runtime. Node test file authored for repeatable execution; SDK integration not compiled or tested. No actual Docker requests, Cloudflare writes, deployments, workflows or credit use.
+
+## Deployment preflight / standing scope
+The owner delegates routine implementation and isolated development actions within established safety and credit gates; no per-step confirmation needed. Verified via Cloudflare connector: target `infra-mcp-dev` absent among eight returned Workers and account Workers subdomain configured. Plan/quota unresolved; subscription list without Workers record does not prove Free plan. Node mock suite executed locally (1 test, 9 assertions, source/test hashes verified). SDK/OAuth integration not compiled; registry DNS failed and cf CLI absent. Next concrete gates: obtain trusted SDK dependencies and lockfile, implement and test OAuth, confirm account Workers cost/limits, deploy only isolated validated read-only Worker, then owner enters secrets and connects. This is not a live endpoint.

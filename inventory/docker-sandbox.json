@@ -155,7 +155,18 @@
       "tools": [
         "get_system_status",
         "docker_discovery_summary"
-      ]
+      ],
+      "owner_delegates_routine_development": true,
+      "preflight": {
+        "worker_target_absent": true,
+        "worker_count": 8,
+        "workers_subdomain_configured": true,
+        "workers_plan_verified": false,
+        "usage_available": false,
+        "local_node_test_passed": 1,
+        "assertions_passed": 9,
+        "report": "reports/compute/2026-12-17-mcp-autonomy-preflight.json"
+      }
     }
   },
   "service": "Docker Agentic Platform",
