@@ -2,7 +2,7 @@
 
 Do one connection at a time; no secrets in chat or repo. Record test date, operation, scope and result, never token values.
 
-1. **Cloudflare billing**: reconnect with Billing Read if supported, otherwise dedicated scoped credential in a future collector. Verify subscription/usage read; previous calls returned 403. No Billing Write. Dashboard: https://dash.cloudflare.com/
+1. **Cloudflare billing**: OAuth Billing Read confirmed and subscription read succeeds; usage/history/credits still 403. Owner reports scoped read-only token saved as CLOUDFLARE_BILLING_TOKEN. See packages/finops/cloudflare/README.md for offline and separately approved live tests. No Billing Write. Dashboard: https://dash.cloudflare.com/
 2. **GitHub billing**: inspect https://github.com/settings/billing ; verify actual included compute, current usage, storage and budgets. Use supported read-only reporting access if available. Start with manual snapshot. No new workflow yet.
 3. **Docker Sandbox**: verify eligible account, expiration and credit in billing UI. Owner stores scoped PAT in protected secret store only when a workflow is approved. Test list without creation. First compute job needs explicit approval, maximum size/time/cost and verified pause/delete. Do not rotate accounts to evade terms.
 4. **VPS**: collect hostname, uptime, nproc, free -h, df -h /, docker ps and docker stats --no-stream; do not dump environments, secrets, IPs or process arguments. Do not change anything.

@@ -67,7 +67,8 @@
     ],
     "access_apps": 7,
     "tunnels_returned": 0,
-    "billing_status": "denied_403_billing_read",
-    "usage": null
+    "billing_status": "subscriptions_verified_usage_history_credits_403",
+    "usage": null,
+    "billing_snapshot": "cloudflare-billing.json"
   }
 }

@@ -2,13 +2,15 @@
 
 Owner: kimdat546. Communication: Vietnamese. Objective: zero incremental cash spending by using existing resources; reliable coding, testing, deployment and cost visibility. This is repository-based context, not automatic ChatGPT memory.
 
-- GitHub Pro (owner-reported); 100 accessible repositories in pre-bootstrap scan (64 public, 36 private). Vercel Hobby (owner-reported), 7 projects. Cloudflare API connected for inventory; billing reads returned 403.
+- GitHub Pro (owner-reported); 100 accessible repositories in pre-bootstrap scan (64 public, 36 private). Vercel Hobby (owner-reported), 7 projects. Cloudflare API connected for inventory and subscription reads; usage/history/credits still returned 403 after OAuth Billing Read was confirmed.
 - Mac runs Coolify locally via OrbStack, controlling remote VPS and ThinkPad; exact current Coolify version and availability unknown. Mac may be offline, so do not rely on it for always-on monitoring.
 - VPS: Debian, Docker, 4 GB RAM, private tailnet services; live CPU/disk/container inventory unknown.
 - ThinkPad E480: Debian 13, i5-8250U, 7.7 GiB memory, 225 GiB root filesystem. Owner snapshot: 16 running containers, Dify stack and AdGuard Home; 3.6 GiB available RAM. Keep heavy builds off this host initially. Existing Headscale/Tailscale, encrypted age config backups and etckeeper documented in thinkpad-server.
 - Cloudflare: 4 zones, 8 Workers, 7 D1, 5 R2, 1 Pages, 7 Access applications, no tunnels returned by list API. Inventory does not prove usage or billing. Avoid exposing private services.
 - Docker Agentic Platform: owner reports promo USD 250 on accounts; one screenshot shows USD 185.35 available, USD 35.72 current accrued compute and USD 221.07 settled credit. Do not pool or rotate accounts to bypass terms; verify eligibility/expiration before use. API not connected.
 - Existing Minevo uses SvelteKit/Vercel, Hono, Bun, Cloudflare D1, Gemini and Telegram. Other projects use Next.js, Contentful, Convex and/or PostgreSQL. No migration yet.
-- Vercel billing query returned 404 costs_not_found; not proof of zero charges. GitHub billing not verified. Cloudflare Billing Read missing.
+- Vercel billing query returned 404 costs_not_found; not proof of zero charges. GitHub billing not verified. Cloudflare Billing Read confirmed; specific usage/history/credits endpoints still denied. Owner reports a separate read-only token stored in GitHub Secrets as CLOUDFLARE_BILLING_TOKEN, not tested.
 
 Source links: https://github.com/kimdat546/thinkpad-server/blob/main/README.md ; https://github.com/kimdat546/thinkpad-server/blob/main/inventory/system.md ; https://github.com/kimdat546/minevo/blob/main/README.md . Runtime snapshots and Docker billing from owner in conversation, not live telemetry.
+
+Phase 2: see inventory/cloudflare-billing.json and packages/finops/cloudflare/README.md. Returned subscription prices sum to USD 0, not actual accrued cost. R2 PAYGO is active.

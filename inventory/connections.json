@@ -11,7 +11,7 @@
     },
     {
       "id": "cloudflare",
-      "state": "connected_inventory_billing_denied"
+      "state": "connected_inventory_and_subscriptions_usage_denied"
     },
     {
       "id": "github_billing",
@@ -44,6 +44,10 @@
     {
       "id": "monitoring",
       "state": "not_implemented"
+    },
+    {
+      "id": "cloudflare_billing_token",
+      "state": "owner_reported_secret_saved_not_tested"
     }
   ]
 }

@@ -1,0 +1,25 @@
+# INERT TEMPLATE. Do not move into .github/workflows before explicit approval
+# and verification of GitHub included quota and spending settings.
+name: Cloudflare billing read-only probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Pin checkout to an owner-reviewed full commit SHA before activation.
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_COMMIT_SHA
+        with:
+          persist-credentials: false
+      - name: Offline checks
+        run: node --test packages/finops/cloudflare/collector.test.mjs
+      - name: Read billing metadata
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BILLING_TOKEN: ${{ secrets.CLOUDFLARE_BILLING_TOKEN }}
+        run: |
+          node packages/finops/cloudflare/cli.mjs --live

@@ -1,0 +1,12 @@
+# Cloudflare Billing Collector
+
+Phase 2, Node.js 22+, no external dependencies. Four fixed GET endpoints: subscriptions, billing usage, history (first page) and credits. API schema checked against Cloudflare OpenAPI. No cloud mutation, provisioning, retries, redirects or arbitrary endpoints. 10s timeout per request. The CLI requires explicit --live. No secret values, raw response bodies, invoice URLs or raw errors are emitted. Sanitized output still contains private billing information; do not publish it. No report auto-commit or artifact upload.
+
+Offline: from repository root run `node --test packages/finops/cloudflare/collector.test.mjs`. The same mock assertions (14) passed in the authoring JavaScript runtime; the Node wrapper has not yet been executed. Tests use no network and no real token.
+
+## Live test (not authorized or executed in this phase)
+Verify account ID, token scope and owner approval first. Local shell: set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_BILLING_TOKEN using a local secret manager or hidden prompt; never paste secrets into chat or terminal command history. Run `node packages/finops/cloudflare/cli.mjs --live` and unset variables afterward. Optional BILLING_SINCE / BILLING_UNTIL are YYYY-MM-DD UTC dates, end exclusive, default last seven complete days, max 31 days. The GitHub secret cannot be read back by the chat connector. If using GitHub Actions, first verify budget and included minutes, then separately approve copying the inert template into .github/workflows and manually dispatching. Set repository variable CLOUDFLARE_ACCOUNT_ID (not a credential). Do not enable scheduled runs.
+
+Exit 0: required endpoint/usage checks available; 2: partial, see per-endpoint status; 1: invalid invocation/config. A successful collector is not a complete billing baseline. R2/D1 usage, Workers CPU, invoice reconciliation and quota budgets require separate sources. The returned subscription price sum is not cash spend. Missing/denied data remains null; no inference of zero. History is first page only, and pagination may be unknown. Usage coverage is checked for daily buckets; missing rows are unknown. No cost policy is changed.
+
+Known snapshot: inventory/cloudflare-billing.json. If live token still yields 403, do not broaden privileges automatically; verify account role and use dashboard exports or product-specific read-only analytics. Do not commit live report without reviewing its contents.
