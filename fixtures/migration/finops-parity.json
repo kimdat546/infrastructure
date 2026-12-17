@@ -1,0 +1,503 @@
+{
+  "schema_version": 1,
+  "source": "synthetic JavaScript reference projection, not live provider data",
+  "cases": [
+    {
+      "provider": "github",
+      "name": "known_zero",
+      "input": {
+        "status": 200,
+        "rows": [
+          {
+            "date": "2026-12-15",
+            "product": "actions",
+            "sku": "linux",
+            "unitType": "minutes",
+            "quantity": 2,
+            "grossAmount": 0.02,
+            "discountAmount": 0.02,
+            "netAmount": 0
+          }
+        ],
+        "link": null
+      },
+      "expected": {
+        "status": "available",
+        "endpoint_status": "ok",
+        "coverage": "reported_rows_valid",
+        "totals": {
+          "gross_amount": 0.02,
+          "discount_amount": 0.02,
+          "net_amount": 0
+        },
+        "returned_rows_totals": {
+          "gross_amount": 0.02,
+          "discount_amount": 0.02,
+          "net_amount": 0
+        },
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "github",
+      "name": "missing_amount",
+      "input": {
+        "status": 200,
+        "rows": [
+          {
+            "date": "2026-12-15",
+            "product": "actions",
+            "sku": "linux",
+            "unitType": "minutes",
+            "quantity": 2,
+            "grossAmount": 0.02,
+            "discountAmount": 0.02,
+            "netAmount": null
+          }
+        ],
+        "link": null
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage": "partial_or_empty",
+        "totals": null,
+        "returned_rows_totals": {
+          "gross_amount": 0.02,
+          "discount_amount": 0.02,
+          "net_amount": null
+        },
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "github",
+      "name": "empty",
+      "input": {
+        "status": 200,
+        "rows": [],
+        "link": null
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage": "partial_or_empty",
+        "totals": null,
+        "returned_rows_totals": {
+          "gross_amount": null,
+          "discount_amount": null,
+          "net_amount": null
+        },
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "github",
+      "name": "paginated",
+      "input": {
+        "status": 200,
+        "rows": [
+          {
+            "date": "2026-12-15",
+            "product": "actions",
+            "sku": "linux",
+            "unitType": "minutes",
+            "quantity": 2,
+            "grossAmount": 0.02,
+            "discountAmount": 0.02,
+            "netAmount": 0
+          }
+        ],
+        "link": "<https://example.invalid/next>; rel=\"next\""
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage": "partial_or_empty",
+        "totals": null,
+        "returned_rows_totals": {
+          "gross_amount": 0.02,
+          "discount_amount": 0.02,
+          "net_amount": 0
+        },
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "github",
+      "name": "denied",
+      "input": {
+        "status": 403,
+        "rows": [],
+        "link": null
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "denied",
+        "coverage": null,
+        "totals": null,
+        "returned_rows_totals": null,
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "github",
+      "name": "wrong_month",
+      "input": {
+        "status": 200,
+        "rows": [
+          {
+            "date": "2026-11-30",
+            "product": "actions",
+            "sku": "linux",
+            "unitType": "minutes",
+            "quantity": 2,
+            "grossAmount": 0.02,
+            "discountAmount": 0.02,
+            "netAmount": 0
+          }
+        ],
+        "link": null
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "unavailable",
+        "coverage": null,
+        "totals": null,
+        "returned_rows_totals": null,
+        "currency": null,
+        "quota": false,
+        "remaining_credit": null,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "known_zero",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            },
+            {
+              "ts": 1797379200,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            }
+          ],
+          "rows": 2
+        }
+      },
+      "expected": {
+        "status": "available",
+        "endpoint_status": "ok",
+        "coverage_complete": true,
+        "invalid_rows": 0,
+        "truncated": false,
+        "days": [
+          {
+            "ts": 1797292800,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          },
+          {
+            "ts": 1797379200,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          }
+        ],
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "missing_day",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            }
+          ],
+          "rows": 1
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage_complete": false,
+        "invalid_rows": 0,
+        "truncated": false,
+        "days": [
+          {
+            "ts": 1797292800,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          },
+          {
+            "ts": 1797379200,
+            "workersRequests": null,
+            "workersKVReads": null
+          }
+        ],
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "missing_metric",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            },
+            {
+              "ts": 1797379200
+            }
+          ],
+          "rows": 2
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage_complete": true,
+        "invalid_rows": 0,
+        "truncated": false,
+        "days": [
+          {
+            "ts": 1797292800,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          },
+          {
+            "ts": 1797379200,
+            "workersRequests": null,
+            "workersKVReads": null
+          }
+        ],
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "duplicate",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            },
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            }
+          ],
+          "rows": 2
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage_complete": false,
+        "invalid_rows": 1,
+        "truncated": false,
+        "days": [
+          {
+            "ts": 1797292800,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          },
+          {
+            "ts": 1797379200,
+            "workersRequests": null,
+            "workersKVReads": null
+          }
+        ],
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "truncated",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            },
+            {
+              "ts": 1797379200,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            }
+          ],
+          "rows": 3
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "ok",
+        "coverage_complete": false,
+        "invalid_rows": 0,
+        "truncated": true,
+        "days": [
+          {
+            "ts": 1797292800,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          },
+          {
+            "ts": 1797379200,
+            "workersRequests": 0,
+            "workersKVReads": 1
+          }
+        ],
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "invalid_count",
+      "input": {
+        "status": 200,
+        "result": {
+          "data": [
+            {
+              "ts": 1797292800,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            },
+            {
+              "ts": 1797379200,
+              "workersRequests": 0,
+              "workersKVReads": 1
+            }
+          ],
+          "rows": 1
+        }
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "unavailable",
+        "coverage_complete": null,
+        "invalid_rows": null,
+        "truncated": null,
+        "days": null,
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "denied",
+      "input": {
+        "status": 403,
+        "result": null
+      },
+      "expected": {
+        "status": "partial",
+        "endpoint_status": "denied",
+        "coverage_complete": null,
+        "invalid_rows": null,
+        "truncated": null,
+        "days": null,
+        "returned_subscription_sum_usd": 0,
+        "quota": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "combined",
+      "name": "both_available",
+      "input": {
+        "scenario": "both_available"
+      },
+      "expected": {
+        "status": "available",
+        "github_status": "available",
+        "cloudflare_status": "available",
+        "quota": false,
+        "spending_guard_verified": false,
+        "new_jobs_allowed": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "combined",
+      "name": "one_unavailable",
+      "input": {
+        "scenario": "one_unavailable"
+      },
+      "expected": {
+        "status": "partial",
+        "github_status": "unavailable",
+        "cloudflare_status": "available",
+        "quota": false,
+        "spending_guard_verified": false,
+        "new_jobs_allowed": false,
+        "invoice": null
+      }
+    },
+    {
+      "provider": "combined",
+      "name": "not_configured",
+      "input": {
+        "scenario": "not_configured"
+      },
+      "expected": {
+        "status": "partial",
+        "github_status": "not_configured",
+        "cloudflare_status": "available",
+        "quota": false,
+        "spending_guard_verified": false,
+        "new_jobs_allowed": false,
+        "invoice": null
+      }
+    }
+  ]
+}
