@@ -1,6 +1,7 @@
 // Read-only transport candidate; not a complete MCP SDK or OAuth server.
 // No outbound HTTP or Docker credentials are used by this Worker.
 import {verifyAccessToken} from './oauth-verify.mjs';
+import {verifyAccessAssertion} from './access-verify.mjs';
 import {publicStatus} from './read-tools.mjs';
 const VERSION='2025-11-25', MAX_BODY=16384;
 const META='/.well-known/oauth-protected-resource/mcp';
@@ -8,13 +9,19 @@ const obj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 function exactHttps(s){try{const u=new URL(s);return typeof s==='string'&&s.length<=2048&&u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.href===s&&!/[\s"\\]/.test(s)?u:null}catch{return null}}
 function configuration(env){
   if(env?.MCP_READ_ENABLED!=='true')return null;
-  const resource=exactHttps(env.MCP_RESOURCE_URL),issuer=exactHttps(env.MCP_ISSUER);
+  const mode=env.MCP_AUTH_MODE??'rfc9068';
+  if(!['rfc9068','cloudflare_access'].includes(mode))return null;
+  const resource=exactHttps(env.MCP_RESOURCE_URL),issuer=exactHttps(mode==='cloudflare_access'?env.MCP_ISSUER+'/':env.MCP_ISSUER);
   if(!resource||resource.pathname!=='/mcp'||!issuer||typeof env.OWNER_SUBJECT!=='string'||!env.OWNER_SUBJECT||env.OWNER_SUBJECT.length>2048)return null;
   try{
     if(typeof env.MCP_PUBLIC_JWKS!=='string'||env.MCP_PUBLIC_JWKS.length>32768)return null;
     const jwks=JSON.parse(env.MCP_PUBLIC_JWKS);
     if(!Array.isArray(jwks?.keys)||!jwks.keys.length||jwks.keys.length>16||jwks.keys.some(k=>!obj(k)||Object.hasOwn(k,'d')))return null;
-    return {resource,issuer:issuer.href,audience:resource.href,owner:env.OWNER_SUBJECT,jwks};
+    if(mode==='cloudflare_access'){
+      if(!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(env.MCP_ISSUER)||!(/^[a-f0-9]{64}$/.test(env.MCP_ACCESS_AUD??''))||!env.OWNER_SUBJECT.includes('@'))return null;
+      return {mode,resource,issuer:env.MCP_ISSUER,audience:env.MCP_ACCESS_AUD,owner:env.OWNER_SUBJECT,ownerEmail:env.OWNER_SUBJECT,jwks};
+    }
+    return {mode,resource,issuer:issuer.href,audience:resource.href,owner:env.OWNER_SUBJECT,jwks};
   }catch{return null}
 }
 function response(body,status=200,headers={}){
@@ -38,10 +45,10 @@ export async function handleRequest(req,env,now=Math.floor(Date.now()/1000)){
   const url=new URL(req.url), origin=req.headers.get('origin');
   if(url.origin!==cfg.resource.origin||(origin!==null&&origin!==cfg.resource.origin))return response({error:'forbidden'},403);
   if(url.search||url.hash)return response({error:'not_found'},404);
-  if(url.pathname===META&&req.method==='GET')return response({resource:cfg.audience,authorization_servers:[cfg.issuer],scopes_supported:['infra:read'],bearer_methods_supported:['header']});
+  if(cfg.mode==='rfc9068'&&url.pathname===META&&req.method==='GET')return response({resource:cfg.audience,authorization_servers:[cfg.issuer],scopes_supported:['infra:read'],bearer_methods_supported:['header']});
   if(url.pathname!=='/mcp')return response({error:'not_found'},404);
-  const identity=await verifyAccessToken(req.headers.get('authorization'),cfg,now);
-  if(!identity)return response({error:'unauthorized'},401,{'WWW-Authenticate':'Bearer resource_metadata="'+cfg.resource.origin+META+'", scope="infra:read"'});
+  const identity=cfg.mode==='cloudflare_access'?await verifyAccessAssertion(req.headers.get('cf-access-jwt-assertion'),cfg,now):await verifyAccessToken(req.headers.get('authorization'),cfg,now);
+  if(!identity)return cfg.mode==='cloudflare_access'?response({error:'unauthorized'},401,{'WWW-Authenticate':'Bearer error="invalid_token"'}):response({error:'unauthorized'},401,{'WWW-Authenticate':'Bearer resource_metadata="'+cfg.resource.origin+META+'", scope="infra:read"'});
   if(req.method!=='POST')return response(null,405,{Allow:'POST'});
   if(req.headers.has('mcp-session-id'))return response({error:'sessions_unsupported'},400);
   const version=req.headers.get('mcp-protocol-version');
@@ -62,7 +69,7 @@ export async function handleRequest(req,env,now=Math.floor(Date.now()/1000)){
   if(msg.method==='ping')return rpc(id,{});
   if(msg.method==='tools/list'){
     if(msg.params!==undefined&&(!obj(msg.params)||Object.keys(msg.params).length))return error(id,-32602,'Invalid params');
-    return rpc(id,{tools});
+    return rpc(id,{tools:cfg.mode==='cloudflare_access'?tools.map(t=>({...t,securitySchemes:[{type:'oauth2',scopes:[]}]})):tools});
   }
   if(msg.method==='tools/call'){
     const p=msg.params;

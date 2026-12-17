@@ -143,7 +143,7 @@
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     },
     "mcp": {
-      "state": "closed_worker_deployed_no_ingress",
+      "state": "managed_access_candidate_tested_closed_prior_deployment",
       "owner_reports_custom_mcp_ui": true,
       "chatgpt_connected": false,
       "oauth_verified": false,
@@ -176,7 +176,7 @@
       "token_verifier_tests_passed": 17,
       "token_verifier_integrated": false,
       "http_candidate_tests_passed": 12,
-      "total_mcp_node_tests_passed": 30,
+      "total_mcp_node_tests_passed": 57,
       "token_verifier_integrated_in_local_candidate": true,
       "protocol_full_compatibility_verified": false,
       "authorization_provider_configured": false,
@@ -189,7 +189,20 @@
       "previews_enabled": false,
       "read_enabled": false,
       "live_http_health_verified": false,
-      "managed_oauth_candidate": true
+      "managed_oauth_candidate": true,
+      "access_verifier_tests_passed": 19,
+      "access_worker_tests_passed": 8,
+      "managed_access_integrated_locally": true,
+      "access_preflight": {
+        "organization_present": true,
+        "idp_types": [
+          "onetimepin"
+        ],
+        "existing_app_count": 7,
+        "explicit_target_conflict": false,
+        "managed_oauth_api_schema_present": true
+      },
+      "access_app_created": false
     }
   },
   "service": "Docker Agentic Platform",
