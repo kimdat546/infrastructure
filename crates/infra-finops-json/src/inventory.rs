@@ -33,7 +33,17 @@ fn check(ok: bool, message: &'static str) -> Result<(), &'static str> {
 }
 
 fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
-    let [cloud, projects, servers, docker, cost, compute, deployment, security, _] = values;
+    let [
+        cloud,
+        projects,
+        servers,
+        docker,
+        cost,
+        compute,
+        deployment,
+        security,
+        _,
+    ] = values;
     let g = &cloud["github"];
     check(
         integer(&g["public"])?.checked_add(integer(&g["private"])?)
@@ -41,7 +51,10 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
         "github inventory count mismatch",
     )?;
     check(
-        projects["vercel"].as_array().ok_or("invalid project list")?.len() as u64
+        projects["vercel"]
+            .as_array()
+            .ok_or("invalid project list")?
+            .len() as u64
             == integer(&cloud["vercel"]["projects"])?,
         "vercel inventory count mismatch",
     )?;
@@ -52,26 +65,49 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
         .filter(|s| s["id"] == "thinkpad-e480");
     let host = hosts.next().ok_or("missing private host")?;
     check(hosts.next().is_none(), "duplicate private host")?;
-    let names = host["container_names"].as_array().ok_or("invalid container list")?;
+    let names = host["container_names"]
+        .as_array()
+        .ok_or("invalid container list")?;
     let unique: BTreeSet<_> = names
         .iter()
-        .map(|v| v.as_str().filter(|s| !s.is_empty()).ok_or("invalid container name"))
+        .map(|v| {
+            v.as_str()
+                .filter(|s| !s.is_empty())
+                .ok_or("invalid container name")
+        })
         .collect::<Result<_, _>>()?;
-    check(unique.len() == names.len() && unique.len() as u64 == integer(&host["running_containers"])?, "container count mismatch")?;
+    check(
+        unique.len() == names.len() && unique.len() as u64 == integer(&host["running_containers"])?,
+        "container count mismatch",
+    )?;
     let accrued = number(&docker["accrued_compute"])?;
     check(
-        (number(&docker["settled_balance"])? - accrued - number(&docker["available_to_spend"])?).abs() < 0.011,
+        (number(&docker["settled_balance"])? - accrued - number(&docker["available_to_spend"])?)
+            .abs()
+            < 0.011,
         "docker balance mismatch",
     )?;
-    let sum = docker["current_period_compute_by_size"].as_object().ok_or("invalid compute breakdown")?
-        .values().try_fold(0.0, |sum, v| Ok::<_, &'static str>(sum + number(v)?))?;
+    let sum = docker["current_period_compute_by_size"]
+        .as_object()
+        .ok_or("invalid compute breakdown")?
+        .values()
+        .try_fold(0.0, |sum, v| Ok::<_, &'static str>(sum + number(v)?))?;
     check((sum - accrued).abs() < 0.011, "docker compute mismatch")?;
-    check(cost["monthly_incremental_cash_budget"].as_f64() == Some(0.0)
-        && cost["allow_paid_overage"] == false && cost["usage_unknown_is_zero"] == false,
-        "cost guard disabled or unknown")?;
-    check(compute["docker_sandbox"]["enabled"] == false, "docker execution not locked")?;
+    check(
+        cost["monthly_incremental_cash_budget"].as_f64() == Some(0.0)
+            && cost["allow_paid_overage"] == false
+            && cost["usage_unknown_is_zero"] == false,
+        "cost guard disabled or unknown",
+    )?;
+    check(
+        compute["docker_sandbox"]["enabled"] == false,
+        "docker execution not locked",
+    )?;
     check(deployment["enabled"] == false, "deployment not locked")?;
-    check(security["public_admin_ports"] == false, "public admin ports not locked")
+    check(
+        security["public_admin_ports"] == false,
+        "public admin ports not locked",
+    )
 }
 
 fn no_active_workflows(path: &Path) -> Result<(), &'static str> {
@@ -82,13 +118,19 @@ fn no_active_workflows(path: &Path) -> Result<(), &'static str> {
     };
     for entry in entries {
         let entry = entry.map_err(|_| "cannot inspect workflow entry")?;
-        let kind = entry.file_type().map_err(|_| "cannot inspect workflow type")?;
+        let kind = entry
+            .file_type()
+            .map_err(|_| "cannot inspect workflow type")?;
         if kind.is_symlink() {
             return Err("workflow symlink not allowed");
         }
         if kind.is_dir() {
             no_active_workflows(&entry.path())?;
-        } else if entry.path().extension().is_some_and(|e| e == "yaml" || e == "yml") {
+        } else if entry
+            .path()
+            .extension()
+            .is_some_and(|e| e == "yaml" || e == "yml")
+        {
             return Err("active workflow present");
         }
     }
@@ -105,8 +147,12 @@ pub fn validate_checkout(root: &Path) -> Result<(), &'static str> {
             .take(MAX_FILE + 1)
             .read_to_end(&mut bytes)
             .map_err(|_| "cannot read inventory or policy")?;
-        check(bytes.len() as u64 <= MAX_FILE, "inventory or policy exceeds limit")?;
-        values.push(serde_json::from_slice(&bytes).map_err(|_| "invalid inventory or policy JSON")?);
+        check(
+            bytes.len() as u64 <= MAX_FILE,
+            "inventory or policy exceeds limit",
+        )?;
+        values
+            .push(serde_json::from_slice(&bytes).map_err(|_| "invalid inventory or policy JSON")?);
     }
     let values = values.try_into().map_err(|_| "invalid inventory set")?;
     validate(&values)?;
@@ -143,7 +189,11 @@ mod tests {
             (0, "/github/public", json!(null)),
             (0, "/github/private", json!(3)),
             (1, "/vercel", json!([])),
-            (2, "/servers/0/container_names", json!(["fixture", "fixture"])),
+            (
+                2,
+                "/servers/0/container_names",
+                json!(["fixture", "fixture"]),
+            ),
             (3, "/available_to_spend", json!(5)),
             (3, "/current_period_compute_by_size/large", json!(2)),
         ] {
