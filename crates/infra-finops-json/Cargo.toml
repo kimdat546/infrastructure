@@ -1,0 +1,10 @@
+[package]
+name = "infra-finops-json"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+infra-core = { path = "../infra-core" }
+serde_json = "=1.0.157"
