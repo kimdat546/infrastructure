@@ -5,14 +5,14 @@ As of 2026-12-17. Phase 2 GitHub and Cloudflare billing collector preparation. N
 | Area | State | Evidence / next action |
 |---|---|---|
 | GitHub | Connected | New private repo metadata confirms read/push permission; verify commit after publishing |
-| Cloudflare | Partial | Inventory and subscriptions read succeed; OAuth Billing Read confirmed; usage/history/credits 403; separate token authenticated all four endpoints on first live probe; usage normalization pending |
+| Cloudflare | Partial | Inventory and subscriptions read succeed; OAuth Billing Read confirmed; usage/history/credits 403; separate token authenticated all four endpoints on first live probe; usage result wrapper mismatch identified; nested row format unknown |
 | Vercel | Partial | Project inventory read succeeds; billing 404 |
 | ThinkPad | Snapshot | Owner docker ps/stats and repo inventory; no live connection |
 | VPS | Owner-reported | Need sanitized system/container snapshot |
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
 | Docker Sandbox | Screenshot only | Need approved account, expiry, billing method and authenticated read-only list |
-| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; owner screenshot now confirms GH_BILLING_TOKEN; API untested |
+| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; GH_BILLING_TOKEN received in second probe; usage and summary both 403 |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
 ## Next step
@@ -32,3 +32,6 @@ One owner-approved run, GitHub Actions run 50012850737, attempt 1, 3-minute time
 
 ## Secret naming correction and Cloudflare diagnostics
 GH_BILLING_TOKEN confirmed in repository secrets by owner screenshot; GITHUB_ prefix is reserved. Templates and CLIs use GH_BILLING_TOKEN. Cloudflare usage parser retains documented contract; bounded type-only diagnostics added for malformed HTTP 200 responses. No raw values, dynamic keys or error text emitted. Exact live response shape still unknown. Further one-time run requires fresh owner approval; no active workflow or paid resources.
+
+## Second live FinOps probe — 2026-12-17
+Owner approved one run only. Run 50015800381 attempt 1, timeout 3 minutes; 20 seconds approximate wall-clock. Native Node 22.23.5: 3 suites / 39 assertions passed; Python inventory validator passed. Both secrets present; GitHub usage and summary HTTP 403, cause not determined. Cloudflare four endpoints HTTP 200; usage result wrapper is object with data array and numeric rows, nested row schema unknown. No usage or invoice inferred. Partial / exit 2. Temporary workflow removed, no rerun or schedule. See reports/finops/2026-12-17-second-live-probe.json. Next: investigate GitHub token permission/account eligibility and support Cloudflare wrapper with strict tests; another live run requires fresh approval and budget check. Actual billed minutes and cash cost unknown. No budget, production or main changes.

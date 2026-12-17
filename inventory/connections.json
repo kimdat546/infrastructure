@@ -15,7 +15,7 @@
     },
     {
       "id": "github_billing",
-      "state": "dashboard_verified_corrected_secret_name_live_untested"
+      "state": "token_present_billing_api_denied_403"
     },
     {
       "id": "docker_sandbox",
@@ -47,7 +47,7 @@
     },
     {
       "id": "cloudflare_billing_token",
-      "state": "live_authenticated_usage_normalization_pending"
+      "state": "live_authenticated_usage_wrapper_mismatch_identified"
     }
   ]
 }

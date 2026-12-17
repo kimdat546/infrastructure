@@ -74,11 +74,12 @@
     "No Workers or clairesjourney.com subscription record returned; not proof of absence.",
     "Usage/history/credits denied despite OAuth Billing Read; token not yet tested.",
     "Snapshot excludes identifiers, external invoice links, payment data and client secrets.",
-    "Dedicated token returned HTTP 200 for four endpoints. Usage normalization failed; exact response shape unknown. History count and credit balance do not establish total invoiced or paid amounts."
+    "Dedicated token returned HTTP 200 for four endpoints. Usage normalization failed; exact response shape unknown. History count and credit balance do not establish total invoiced or paid amounts.",
+    "Second probe shows usage result is object with data array and numeric rows. Inner row format not sampled. Parser wrapper mismatch identified, not fixed or verified live."
   ],
   "last_live_probe": {
-    "run_id": 50012850737,
-    "at": "2026-12-17T08:43:04.761Z",
+    "run_id": 50015800381,
+    "at": "2026-12-17T09:00:42.573Z",
     "endpoint_status": {
       "subscriptions": {
         "http": 200,
@@ -101,6 +102,21 @@
     "history_rows_returned": 4,
     "credit_balance_cents": 0,
     "credit_currency": null,
-    "usage": null
+    "usage": null,
+    "usage_diagnostic": {
+      "body_type": "object",
+      "success_type": "boolean",
+      "success_is_true": true,
+      "result_type": "object",
+      "result_count": null,
+      "known_container_types": {
+        "data": "array",
+        "rows": "number",
+        "usage": "undefined",
+        "result": "undefined"
+      },
+      "sample_row_types": [],
+      "known_field_types": []
+    }
   }
 }

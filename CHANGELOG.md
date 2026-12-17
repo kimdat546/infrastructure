@@ -27,3 +27,8 @@
 ## 2026-12-17 — Correct GitHub secret name and prepare usage diagnostics
 - Use GH_BILLING_TOKEN (owner screenshot) in CLI, inactive template and current inventory. Prior probe retained as historical evidence.
 - Add bounded, allowlisted shape diagnostics for Cloudflare usage responses; preserve fail-closed semantics. No live test or workflow activation.
+
+## 2026-12-17 — Second authorized live FinOps probe
+- Native tests and inventory validator pass on corrected secret/diagnostic revision.
+- Both secrets injected; GitHub billing endpoints denied (403), Cloudflare usage wrapper mismatch identified via type-only diagnostic. Preserve unknown usage and invoice.
+- Save sanitized report, remove temporary workflow, no rerun/schedule, budget change or deployment.

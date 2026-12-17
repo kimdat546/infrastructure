@@ -5,7 +5,7 @@
   "credential": {
     "secret_name": "GH_BILLING_TOKEN",
     "scope": "Plan: Read-only (owner reported)",
-    "state": "repository_secret_name_confirmed_in_owner_screenshot_live_untested"
+    "state": "runner_secret_present_api_denied"
   },
   "documented_plan_compute_credit_usd": 18,
   "documented_standard_linux_rate_usd_per_minute": 0.006,
@@ -48,14 +48,15 @@
   "spending_budget_usd": 0,
   "stop_usage_when_limit_reached": true,
   "budget_checklist": "Five account-level $0 budgets and Usage blocked status observed in owner-provided screenshot 2026-12-17. Included usage alerts On. Not a live API check or blanket guarantee; verify before running a job.",
-  "api_status": "awaiting_approved_live_retest",
+  "api_status": "live_usage_and_summary_403",
   "notes": [
     "Account-specific dashboard reports 2 GB Actions storage; public Pro plan reference lists 1 GB. Use dashboard as dated account evidence, not a general plan claim.",
     "Compute remaining is dashboard-derived: 18 - 0.19 = 17.81, not inferred from all discounts.",
     "Actual invoice total and cash paid remain unknown; screenshot is current metered usage, not a payment history.",
     "Budget settings are point-in-time evidence, scoped to listed products. No provider settings changed. Live token verification remains pending.",
     "2026-12-17 one-time Actions runner did not receive GITHUB_BILLING_TOKEN. Verify exact repository secret name and scope; token validity unknown.",
-    "Owner screenshot confirms GH_BILLING_TOKEN is present. GITHUB_ is a reserved custom-secret prefix. Prior run evidence retained; token validity not yet verified."
+    "Owner screenshot confirms GH_BILLING_TOKEN is present. GITHUB_ is a reserved custom-secret prefix. Prior run evidence retained; token validity not yet verified.",
+    "Second approved probe received GH_BILLING_TOKEN, but both personal billing endpoints returned 403; exact cause unknown. No live usage or remaining quota inferred."
   ],
   "sources": [
     "https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10",
@@ -114,9 +115,19 @@
   ],
   "dashboard_repository_count": 117,
   "last_live_probe": {
-    "run_id": 50012850737,
-    "at": "2026-12-17T08:43:04.761Z",
-    "requests_sent": 0,
-    "status": "not_configured"
+    "run_id": 50015800381,
+    "at": "2026-12-17T09:00:42.573Z",
+    "requests_sent": 2,
+    "status": "denied",
+    "endpoint_status": {
+      "usage": {
+        "http": 403,
+        "normalized": false
+      },
+      "summary": {
+        "http": 403,
+        "normalized": false
+      }
+    }
   }
 }
