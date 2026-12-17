@@ -14,6 +14,6 @@ Rust-first infrastructure management for personal development, build/test/deploy
 ## Current development
 Active branch `phase-2/cloudflare-billing`, draft [PR #1](https://github.com/kimdat546/infrastructure/pull/1). Repository temporarily public for bounded CI; no secrets/private observations in new public outputs. Main is older foundation.
 
-Rust workspace: infra-core (platform-independent), infra-finops-json (bounded JSON/adapters/demo CLI), infra-native (local storage). Frontend: Overview and FinOps synthetic screens, other routes planned. [Rendered preview](apps/dashboard/docs/preview/overview-light.jpg). Full migration to Rust/TS and retirement of legacy JS is required; see migration plan for remaining gates.
+Rust workspace: infra-core (platform-independent), infra-finops-json (bounded JSON/adapters, offline validator and explicit read-only FinOps CLI), infra-native (local storage). Frontend: Overview and FinOps synthetic screens, other routes planned. [Rendered preview](apps/dashboard/docs/preview/overview-light.jpg). Full migration to Rust/TS and retirement of legacy JS is required; see migration plan for remaining gates.
 
 Validation: `bash scripts/validate_rust_offline.sh` with trusted Rust toolchain and locked cached dependencies; see dashboard README for local build/browser tests. Do not run old live scripts or enable workflows merely to validate. No live dashboard, remote shell, secret vault or permission boundary. No automatic deployments.

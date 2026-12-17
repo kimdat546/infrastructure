@@ -1,8 +1,8 @@
 use infra_finops_json::Response;
 use infra_finops_json::adapter::{self, Date, DiagnosticHeaders, Error, Reply, Request, Transport};
-use std::collections::VecDeque;
 use infra_finops_json::wire::{self, CloudflareContext, GitHubContext, WireReply};
 use serde_json::{Value, json};
+use std::collections::VecDeque;
 
 fn same(a: &Value, b: &Value) -> bool {
     match (a, b) {
@@ -104,7 +104,11 @@ fn full_wire_reports_match_independent_oracle() {
         };
         assert_eq!(transport.calls, rs.len());
         assert!(transport.replies.is_empty());
-        assert!(same(&collected, &case["expected"]), "adapter {}", case["name"]);
+        assert!(
+            same(&collected, &case["expected"]),
+            "adapter {}",
+            case["name"]
+        );
         let result = if case["provider"] == "github" {
             wire::github(&g, replies[0], replies[1])
         } else {

@@ -65,6 +65,10 @@ fn main() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         eprintln!("No network requests made. Use infra --help.");
-        ExitCode::from(2)
+        if args.first().is_some_and(|a| a == "finops") {
+            ExitCode::FAILURE
+        } else {
+            ExitCode::from(2)
+        }
     }
 }

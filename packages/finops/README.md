@@ -1,16 +1,7 @@
-# Unified FinOps collectors
+# Unified Rust FinOps collectors
 
-Phase 2: GitHub + Cloudflare read-only adapters, first live probe partially verified (Cloudflare authenticated; GitHub token missing). Report has separate provider statuses, timestamps, windows and raw-normalized evidence. A provider failure does not erase the other. Never sum non-comparable amounts or infer spend authorization. Overall available means provider probes returned usable data, not that quota or billing baseline is complete. The USD 0 incremental budget is a policy, not an enforced provider limit.
+GitHub and Cloudflare fixed read-only routes now implemented in `crates/infra-finops-json`. Full legacy report schema is compared against independent frozen synthetic fixtures (24 provider cases and 4 combined cases), with transport injected. No inference of quota, actual invoice, cash paid or execution permission. The USD 0 incremental budget is policy, not verified provider enforcement.
 
-Run offline from repository root with Node 22+:
+Offline from repository root: `cargo test --workspace --locked --offline` and `bash scripts/validate_rust_offline.sh`. No real credentials. The Rust native CLI requires explicit `--live`; actual HTTPS transfer and security review remain outstanding. **Do not run live collection in a public repository or CI log.** Following separate owner approval, use scoped local environment credentials and `cargo run --locked --offline -p infra-finops-json --bin infra -- finops collect --live`. Exit 0 available; 2 partial; 1 configuration/invocation failure. Keep reports private.
 
-```sh
-node --test packages/finops/cloudflare/collector.test.mjs packages/finops/github/collector.test.mjs packages/finops/collector.test.mjs
-cargo run --locked --offline -p infra-finops-json --bin infra -- inventory validate
-```
-
-New tests: 16 GitHub mock assertions, 6 combined mock assertions executed in authoring JS runtime; existing Cloudflare suite unchanged (14 previously passed there). Native Node suite and Python validator passed in first live probe for the earlier revision. Current revision requires revalidation. Combined tests inject mock provider collectors.
-
-Next live test (requires separate approval): set GITHUB_BILLING_USERNAME, GH_BILLING_TOKEN, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_BILLING_TOKEN securely in local environment, optional periods per provider docs. Then `node packages/finops/cli.mjs --live`. Output JSON to stdout, exit 2 on partial, 1 on invalid invocation. Output contains private billing metadata; keep local or review before sharing. Do not commit reports with sensitive data. No report upload/auto-commit.
-
-GitHub calendar month default vs Cloudflare last seven complete UTC days default; no cross-provider total. Actual budget settings, invoice and remaining quota stay null. Do not activate new potentially billable workloads. Existing standalone Cloudflare workflow remains inert; unified alternative in templates/workflows/finops-read.yml.disabled is not runnable until reviewed/pinned and explicitly approved.
+Previous JavaScript implementation is preserved at immutable revision 9d3765f1f2e46e7478366d5f483afa7e1d6c2bf6; the old entrypoints are retired from the active tree, not deleted from Git history. No production cutover or provider calls in migration. The inert read template remains disabled.

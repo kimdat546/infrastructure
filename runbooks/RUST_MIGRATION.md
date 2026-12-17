@@ -13,13 +13,14 @@
 | Batch | Source | Replacement / gap |
 |---|---|---|
 | R1 | Cargo workspace | Implemented and CI tested; exact toolchain pin pending |
-| R2 | packages/finops (9 .mjs logic/CLI/test files) | Typed Rust domain, JSON and six fixed routes tested offline; full report fields, diagnostics, pagination and CLI behavior incomplete; keep reference until equivalent |
+| R2 | packages/finops (9 .mjs logic/CLI/test files) | Typed Rust domain, JSON and six fixed routes tested offline; full legacy reports and explicit CLI verified offline; legacy source retired; actual HTTPS/security acceptance remains |
 | R3–R5 | packages/compute/docker (14 .mjs) | Rust discovery, rates, credit, lifecycle, coordination and native store partial; full wire schema, durable typed codec, adapter and fault-path parity outstanding; no live execution |
 | R6 | scripts fixture tools; frontend .cjs tests; inventory Python validator | Port frontend tests to TS and tooling to Rust; retain immutable independent JS oracle fixtures and source until replacements pass; Python validator replaced by Rust CLI |
 | R7 | packages/control-plane/mcp (16 .mjs worker/auth/tools/tests and any TS transport) | Operationally paused; decide minimal Rust replacement vs historical variant retirement with equivalent auth/deny behavior; never deploy or unlock as part of migration |
 | R8 | Final cutover | All tracked legacy JS removed from active source tree, references updated, full suite and security review, documented rollback, no old entrypoints; approved runtime rollout separately |
 
 ## Accepted retirement batches
+- Batch C: 41 → 31 JS files. Full Rust FinOps report and explicit native CLI, 28 complete oracle cases, old Node tests and Rust injected transport verified in CI 50138418896; two Rustfmt hunks corrected. Removed nine FinOps JS sources + generator; historical immutable oracle and frozen fixtures retained. Final post-removal CI pending. Python-only removal verified by CI 50136583791. Remaining Docker 14, MCP 16, Docker generator 1. No runtime cutover.
 - Batch B: Python inventory/policy validator ported to Rust CLI; 51 Rust tests and byte-for-byte old/new CLI stdout comparison passed in [CI 50136075898](https://github.com/kimdat546/infrastructure/actions/runs/50136075898). Retired Python source; post-removal CI pending. Historical pinned Docker template is not an active consumer. JS count unchanged at 41.
 - Batch A: 44 → 41 tracked legacy JS sources. Two frontend .cjs tests now strict TypeScript .cts; Rust fixture-format test replaces JS TSV converter while retaining independent expected JSON/TSV. Green [CI 50134168350](https://github.com/kimdat546/infrastructure/actions/runs/50134168350) on fd199789, final deletion-tree [CI 50134635458](https://github.com/kimdat546/infrastructure/actions/runs/50134635458) green on 8b7db08. Remaining: FinOps 9, Docker 14, MCP 16, independent oracle generators 2. No live changes.
 
