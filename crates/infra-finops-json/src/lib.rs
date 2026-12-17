@@ -388,3 +388,5 @@ fn cloudflare_details(
 }
 
 pub mod docker_wire;
+
+pub mod docker_credit;
