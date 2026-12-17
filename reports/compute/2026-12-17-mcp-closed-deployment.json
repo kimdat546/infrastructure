@@ -1,0 +1,51 @@
+{
+  "as_of": "2026-12-17",
+  "source_commit": "3a35dd88e4d45b60afd76df0c933d42d2f07eca8",
+  "owner_reports_workers_free": true,
+  "owner_handles_regular_billing_checks": true,
+  "prior_default_usage_model": "standard",
+  "actual_billing_verified": false,
+  "tests": {
+    "node": "22.16.0",
+    "passed": 30,
+    "failed": 0,
+    "hashes": {
+      "worker.mjs": "ef5d6965196f3650883491119198870afffd6f0a",
+      "worker.test.mjs": "859040bcfb42f8ba8315a3dac6aedc53c6ec08fa",
+      "oauth-verify.mjs": "ffa80d09625fea2bb03d929331e75e4d38ef5a64",
+      "oauth-verify.test.mjs": "952a4697edd7d59b497053cad3c9d1ee50e0d07c",
+      "read-tools.mjs": "bb5dabcc094756f3678ebcf58be60027759d25d5",
+      "read-tools.test.mjs": "cfd768c816ac0c79c244b3c1f47ff45763d93ba2"
+    }
+  },
+  "version_upload_attempt": {
+    "status": 404,
+    "code": 10007
+  },
+  "worker": {
+    "name": "infra-mcp-dev",
+    "created": true,
+    "deployment_id": "7642c544-c1a2-4de9-bdaa-a3ee2de4a354",
+    "version_id": "f436b38e-935a-48e4-8c74-62841a85288e",
+    "deployment_percentage": 100,
+    "etag": "bfeb6eba8e897d63ff6e3c4c21d78cb8e70dbe1a0c9fe0bcd430cfa5c66b01b6",
+    "compatibility_date": "2026-12-17",
+    "bindings": [
+      {
+        "type": "plain_text",
+        "name": "MCP_READ_ENABLED",
+        "text": "false"
+      }
+    ],
+    "workers_dev_enabled": false,
+    "previews_enabled": false,
+    "live_http_health_verified": false
+  },
+  "oauth_verified": false,
+  "access_app_created": false,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "estimated_incremental_cost_target_usd": 0,
+  "actual_incremental_cost_usd": null,
+  "execution_enabled": false
+}

@@ -143,7 +143,7 @@
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     },
     "mcp": {
-      "state": "local_http_candidate_tested_not_deployed",
+      "state": "closed_worker_deployed_no_ingress",
       "owner_reports_custom_mcp_ui": true,
       "chatgpt_connected": false,
       "oauth_verified": false,
@@ -151,14 +151,14 @@
       "mock_assertions_passed": 9,
       "execution_enabled": false,
       "worker_secret_configured": false,
-      "worker_deployed": false,
+      "worker_deployed": true,
       "tools": [
         "get_system_status",
         "docker_discovery_summary"
       ],
       "owner_delegates_routine_development": true,
       "preflight": {
-        "worker_target_absent": true,
+        "worker_target_absent": false,
         "worker_count": 8,
         "workers_subdomain_configured": true,
         "workers_plan_verified": false,
@@ -168,7 +168,10 @@
         "report": "reports/compute/2026-12-17-mcp-autonomy-preflight.json",
         "workers_default_usage_model": "standard",
         "workers_free_verified": false,
-        "workers_cost_boundary_verified": false
+        "workers_cost_boundary_verified": false,
+        "worker_target_created": true,
+        "workers_free_owner_reported": true,
+        "owner_handles_regular_billing_checks": true
       },
       "token_verifier_tests_passed": 17,
       "token_verifier_integrated": false,
@@ -177,7 +180,16 @@
       "token_verifier_integrated_in_local_candidate": true,
       "protocol_full_compatibility_verified": false,
       "authorization_provider_configured": false,
-      "docker_discovery_hard_disabled": true
+      "docker_discovery_hard_disabled": true,
+      "worker_name": "infra-mcp-dev",
+      "deployment_id": "7642c544-c1a2-4de9-bdaa-a3ee2de4a354",
+      "version_id": "f436b38e-935a-48e4-8c74-62841a85288e",
+      "deployed_source_commit": "3a35dd88e4d45b60afd76df0c933d42d2f07eca8",
+      "workers_dev_enabled": false,
+      "previews_enabled": false,
+      "read_enabled": false,
+      "live_http_health_verified": false,
+      "managed_oauth_candidate": true
     }
   },
   "service": "Docker Agentic Platform",

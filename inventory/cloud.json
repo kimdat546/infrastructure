@@ -44,7 +44,8 @@
       "personal-finance",
       "rainjar",
       "rainjar-preview",
-      "zptah-landing-preview"
+      "zptah-landing-preview",
+      "infra-mcp-dev"
     ],
     "pages": [
       {
@@ -72,6 +73,15 @@
     "tunnels_returned": 0,
     "billing_status": "dedicated_token_http_200_usage_wrapper_mismatch_identified",
     "usage": null,
-    "billing_snapshot": "cloudflare-billing.json"
+    "billing_snapshot": "cloudflare-billing.json",
+    "workers_plan_owner_reported": "Free",
+    "workers_plan_api_verified": false,
+    "mcp_dev": {
+      "status": "deployed_closed",
+      "workers_dev_enabled": false,
+      "previews_enabled": false,
+      "execution_enabled": false,
+      "source_commit": "3a35dd88e4d45b60afd76df0c933d42d2f07eca8"
+    }
   }
 }
