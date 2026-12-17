@@ -19,7 +19,8 @@
     },
     {
       "id": "docker_sandbox",
-      "state": "auth_and_metadata_list_verified_execution_disabled"
+      "state": "auth_and_metadata_list_verified_console_snapshot_refreshed_execution_disabled",
+      "console_url": "https://agentic-platform.docker.com/"
     },
     {
       "id": "coolify",

@@ -1,6 +1,6 @@
 {
   "as_of": "2026-12-17",
-  "source": "owner screenshot and owner report; no API access",
+  "source": "Owner-provided Docker Agentic Platform Console screenshots 2026-12-17 19:30 local; API authentication/list metadata verified separately",
   "currency": "USD",
   "account_alias": "owner-screenshot-account",
   "promo_original_reported": 250,
@@ -23,10 +23,10 @@
     "medium": 0.05,
     "large": 34.67
   },
-  "api_connected": false,
+  "api_connected": true,
   "actual_cash_charge": null,
   "bridge": {
-    "state": "live_auth_and_metadata_list_verified_execution_disabled",
+    "state": "metadata_api_verified_console_baseline_refreshed_compute_disabled",
     "execution_enabled": false,
     "api_version": "v0 experimental",
     "credential_names": [
@@ -59,6 +59,62 @@
       "credit_balance_usd": null,
       "account_identity_verified": false,
       "report": "reports/compute/2026-12-17-docker-read-live.json"
-    }
-  }
+    },
+    "protected_existing_sandbox_names": [
+      "mono-reset-log",
+      "mono-settings-parity",
+      "web-box"
+    ],
+    "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
+    "next_gate": "Expand Show credits; verify promo expiry/eligibility, selected account identity, applicable tariff and provider TTL/cleanup guarantees before separately approved compute. Offline design may proceed when requested."
+  },
+  "service": "Docker Agentic Platform",
+  "console_urls": {
+    "home": "https://agentic-platform.docker.com/",
+    "usage": "https://agentic-platform.docker.com/usage",
+    "sandboxes": "https://agentic-platform.docker.com/sandboxes"
+  },
+  "console_snapshot": {
+    "observed_local": "2026-12-17T19:30:00+07:00",
+    "source": "owner screenshots; approximate displayed minute",
+    "account_display_type": "Personal",
+    "billing_cycle_display": "Dec 1 - Feb 1",
+    "billed_display": "Jan 1",
+    "expected_total_excl_tax_usd": 35.72,
+    "credit_details_expanded": false,
+    "visible_sandbox_count": 3,
+    "visible_running_count": 0,
+    "visible_paused_count": 3,
+    "sandboxes": [
+      {
+        "name": "mono-reset-log",
+        "kit": "Shell",
+        "status": "Paused",
+        "displayed_running_rate_usd_per_hour": 0.56,
+        "on_timeout": "Stop"
+      },
+      {
+        "name": "mono-settings-parity",
+        "kit": "Shell",
+        "status": "Paused",
+        "displayed_running_rate_usd_per_hour": 0.56,
+        "on_timeout": "Stop"
+      },
+      {
+        "name": "web-box",
+        "kit": "Shell",
+        "status": "Paused",
+        "displayed_running_rate_usd_per_hour": 0.14,
+        "on_timeout": "Stop"
+      }
+    ],
+    "count_matches_prior_api": true,
+    "api_identity_match_verified": false,
+    "actual_ttl_minutes": null
+  },
+  "documentation": [
+    "https://docs.docker.com/agentic-platform/signup/",
+    "https://docs.docker.com/agentic-platform/sandboxes",
+    "https://docs.docker.com/ai/sandboxes/cloud/usage/"
+  ]
 }
