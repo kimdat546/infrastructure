@@ -7,9 +7,15 @@ struct DemoTransport;
 impl Transport for DemoTransport {
     fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
         let (status, body) = match request.route() {
-            Route::GithubUsage => (200, json!({"usageItems":[{"date":"2026-12-15","product":"actions","sku":"linux","unitType":"minutes","quantity":2,"grossAmount":0.02,"discountAmount":0.02,"netAmount":0}]})),
+            Route::GithubUsage => (
+                200,
+                json!({"usageItems":[{"date":"2026-12-15","product":"actions","sku":"linux","unitType":"minutes","quantity":2,"grossAmount":0.02,"discountAmount":0.02,"netAmount":0}]}),
+            ),
             Route::GithubSummary => (403, json!({})),
-            Route::CloudflareSubscriptions => (200, json!({"success":true,"result":[{"currency":"USD","price":0}],"result_info":{"total_count":1}})),
+            Route::CloudflareSubscriptions => (
+                200,
+                json!({"success":true,"result":[{"currency":"USD","price":0}],"result_info":{"total_count":1}}),
+            ),
             Route::CloudflareUsage => (403, json!({})),
             Route::CloudflareHistory => (200, json!({"success":true,"result":[]})),
             Route::CloudflareCredits => (200, json!({"success":true,"result":{}})),
@@ -26,7 +32,14 @@ impl Transport for DemoTransport {
 pub fn dashboard_demo() -> Result<Value, Error> {
     let mut transport = DemoTransport;
     let today = Date::new(2026, 12, 17)?;
-    let gh = adapter::github(&mut transport, "fixture-user", "fixture-token", 2026, 12, today)?;
+    let gh = adapter::github(
+        &mut transport,
+        "fixture-user",
+        "fixture-token",
+        2026,
+        12,
+        today,
+    )?;
     let cf = adapter::cloudflare(
         &mut transport,
         &"0".repeat(32),

@@ -10,9 +10,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         };
         let mut out = io::stdout().lock();
-        if serde_json::to_writer_pretty(&mut out, &report).is_err()
-            || writeln!(out).is_err()
-        {
+        if serde_json::to_writer_pretty(&mut out, &report).is_err() || writeln!(out).is_err() {
             return ExitCode::FAILURE;
         }
         ExitCode::SUCCESS

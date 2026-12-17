@@ -261,9 +261,9 @@ pub fn combined_json(github: ProviderStatus, cloudflare: ProviderStatus) -> Valu
 }
 
 pub mod adapter;
-pub mod dashboard;
 #[cfg(unix)]
 pub mod curl_transport;
+pub mod dashboard;
 
 // Summary is supplemental, never added to primary usage totals.
 fn github_summary_json(
