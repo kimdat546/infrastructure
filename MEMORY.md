@@ -10,3 +10,4 @@
 - Use active draft PR, not main; read SESSION_HANDOFF.md first, update evidence after each session. Prior Git and billing observations remain historical. Temporary public repo was owner choice for standard CI; return private when appropriate, but public history may already have been copied. No private data in public previews.
 - Vietnamese communication, compact concrete results and links; no asynchronous work claims.
 - Owner requests faster independent workstreams and sub-agents where available. Use existing execution tools and scoped parallel batches; no new agent framework solely for development. Do not claim actual delegation unless a callable agent tool is available and used.
+- Source migration accepted offline on 2026-12-18: 44/44 JS retired, zero tracked legacy JS/Python. Keep guard enabled; generated frontend/dependencies excluded. Private authenticated MVP is next; deployed MCP runtime remains paused and unchanged.

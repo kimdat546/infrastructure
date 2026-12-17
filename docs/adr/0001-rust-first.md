@@ -21,3 +21,5 @@ R0 accepted. R1 workspace and native/Wasm CI validated; exact toolchain pin pend
 Current migration acceptance and batches: [runbook](../../runbooks/RUST_MIGRATION.md). No architecture change authorizes a deployed runtime change.
 
 2026-12-18: final MCP legacy source retirement candidate after native offline signature/protocol parity; no legacy JS/Python intended in maintained tree. Historical deployed Worker remains unchanged, runtime adapter and security acceptance separate. See migration runbook and CI evidence.
+
+Final source-retirement [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) accepted on daf782a3e9427074f72477bfcf976a9b7e7ef4c2: zero tracked legacy JS/Python, 77 Rust, 7 TS and 4 Chromium tests. Native MCP protocol/auth are offline only, no Worker rollout. Runtime/security acceptance remains separate.
