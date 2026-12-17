@@ -1,0 +1,633 @@
+{
+  "schema_version": 1,
+  "source": "Independent legacy Docker JS synthetic projections",
+  "reference_revision": "64657377a046374d50dcd877d7cdb42fe23972f5",
+  "discovery": [
+    {
+      "kind": "openapi",
+      "input": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/v0/sandboxes": {
+            "post": {
+              "requestBody": {},
+              "responses": {
+                "202": {},
+                "400": {},
+                "default": {}
+              }
+            }
+          },
+          "/v0/sandboxes/{sandbox_id}": {
+            "get": {
+              "responses": {
+                "200": {}
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "operations": {
+          "create": {
+            "present": true,
+            "body_present": true,
+            "responses": [
+              "202",
+              "400"
+            ]
+          },
+          "inspect": {
+            "present": true,
+            "body_present": false,
+            "responses": [
+              "200"
+            ]
+          },
+          "exec": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          },
+          "remove": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          }
+        },
+        "wire_schema_verified": false
+      }
+    },
+    {
+      "kind": "openapi",
+      "input": {
+        "openapi": "3.0.0",
+        "paths": {}
+      },
+      "expected": {
+        "operations": {
+          "create": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          },
+          "inspect": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          },
+          "exec": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          },
+          "remove": {
+            "present": false,
+            "body_present": false,
+            "responses": []
+          }
+        },
+        "wire_schema_verified": false
+      }
+    },
+    {
+      "kind": "openapi",
+      "input": {
+        "openapi": "2.0",
+        "paths": {}
+      },
+      "expected": null
+    },
+    {
+      "kind": "openapi",
+      "input": null,
+      "expected": null
+    },
+    {
+      "kind": "features",
+      "input": {
+        "actions": {
+          "sandbox.create": {
+            "served": true,
+            "inputs": [
+              "timeout_seconds",
+              "on_timeout"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "create_served": true,
+        "timeout_input": true,
+        "on_timeout_input": true,
+        "account_permission_verified": false,
+        "ttl_delete_verified": false,
+        "network_verified": false
+      }
+    },
+    {
+      "kind": "features",
+      "input": {
+        "actions": {
+          "sandbox.create": {
+            "served": false,
+            "inputs": {
+              "on_timeout": true
+            }
+          }
+        }
+      },
+      "expected": {
+        "create_served": false,
+        "timeout_input": null,
+        "on_timeout_input": null,
+        "account_permission_verified": false,
+        "ttl_delete_verified": false,
+        "network_verified": false
+      }
+    },
+    {
+      "kind": "features",
+      "input": {
+        "actions": {}
+      },
+      "expected": {
+        "create_served": null,
+        "timeout_input": null,
+        "on_timeout_input": null,
+        "account_permission_verified": false,
+        "ttl_delete_verified": false,
+        "network_verified": false
+      }
+    },
+    {
+      "kind": "features",
+      "input": {},
+      "expected": null
+    },
+    {
+      "kind": "identity_evidence",
+      "input": {
+        "sandboxes": [
+          {
+            "name": "mono-reset-log",
+            "id": "synthetic"
+          },
+          {
+            "name": "mono-settings-parity",
+            "id": "synthetic"
+          },
+          {
+            "name": "web-box",
+            "id": "synthetic"
+          }
+        ]
+      },
+      "expected": {
+        "returned_count": 3,
+        "protected_names_match_count": 3,
+        "all_three_match": true,
+        "complete": false,
+        "account_identity_verified": false
+      }
+    },
+    {
+      "kind": "identity_evidence",
+      "input": [
+        {
+          "display_name": "web-box"
+        },
+        {
+          "name": "web-box"
+        }
+      ],
+      "expected": {
+        "returned_count": 2,
+        "protected_names_match_count": 0,
+        "all_three_match": false,
+        "complete": false,
+        "account_identity_verified": false
+      }
+    },
+    {
+      "kind": "identity_evidence",
+      "input": {
+        "items": []
+      },
+      "expected": {
+        "returned_count": 0,
+        "protected_names_match_count": 0,
+        "all_three_match": false,
+        "complete": false,
+        "account_identity_verified": false
+      }
+    },
+    {
+      "kind": "identity_evidence",
+      "input": {
+        "sandboxes": [],
+        "items": []
+      },
+      "expected": null
+    },
+    {
+      "kind": "identity_evidence",
+      "input": [
+        null
+      ],
+      "expected": null
+    },
+    {
+      "kind": "identity_evidence",
+      "input": {},
+      "expected": null
+    }
+  ],
+  "contract": [
+    {
+      "input": {
+        "openapi": "3.1.0",
+        "paths": {
+          "/v0/sandboxes": {
+            "post": {
+              "requestBody": {},
+              "responses": {
+                "202": {},
+                "400": {},
+                "default": {}
+              }
+            }
+          },
+          "/v0/sandboxes/{sandbox_id}": {
+            "get": {
+              "responses": {
+                "200": {}
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "openapiVersionRecognized": true,
+        "operations": {
+          "create": {
+            "present": true,
+            "requestBodyPresent": true,
+            "responseCodes": [
+              "202",
+              "400"
+            ]
+          },
+          "inspect": {
+            "present": true,
+            "requestBodyPresent": false,
+            "responseCodes": [
+              "200"
+            ]
+          },
+          "exec": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "remove": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          }
+        },
+        "wireSchemaVerified": false,
+        "liveAllowed": false
+      }
+    },
+    {
+      "input": {
+        "openapi": "3.0.3",
+        "paths": {}
+      },
+      "expected": {
+        "openapiVersionRecognized": true,
+        "operations": {
+          "create": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "inspect": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "exec": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "remove": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          }
+        },
+        "wireSchemaVerified": false,
+        "liveAllowed": false
+      }
+    },
+    {
+      "input": {},
+      "expected": {
+        "openapiVersionRecognized": false,
+        "operations": {
+          "create": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "inspect": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "exec": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          },
+          "remove": {
+            "present": false,
+            "requestBodyPresent": false,
+            "responseCodes": []
+          }
+        },
+        "wireSchemaVerified": false,
+        "liveAllowed": false
+      }
+    }
+  ],
+  "lists": [
+    {
+      "name": "blocked",
+      "approved": false,
+      "replies": [],
+      "expected": {
+        "status": "unavailable",
+        "error": "explicit_read_approval_required",
+        "http_status": null,
+        "auth_http_status": null,
+        "stage": "configuration",
+        "diagnostic": null,
+        "inventory": null
+      }
+    },
+    {
+      "name": "auth_denied",
+      "approved": true,
+      "replies": [
+        {
+          "status": 403,
+          "body": {}
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "auth_http_error",
+        "http_status": 403,
+        "auth_http_status": 403,
+        "stage": "authentication",
+        "diagnostic": null,
+        "inventory": null
+      }
+    },
+    {
+      "name": "auth_invalid",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {}
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "invalid_auth_response",
+        "http_status": 200,
+        "auth_http_status": 200,
+        "stage": "authentication",
+        "diagnostic": null,
+        "inventory": null
+      }
+    },
+    {
+      "name": "network",
+      "approved": true,
+      "replies": [
+        {
+          "network": true
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "auth_network_or_response_error",
+        "http_status": null,
+        "auth_http_status": null,
+        "stage": "authentication",
+        "diagnostic": null,
+        "inventory": null
+      }
+    },
+    {
+      "name": "list_denied",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 403,
+          "body": {}
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "list_http_error",
+        "http_status": 403,
+        "auth_http_status": 200,
+        "stage": "list",
+        "diagnostic": null,
+        "inventory": null
+      }
+    },
+    {
+      "name": "list_array",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 200,
+          "body": [
+            {
+              "id": "fixture-id"
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "partial",
+        "http_status": 200,
+        "auth_http_status": 200,
+        "stage": "list",
+        "error": null,
+        "inventory": {
+          "returned_count": 1,
+          "reported_total_count": null,
+          "next_cursor_present": null,
+          "complete": false,
+          "account_identity_verified": false,
+          "active_count": null,
+          "credit_balance_usd": null
+        }
+      }
+    },
+    {
+      "name": "list_wrapped",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "items": [
+              {}
+            ],
+            "total_count": 2,
+            "next_page_cursor": "fixture-cursor"
+          }
+        }
+      ],
+      "expected": {
+        "status": "partial",
+        "http_status": 200,
+        "auth_http_status": 200,
+        "stage": "list",
+        "error": null,
+        "inventory": {
+          "returned_count": 1,
+          "reported_total_count": 2,
+          "next_cursor_present": true,
+          "complete": false,
+          "account_identity_verified": false,
+          "active_count": null,
+          "credit_balance_usd": null
+        }
+      }
+    },
+    {
+      "name": "list_ambiguous",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "items": [],
+            "sandboxes": []
+          }
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "unrecognized_list_shape",
+        "http_status": 200,
+        "auth_http_status": 200,
+        "stage": "list",
+        "diagnostic": {
+          "body_type": "object",
+          "sandboxes_is_array": true,
+          "items_is_array": true
+        },
+        "inventory": null
+      }
+    },
+    {
+      "name": "list_invalid_count",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "sandboxes": [
+              {}
+            ],
+            "total_count": 0,
+            "next_page_cursor": ""
+          }
+        }
+      ],
+      "expected": {
+        "status": "partial",
+        "http_status": 200,
+        "auth_http_status": 200,
+        "stage": "list",
+        "error": null,
+        "inventory": {
+          "returned_count": 1,
+          "reported_total_count": null,
+          "next_cursor_present": null,
+          "complete": false,
+          "account_identity_verified": false,
+          "active_count": null,
+          "credit_balance_usd": null
+        }
+      }
+    },
+    {
+      "name": "list_invalid_json",
+      "approved": true,
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "access_token": "fixture-bearer"
+          }
+        },
+        {
+          "status": 200,
+          "invalid": true
+        }
+      ],
+      "expected": {
+        "status": "unavailable",
+        "error": "list_network_or_response_error",
+        "http_status": null,
+        "auth_http_status": 200,
+        "stage": "list",
+        "diagnostic": null,
+        "inventory": null
+      }
+    }
+  ]
+}

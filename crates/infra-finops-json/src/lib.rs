@@ -386,3 +386,5 @@ fn cloudflare_details(
     });
     json!({"subscriptions":cf_details_rows(subscriptions,secret,true),"history":cf_details_rows(history,secret,false),"credits":{"status":ep(envelope_status(credits,false)),"data":credit}})
 }
+
+pub mod docker_wire;
