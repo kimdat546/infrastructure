@@ -6,7 +6,7 @@
     "public": 64,
     "private": 36,
     "scope": "pre-bootstrap scan",
-    "billing_status": "dashboard_verified_token_present_api_403",
+    "billing_status": "refreshed_dashboard_verified_token_present_api_403",
     "billing_snapshot": "github-billing.json",
     "dashboard_repository_count": 117,
     "dashboard_repository_count_as_of": "2026-12-17"

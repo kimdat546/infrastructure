@@ -11,8 +11,8 @@ As of 2026-12-17. Phase 3 Compute Bridge foundation; Phase 2 billing partial. No
 | VPS | Owner-reported | Need sanitized system/container snapshot |
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
-| Docker Sandbox | Probe prepared | Owner reports both secrets saved; inert metadata-only test; no live connection; execution disabled |
-| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; GH_BILLING_TOKEN received in second probe; usage and summary both 403 |
+| Docker Sandbox | Metadata API verified | Auth/list HTTP 200; 3 returned; identity, active count and credit unknown; execution disabled |
+| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.20/$18 compute used, $17.80 remaining (latest pre-probe screenshot), $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; GH_BILLING_TOKEN received in second probe; usage and summary both 403 |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
 ## Next step
@@ -44,3 +44,6 @@ Docker mock assertions passed in offline JS harness: 29. Native Node wrapper not
 
 ## Docker read-only preflight — 2026-12-17
 Owner approved one 3-minute workflow conditional on verified current quota. GitHub billing connector cannot read personal quota; previous API probes returned 403. Prior $17.81 remaining and $0 hard-stop budget are historical, not refreshed. Live workflow blocked before activation. Native Node 22.16.0 offline test passed (1 test case, 29 mock assertions); three local file hashes matched commit 979b940; global fetch denied. No GitHub runner, Docker request, credential use, sandbox change or deployment. See reports/compute/2026-12-17-docker-read-preflight.json. Need fresh GitHub dashboard quota and budget evidence before any live run.
+
+## Docker metadata-only live probe — 2026-12-17
+Fresh owner screenshots at 19:25 local show $0.20/$18 compute used, $17.80 remaining, $0.34 metered and discounts, $0 billable Actions, 0/2 GB storage, five $0 budgets Usage blocked, included alerts On. Infrastructure gross $0.01 before run. Owner's conditional approval satisfied for one read-only job. Run 50052500739 attempt 1 succeeded, ~9 seconds wall-clock, 3-minute timeout. Native Node 22.23.5 test passed (29 mock assertions), Python validator passed. Both Docker secrets present; auth POST and list GET HTTP 200; 3 returned, 3 reported total. No identity, complete inventory, active count, credit or expiry verified. No sandbox mutation or remote exec. Temporary workflow removed (20e096b); no rerun or schedule. Actual billed minutes and cash after probe unknown. See reports/compute/2026-12-17-docker-read-live.json. Next: verify account credit, promo expiry, active sandbox status and provider TTL/capabilities before any separate compute authorization. Execution stays disabled.

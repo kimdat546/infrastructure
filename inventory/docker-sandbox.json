@@ -26,7 +26,7 @@
   "api_connected": false,
   "actual_cash_charge": null,
   "bridge": {
-    "state": "owner_reported_credentials_saved_probe_prepared",
+    "state": "live_auth_and_metadata_list_verified_execution_disabled",
     "execution_enabled": false,
     "api_version": "v0 experimental",
     "credential_names": [
@@ -37,7 +37,7 @@
     "proposed_provider_ttl_minutes": 60,
     "proposed_max_estimated_credit_usd": 0.5,
     "account_features_verified": false,
-    "credential_state": "owner_reported_not_verified",
+    "credential_state": "runner_received_both_auth_success",
     "probe_template": "templates/workflows/docker-list-read.yml.disabled",
     "live_read_approved": false,
     "last_preflight": {
@@ -46,6 +46,19 @@
       "native_mock_assertions_passed": 29,
       "report": "reports/compute/2026-12-17-docker-read-preflight.json",
       "workflow_runs_started": 0
+    },
+    "last_live_probe": {
+      "run_id": 50052500739,
+      "at": "2026-12-17T12:26:25.429Z",
+      "auth_http_status": 200,
+      "list_http_status": 200,
+      "returned_count": 3,
+      "reported_total_count": 3,
+      "complete": false,
+      "active_count": null,
+      "credit_balance_usd": null,
+      "account_identity_verified": false,
+      "report": "reports/compute/2026-12-17-docker-read-live.json"
     }
   }
 }

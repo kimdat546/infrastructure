@@ -19,7 +19,7 @@
     },
     {
       "id": "docker_sandbox",
-      "state": "owner_reported_secrets_saved_list_probe_prepared_no_live_test"
+      "state": "auth_and_metadata_list_verified_execution_disabled"
     },
     {
       "id": "coolify",

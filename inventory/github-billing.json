@@ -10,15 +10,15 @@
   "documented_plan_compute_credit_usd": 18,
   "documented_standard_linux_rate_usd_per_minute": 0.006,
   "actual_included_compute_credit_usd": 18,
-  "actual_remaining_compute_credit_usd": 17.81,
+  "actual_remaining_compute_credit_usd": 17.8,
   "actual_usage": {
     "period_start": "2026-12-01",
     "period_end_inclusive": "2026-12-31",
-    "source": "owner-provided GitHub Billing Overview screenshot 2026-12-17",
-    "gross_metered_usd": 0.33,
-    "included_usage_discounts_usd": 0.33,
+    "source": "owner GitHub Billing Overview screenshot 2026-12-17 19:25 local time, pre-Docker probe",
+    "gross_metered_usd": 0.34,
+    "included_usage_discounts_usd": 0.34,
     "actions_billable_usage_usd": 0,
-    "compute_used_usd": 0.19,
+    "compute_used_usd": 0.2,
     "actions_storage_used_gb": 0,
     "actions_storage_included_gb": 2,
     "reset_in_days_displayed": 15,
@@ -30,6 +30,10 @@
       {
         "name": "minevo",
         "gross_usd": 0.12
+      },
+      {
+        "name": "infrastructure",
+        "gross_usd": 0.01
       },
       {
         "name": "night-acres",
@@ -47,7 +51,7 @@
   "actual_cash_paid_usd": null,
   "spending_budget_usd": 0,
   "stop_usage_when_limit_reached": true,
-  "budget_checklist": "Five account-level $0 budgets and Usage blocked status observed in owner-provided screenshot 2026-12-17. Included usage alerts On. Not a live API check or blanket guarantee; verify before running a job.",
+  "budget_checklist": "Refreshed owner screenshots 2026-12-17 19:25 local: five $0 budgets show Usage blocked, included alerts On; pre-Docker probe snapshot only.",
   "api_status": "live_usage_and_summary_403",
   "notes": [
     "Account-specific dashboard reports 2 GB Actions storage; public Pro plan reference lists 1 GB. Use dashboard as dated account evidence, not a general plan claim.",
@@ -56,7 +60,8 @@
     "Budget settings are point-in-time evidence, scoped to listed products. No provider settings changed. Live token verification remains pending.",
     "2026-12-17 one-time Actions runner did not receive GITHUB_BILLING_TOKEN. Verify exact repository secret name and scope; token validity unknown.",
     "Owner screenshot confirms GH_BILLING_TOKEN is present. GITHUB_ is a reserved custom-secret prefix. Prior run evidence retained; token validity not yet verified.",
-    "Second approved probe received GH_BILLING_TOKEN, but both personal billing endpoints returned 403; exact cause unknown. No live usage or remaining quota inferred."
+    "Second approved probe received GH_BILLING_TOKEN, but both personal billing endpoints returned 403; exact cause unknown. No live usage or remaining quota inferred.",
+    "Pre-Docker probe refreshed dashboard: $17.80 compute remaining. Actual billing after run not verified."
   ],
   "sources": [
     "https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10",
