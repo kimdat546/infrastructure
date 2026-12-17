@@ -9,3 +9,8 @@
 - Record verified MCP subscription snapshot, OAuth scope, denied endpoints and owner-reported separate token.
 - Add GET-only collector, safe normalization, CLI and offline mock tests; 14 assertions passed.
 - Prepare manual workflow as inert template only; no jobs executed, no live token use, no provider changes.
+
+## 2026-12-17 — Phase 2 GitHub and unified FinOps (prepared)
+- Add GitHub personal usage/preview summary adapter, offline tests, standalone CLI and combined provider report.
+- 16 GitHub and 6 integration mock assertions passed in JS authoring runtime; retain Cloudflare tests. No live tokens, provider mutations, workflow execution or paid resources.
+- Add GitHub billing inventory; actual quota and spending budget unknown. Prepare combined disabled workflow template.

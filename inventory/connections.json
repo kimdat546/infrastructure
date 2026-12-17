@@ -15,7 +15,7 @@
     },
     {
       "id": "github_billing",
-      "state": "unknown"
+      "state": "owner_reported_secret_saved_not_tested"
     },
     {
       "id": "docker_sandbox",

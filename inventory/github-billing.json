@@ -1,0 +1,31 @@
+{
+  "as_of": "2026-12-17",
+  "account": "kimdat546",
+  "plan": "Pro (owner reported)",
+  "credential": {
+    "secret_name": "GITHUB_BILLING_TOKEN",
+    "scope": "Plan: Read-only (owner reported)",
+    "state": "owner_reported_saved_unverified"
+  },
+  "documented_plan_compute_credit_usd": 18,
+  "documented_standard_linux_rate_usd_per_minute": 0.006,
+  "actual_included_compute_credit_usd": null,
+  "actual_remaining_compute_credit_usd": null,
+  "actual_usage": null,
+  "actual_invoice_total_usd": null,
+  "actual_cash_paid_usd": null,
+  "spending_budget_usd": null,
+  "stop_usage_when_limit_reached": null,
+  "budget_checklist": "owner UI selection suggests Actions budget/stop-usage checked; actual setting and amount not verified; no provider evidence",
+  "api_status": "not_tested",
+  "notes": [
+    "Documented plan allowances are not live account quota.",
+    "Discounts include sources other than included credit; cannot infer remaining compute balance.",
+    "Personal budget settings require dashboard evidence; no write operation authorized."
+  ],
+  "sources": [
+    "https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10",
+    "https://docs.github.com/en/billing/reference/product-usage-included",
+    "https://docs.github.com/en/billing/reference/billing-reports"
+  ]
+}

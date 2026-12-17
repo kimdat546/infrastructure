@@ -14,3 +14,5 @@ Owner: kimdat546. Communication: Vietnamese. Objective: zero incremental cash sp
 Source links: https://github.com/kimdat546/thinkpad-server/blob/main/README.md ; https://github.com/kimdat546/thinkpad-server/blob/main/inventory/system.md ; https://github.com/kimdat546/minevo/blob/main/README.md . Runtime snapshots and Docker billing from owner in conversation, not live telemetry.
 
 Phase 2: see inventory/cloudflare-billing.json and packages/finops/cloudflare/README.md. Returned subscription prices sum to USD 0, not actual accrued cost. R2 PAYGO is active.
+
+Phase 2 GitHub: owner reports GITHUB_BILLING_TOKEN saved in GitHub Secrets with Plan Read-only. No live usage, invoice, quota balance or budget verified. GitHub collector and unified report available in draft PR #1. GitHub calendar month and Cloudflare usage windows are separate; no summed cost or inferred remaining credit.

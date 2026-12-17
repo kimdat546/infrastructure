@@ -6,7 +6,8 @@
     "public": 64,
     "private": 36,
     "scope": "pre-bootstrap scan",
-    "billing_status": "unknown"
+    "billing_status": "owner_reported_token_saved_live_not_tested",
+    "billing_snapshot": "github-billing.json"
   },
   "vercel": {
     "plan": "Hobby (owner reported)",

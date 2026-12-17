@@ -1,0 +1,27 @@
+# INERT TEMPLATE. Explicit owner approval and verified quota/spending protection required.
+# Pin checkout to a reviewed commit before activation. Do not enable schedules.
+name: FinOps read-only probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_COMMIT_SHA
+        with:
+          persist-credentials: false
+      - name: Offline tests
+        run: |
+          node --version
+          node --test packages/finops/cloudflare/collector.test.mjs packages/finops/github/collector.test.mjs packages/finops/collector.test.mjs
+      - name: Read billing metadata
+        env:
+          GITHUB_BILLING_USERNAME: ${{ github.repository_owner }}
+          GITHUB_BILLING_TOKEN: ${{ secrets.GITHUB_BILLING_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BILLING_TOKEN: ${{ secrets.CLOUDFLARE_BILLING_TOKEN }}
+        run: node packages/finops/cli.mjs --live

@@ -7,3 +7,6 @@ JSON snapshots, not live telemetry. Dates refer to capture or conversation date;
 - [Projects](projects.json)
 - [Docker sandbox](docker-sandbox.json)
 - [Connections](connections.json)
+
+- [Cloudflare billing snapshot](cloudflare-billing.json)
+- [GitHub billing snapshot](github-billing.json)
