@@ -1,5 +1,6 @@
 use infra_finops_json::Response;
-use infra_finops_json::adapter::{Date, Error};
+use infra_finops_json::adapter::{self, Date, DiagnosticHeaders, Error, Reply, Request, Transport};
+use std::collections::VecDeque;
 use infra_finops_json::wire::{self, CloudflareContext, GitHubContext, WireReply};
 use serde_json::{Value, json};
 
@@ -28,6 +29,32 @@ fn reply<'a>(r: &'a Value, body: &'a [u8]) -> WireReply<'a> {
         accepted_plan_read: headers["x-accepted-github-permissions"] == "plan=read",
         retry_after_present: !headers["retry-after"].is_null(),
     }
+}
+
+struct Mock {
+    replies: VecDeque<Result<Reply, Error>>,
+    calls: usize,
+}
+
+impl Transport for Mock {
+    fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
+        assert_eq!(request.bearer(), "fixture-secret");
+        self.calls += 1;
+        self.replies.pop_front().expect("unexpected request")
+    }
+}
+
+fn owned_reply(r: &WireReply<'_>) -> Result<Reply, Error> {
+    Ok(Reply {
+        status: r.response.http.ok_or(Error::Network)?,
+        body: r.response.body.to_vec(),
+        link: r.link.map(str::to_owned),
+        diagnostics: DiagnosticHeaders {
+            rate_limit_zero: r.rate_limit_zero,
+            accepted_plan_read: r.accepted_plan_read,
+            retry_after_present: r.retry_after_present,
+        },
+    })
 }
 
 #[test]
@@ -65,6 +92,19 @@ fn full_wire_reports_match_independent_oracle() {
             })
             .collect();
         let replies: Vec<_> = rs.iter().zip(&bodies).map(|(r, b)| reply(r, b)).collect();
+        let mut transport = Mock {
+            replies: replies.iter().map(owned_reply).collect(),
+            calls: 0,
+        };
+        let today = Date::new(2026, 12, 17).unwrap();
+        let collected = if case["provider"] == "github" {
+            adapter::collect_github(&mut transport, &g, today).unwrap()
+        } else {
+            adapter::collect_cloudflare(&mut transport, &"0".repeat(32), &c, today).unwrap()
+        };
+        assert_eq!(transport.calls, rs.len());
+        assert!(transport.replies.is_empty());
+        assert!(same(&collected, &case["expected"]), "adapter {}", case["name"]);
         let result = if case["provider"] == "github" {
             wire::github(&g, replies[0], replies[1])
         } else {
