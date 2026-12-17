@@ -143,7 +143,7 @@
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     },
     "mcp": {
-      "state": "read_only_scaffold_with_tested_unmounted_token_verifier",
+      "state": "local_http_candidate_tested_not_deployed",
       "owner_reports_custom_mcp_ui": true,
       "chatgpt_connected": false,
       "oauth_verified": false,
@@ -171,7 +171,13 @@
         "workers_cost_boundary_verified": false
       },
       "token_verifier_tests_passed": 17,
-      "token_verifier_integrated": false
+      "token_verifier_integrated": false,
+      "http_candidate_tests_passed": 12,
+      "total_mcp_node_tests_passed": 30,
+      "token_verifier_integrated_in_local_candidate": true,
+      "protocol_full_compatibility_verified": false,
+      "authorization_provider_configured": false,
+      "docker_discovery_hard_disabled": true
     }
   },
   "service": "Docker Agentic Platform",
