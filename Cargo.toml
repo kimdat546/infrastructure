@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/infra-core"]
+members = ["crates/infra-core", "crates/infra-native"]
 resolver = "3"
 
 [workspace.package]

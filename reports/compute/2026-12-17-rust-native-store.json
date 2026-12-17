@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-17",
+  "baseline": "b5883c62f3ff0af044406606e2510872c2ca6aed",
+  "status": "native_storage_draft_uncompiled",
+  "rust": {
+    "tests_authored": 33,
+    "new_tests": 6,
+    "tests_executed": 0,
+    "toolchain_available": false,
+    "wasm_checked": false,
+    "dependencies_added": 0
+  },
+  "reference": {
+    "node": "22.16.0",
+    "test_suites": 5,
+    "passed": 24,
+    "failed": 0,
+    "global_fetch_disabled": true,
+    "blob_hashes": {
+      "packages/compute/docker/client.mjs": "39b19591c211788d43cc78c8eb503af3df383e90",
+      "packages/compute/docker/guards.mjs": "67c981cd81f44873d5d911f18f956b2299a057e7",
+      "packages/compute/docker/foundation.test.mjs": "38c81108a8f38e28c86382fc93d48b1d78511111",
+      "packages/compute/docker/adapter.mjs": "5f422d5c998db645efadf49755ecd2534bcc8082",
+      "packages/compute/docker/adapter.test.mjs": "86b547b32fd4d48987adfa26f6bd6a68f88f04a7",
+      "packages/compute/docker/journal.mjs": "5afb72fdf2851f954594fcd2bfc7c9db0db34f0a",
+      "packages/compute/docker/lifecycle.mjs": "c19c5447272db478d492abd2e6f0d285b9712a81",
+      "packages/compute/docker/lifecycle.test.mjs": "5e3c7d772c98cd16f6c204f8f1031cd13f0d430e",
+      "packages/compute/docker/discovery.mjs": "885be029049b72e6ee4d91d4ce62c26f5e41bcd5",
+      "packages/compute/docker/discovery.test.mjs": "b0f7c2dc5133b82ec06ec8f2f083ee35e4593e79",
+      "packages/compute/docker/shared-model.mjs": "356d81993acaf948d1ae16ff9de9e27d2b516c41",
+      "packages/compute/docker/credit.mjs": "9ea722b05cccb23115aafbca3f5c7a5186a1c6d4",
+      "packages/compute/docker/credit.test.mjs": "7351845726411a4f46f53aa821664294fd655bf4"
+    }
+  },
+  "pending": [
+    "typed codec and SHA-256",
+    "unique nonce",
+    "durable lifecycle and credit integration",
+    "cross-process native tests",
+    "HTTP/JSON adapters",
+    "native and Wasm compilation",
+    "shared durable state",
+    "fresh quota/account and TTL evidence",
+    "parity"
+  ],
+  "workflow_runs": 0,
+  "docker_requests": 0,
+  "cloud_resources_created": 0,
+  "credit_consumed_usd": 0,
+  "execution_enabled": false
+}
