@@ -1,3 +1,3 @@
-# Offline JSON boundary (staged)
+# Offline JSON boundary (validated offline)
 
-Separate from dependency-free infra-core. Parses bounded provider response bodies with serde_json =1.0.157 (fixes RUSTSEC-2026-0649, 0650, 0659); no raw_value feature, no transport. Outputs versioned projection, not the full JS report. Link presence conservatively marks partial even if it only has previous links. Unknowns stay null; no authorization. First isolated CI resolves lock; review and retain lock before rollout. Full transitive advisory/license review pending. No live data or secrets in tests.
+Separate from dependency-free infra-core. Parses bounded provider response bodies with serde_json =1.0.157 (fixes RUSTSEC-2026-0649, 0650, 0659); no raw_value feature, no transport. Outputs versioned projection, not the full JS report. Link presence conservatively marks partial even if it only has previous links. Unknowns stay null; no authorization. Cargo.lock generated and retained; green CI 50122814078 validates locked build, native tests and Wasm. Review all transitive dependencies before rollout. Full transitive advisory/license review pending. No live data or secrets in tests.
