@@ -130,12 +130,14 @@
       "workflow_installed": false,
       "live_compute_allowed": false,
       "blockers": [
-        "provider no-paid-overage protection unverified",
         "fresh GitHub quota and account budget unavailable",
         "fresh eligible Docker credit and account identity unverified",
         "exact v0 mutation schemas and TTL enforcement unverified",
-        "native and shared durable execution transport disabled"
-      ]
+        "native and shared durable execution transport disabled",
+        "durable account-wide credit reservation and reconciliation not integrated"
+      ],
+      "provider_hard_stop_available_owner_report": false,
+      "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     }
   },
   "service": "Docker Agentic Platform",

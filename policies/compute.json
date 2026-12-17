@@ -75,7 +75,7 @@
       "provider_timeout_action": "delete",
       "estimated_full_ttl_microusd": 560016,
       "reserve_cap_microusd": 570000,
-      "require_verified_no_paid_overage": true,
+      "require_verified_no_paid_overage": false,
       "require_fresh_eligible_credit": true,
       "require_verified_account_identity": true,
       "require_verified_provider_ttl": true,
@@ -86,7 +86,14 @@
       "auto_resume": false,
       "production_access": false,
       "source": "owner preference speed-first; console rate snapshot 2026-12-17, not current tariff",
-      "note": "Separate disabled development profile; original Micro smoke guards unchanged. XL exceeds historical $1 cap and is not enabled. No billing, lifecycle or workflow gate waived."
+      "note": "Owner accepts Docker lacks a provider hard stop; internal estimates are not a billing guarantee. Only this disabled development profile changes; original Micro guard remains disabled and unchanged. XL separate review. All other gates retained.",
+      "provider_hard_stop_available_owner_report": false,
+      "credit_control": "conservative_internal_reservation",
+      "require_verified_internal_credit_control": true,
+      "warning_remaining_microusd": 50000000,
+      "critical_remaining_microusd": 25000000,
+      "stop_new_jobs_below_microusd": 10000000,
+      "require_bounded_untracked_usage": true
     }
   },
   "thinkpad": {

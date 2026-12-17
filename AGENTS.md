@@ -17,3 +17,6 @@ Update PROJECT_STATE.md and CHANGELOG.md through a reviewable commit. Mark facts
 
 ## Architecture and UI direction
 Read docs/adr/0001-rust-first.md and DESIGN.md for new implementation. Preserve JS behavior and every safety gate during migration; never treat an ADR as live authorization. Keep Rust core platform independent. Do not install dependencies or cut over without validation. Follow the custom tactile design system for dashboard work, not generic template styling.
+
+## Docker development credit exception (owner, 2026-12-17)
+Owner reports no provider hard stop and accepts conservative credit estimates for Large development builds. Do not require an unavailable provider hard stop for that profile; do require fresh eligible account credit, complete inventory, durable reservations and conservative bounds for untracked usage. $0 cash overage target remains; never claim estimates guarantee it. Warn at $50 remaining, critical at $25, block next reservation below $10. No background monitor or execution enabled by this rule. Other profiles and provider gates remain unchanged.
