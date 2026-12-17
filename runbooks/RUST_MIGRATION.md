@@ -9,13 +9,14 @@
 - Paused MCP/Docker operational work stays paused. Retire unused historical worker variants only after explicit documented no-consumer/rollback decision; deployed version remains unchanged until approved replacement or retirement. Do not turn a language migration into new infrastructure work.
 
 ## Inventory at pre-consolidation checkpoint
+44 tracked JS-family source files: 9 FinOps, 14 Docker, 16 MCP, 3 scripts, 2 frontend tests. Counts are a source inventory, not a progress percentage.
 | Batch | Source | Replacement / gap |
 |---|---|---|
 | R1 | Cargo workspace | Implemented and CI tested; exact toolchain pin pending |
 | R2 | packages/finops (9 .mjs logic/CLI/test files) | Typed Rust domain, JSON and six fixed routes tested offline; full report fields, diagnostics, pagination and CLI behavior incomplete; keep reference until equivalent |
-| R3–R5 | packages/compute/docker (13 .mjs) | Rust discovery, rates, credit, lifecycle, coordination and native store partial; full wire schema, durable typed codec, adapter and fault-path parity outstanding; no live execution |
+| R3–R5 | packages/compute/docker (14 .mjs) | Rust discovery, rates, credit, lifecycle, coordination and native store partial; full wire schema, durable typed codec, adapter and fault-path parity outstanding; no live execution |
 | R6 | scripts fixture tools; frontend .cjs tests; inventory Python validator | Port frontend tests to TS and tooling to Rust; retain immutable independent JS oracle fixtures and source until replacements pass; Python validator until equivalent |
-| R7 | packages/control-plane/mcp (.mjs worker/auth/tools/tests and any TS transport) | Operationally paused; decide minimal Rust replacement vs historical variant retirement with equivalent auth/deny behavior; never deploy or unlock as part of migration |
+| R7 | packages/control-plane/mcp (16 .mjs worker/auth/tools/tests and any TS transport) | Operationally paused; decide minimal Rust replacement vs historical variant retirement with equivalent auth/deny behavior; never deploy or unlock as part of migration |
 | R8 | Final cutover | All tracked legacy JS removed from active source tree, references updated, full suite and security review, documented rollback, no old entrypoints; approved runtime rollout separately |
 
 ## Current validation
