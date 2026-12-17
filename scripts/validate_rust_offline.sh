@@ -8,14 +8,14 @@ command -v rustc >/dev/null
 export CARGO_NET_OFFLINE=true
 rustc --version
 cargo --version
-cargo check --workspace --offline
-cargo test --workspace --offline
+cargo check --workspace --locked --offline
+cargo test --workspace --locked --offline
 # Formatting/lint/wasm are independent validation gates, not silent successes.
 status=0
 cargo fmt --all --check || status=1
-cargo clippy --workspace --all-targets --offline -- -D warnings || status=1
+cargo clippy --workspace --all-targets --locked --offline -- -D warnings || status=1
 if command -v rustup >/dev/null && rustup target list --installed | grep -Fxq wasm32-unknown-unknown; then
-  cargo check -p infra-core --target wasm32-unknown-unknown --offline || status=1
+  cargo check -p infra-core -p infra-finops-json --target wasm32-unknown-unknown --locked --offline || status=1
 else
   printf '%s\n' 'WASM_CHECK=NOT_RUN_TARGET_NOT_INSTALLED'
   status=1

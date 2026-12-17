@@ -76,7 +76,13 @@ fn json_reference_projections() {
             }
         }
         for (k, v) in expected {
-            assert!(eq(&actual[k], v), "{}: {k}: {} != {}", case["name"], actual[k], v);
+            assert!(
+                eq(&actual[k], v),
+                "{}: {k}: {} != {}",
+                case["name"],
+                actual[k],
+                v
+            );
         }
     }
     assert_eq!(counts, [6, 7, 3]);

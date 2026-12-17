@@ -68,9 +68,10 @@ fn ep(e: Endpoint) -> &'static str {
 }
 
 fn amount(a: Option<Amounts>) -> Value {
-    a.map_or(Value::Null, |a| {
-        json!({"gross_amount":a.gross,"discount_amount":a.discount,"net_amount":a.net})
-    })
+    a.map_or(
+        Value::Null,
+        |a| json!({"gross_amount":a.gross,"discount_amount":a.discount,"net_amount":a.net}),
+    )
 }
 
 // Parse only the rel parameter; do not follow or emit a pagination URL.
@@ -88,16 +89,12 @@ pub fn github_usage_json(
     secret: &str,
 ) -> Value {
     let decoded = parse(body);
-    let rows = decoded
-        .as_ref()
-        .and_then(|v| records(v.get("usageItems")?));
+    let rows = decoded.as_ref().and_then(|v| records(v.get("usageItems")?));
     let strings: Vec<_> = rows
         .as_ref()
         .into_iter()
         .flatten()
-        .map(|r| {
-            ["date", "product", "sku", "unitType"].map(|k| clean(r.get(k), secret))
-        })
+        .map(|r| ["date", "product", "sku", "unitType"].map(|k| clean(r.get(k), secret)))
         .collect();
     let typed = rows.as_ref().map(|rs| {
         rs.iter()
@@ -212,9 +209,7 @@ pub fn cloudflare_json(
         }
     });
     let sub_body = success(subscriptions);
-    let sub_rows = sub_body
-        .as_ref()
-        .and_then(|v| records(v.get("result")?));
+    let sub_rows = sub_body.as_ref().and_then(|v| records(v.get("result")?));
     let subs = sub_rows.as_ref().map(|rs| {
         rs.iter()
             .map(|r| Subscription {
@@ -229,7 +224,9 @@ pub fn cloudflare_json(
         end,
         usage: typed,
         subscriptions: subs.as_deref(),
-        subscription_total_count: sub_body.as_ref().and_then(|v| count(v.get("result_info")?.get("total_count")?)),
+        subscription_total_count: sub_body
+            .as_ref()
+            .and_then(|v| count(v.get("result_info")?.get("total_count")?)),
         history: envelope_status(history, true),
         credits: envelope_status(credits, false),
     });
