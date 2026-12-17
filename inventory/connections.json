@@ -15,7 +15,7 @@
     },
     {
       "id": "github_billing",
-      "state": "dashboard_verified_live_secret_unavailable"
+      "state": "dashboard_verified_corrected_secret_name_live_untested"
     },
     {
       "id": "docker_sandbox",

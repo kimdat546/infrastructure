@@ -21,7 +21,7 @@ jobs:
       - name: Read billing metadata
         env:
           GITHUB_BILLING_USERNAME: ${{ github.repository_owner }}
-          GITHUB_BILLING_TOKEN: ${{ secrets.GITHUB_BILLING_TOKEN }}
+          GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_BILLING_TOKEN: ${{ secrets.CLOUDFLARE_BILLING_TOKEN }}
         run: node packages/finops/cli.mjs --live

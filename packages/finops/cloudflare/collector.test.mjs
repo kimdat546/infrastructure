@@ -33,6 +33,11 @@ async function runChecks(){
   assert(rejected===4,"invalid config and date range rejected before requests");
   const paginated=await run([{...baseResponses[0],info:{total_count:2}},baseResponses[1],{...baseResponses[2],info:{total_count:20}},baseResponses[3]]);
   assert(paginated.report.status==="partial"&&paginated.report.endpoints.history.data.pagination.complete===false,"truncated pages explicit");
+  const unexpected=await run([baseResponses[0],{status:200,result:{data:[{ts:1,workersRequests:7}],secret:token}},baseResponses[2],baseResponses[3]]);
+  const diag=unexpected.report.endpoints.usage.diagnostic;
+  assert(diag.result_type==="object"&&diag.known_container_types.data==="array"&&unexpected.report.endpoints.usage.data===null,"unexpected usage shape reported without inferring usage");
+  assert(!JSON.stringify(diag).includes(token)&&!JSON.stringify(diag).includes('"secret"'),"diagnostics omit raw values and dynamic keys");
+  assert(malformed.report.endpoints.usage.diagnostic.body_type==="unparseable","invalid JSON diagnosed without raw body");
   return checks;
 }
 

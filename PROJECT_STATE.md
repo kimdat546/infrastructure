@@ -5,14 +5,14 @@ As of 2026-12-17. Phase 2 GitHub and Cloudflare billing collector preparation. N
 | Area | State | Evidence / next action |
 |---|---|---|
 | GitHub | Connected | New private repo metadata confirms read/push permission; verify commit after publishing |
-| Cloudflare | Partial | Inventory and subscriptions read succeed; OAuth Billing Read confirmed; usage/history/credits 403; owner-reported separate token not tested |
+| Cloudflare | Partial | Inventory and subscriptions read succeed; OAuth Billing Read confirmed; usage/history/credits 403; separate token authenticated all four endpoints on first live probe; usage normalization pending |
 | Vercel | Partial | Project inventory read succeeds; billing 404 |
 | ThinkPad | Snapshot | Owner docker ps/stats and repo inventory; no live connection |
 | VPS | Owner-reported | Need sanitized system/container snapshot |
 | Mac/Coolify | Owner-reported | Need version and read API inside tailnet |
 | Headscale | Not connected | Design restricted CI access; do not expose services |
 | Docker Sandbox | Screenshot only | Need approved account, expiry, billing method and authenticated read-only list |
-| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; live probe received no GitHub billing secret; API untested |
+| GitHub billing | Dashboard snapshot verified | Owner screenshots: $0.19/$18 compute used, $17.81 remaining, $0 Actions billable, five $0 budgets show Usage blocked, included alerts On; first live probe received no GitHub billing secret; owner screenshot now confirms GH_BILLING_TOKEN; API untested |
 | Monitoring / dashboard | Not implemented | Wait for baseline and budget safeguards |
 
 ## Next step
@@ -29,3 +29,6 @@ Owner-provided screenshots confirm discounted Pro subscription $0/month (2 years
 
 ## First live FinOps probe — 2026-12-17
 One owner-approved run, GitHub Actions run 50012850737, attempt 1, 3-minute timeout, completed in about 12 seconds wall-clock. Native Node 22.23.5 tests: 3 suites / 36 assertions passed; Python inventory validator passed. Cloudflare dedicated token returned HTTP 200 on all four endpoints: 5 subscriptions ($0 returned base price), 4 history rows, credit balance 0 cents (currency unknown); usage normalization failed, usage remains unknown. GitHub secret was unavailable to runner, no GitHub billing request made. Partial result / exit 2. No rerun, no schedules. Temporary workflow removed from isolated branch. No main or production changes. See reports/finops/2026-12-17-first-live-probe.json. Next: verify exact repository Actions secret name/scope, inspect Cloudflare usage contract and prepare shape-only diagnostic; any further workflow requires fresh owner approval. Actual billed compute and invoice unknown; no new potentially billable jobs authorized.
+
+## Secret naming correction and Cloudflare diagnostics
+GH_BILLING_TOKEN confirmed in repository secrets by owner screenshot; GITHUB_ prefix is reserved. Templates and CLIs use GH_BILLING_TOKEN. Cloudflare usage parser retains documented contract; bounded type-only diagnostics added for malformed HTTP 200 responses. No raw values, dynamic keys or error text emitted. Exact live response shape still unknown. Further one-time run requires fresh owner approval; no active workflow or paid resources.

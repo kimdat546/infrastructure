@@ -15,8 +15,10 @@ Source links: https://github.com/kimdat546/thinkpad-server/blob/main/README.md ;
 
 Phase 2: see inventory/cloudflare-billing.json and packages/finops/cloudflare/README.md. Returned subscription prices sum to USD 0, not actual accrued cost. R2 PAYGO is active.
 
-Phase 2 GitHub: owner reports GITHUB_BILLING_TOKEN saved in GitHub Secrets with Plan Read-only. No live API usage or invoice verified; dashboard quota/budget snapshot subsequently obtained. GitHub collector and unified report available in draft PR #1. GitHub calendar month and Cloudflare usage windows are separate; no summed cost or inferred remaining credit.
+Phase 2 GitHub: owner now confirms GH_BILLING_TOKEN saved in GitHub Secrets with Plan Read-only (reported scope). No live API usage or invoice verified; dashboard quota/budget snapshot subsequently obtained. GitHub collector and unified report available in draft PR #1. GitHub calendar month and Cloudflare usage windows are separate; no summed cost or inferred remaining credit.
 
 GitHub dashboard screenshots 2026-12-17: Pro $0/month ($4 discount, 2 years remaining displayed); 117 repositories in UI vs 100 accessible in earlier scan. December compute $0.19/$18, $17.81 remaining; storage 0/2 GB (account display); Actions billable $0. Five account-level $0 hard-stop budgets displayed (Actions, Codespaces, Packages, Git LFS, All AI Credit SKUs), included alerts On. No live token test; actual invoice and cash paid remain unknown.
 
 Live FinOps probe 2026-12-17: run 50012850737. Native Node 3 suites / 36 checks and Python inventory validator pass. GitHub token env was empty; no GitHub request. Cloudflare token authenticated all four endpoints HTTP 200; usage response failed normalization, history 4 rows, credit 0 cents currency unknown, 5 subscriptions sum $0 base price. One attempt, partial result; temporary workflow removed. No second run approved. See reports/finops/2026-12-17-first-live-probe.json.
+
+Current secret name: GH_BILLING_TOKEN, confirmed by owner screenshot. GITHUB_ is a reserved Actions custom secret prefix. Prior first live probe did not receive a GitHub token. No further live run approved yet.

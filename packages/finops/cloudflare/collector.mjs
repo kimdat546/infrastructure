@@ -50,6 +50,19 @@ function normalizeCredits(result,info,secret){
   return {currency:str(result.currency,secret),confirmed_balance_cents:num(result.confirmed_balance_cents),original_amount_cents:num(result.original_amount_cents),percent_consumed:num(result.percent_consumed),days_remaining:num(result.days_remaining),eligible:bool(result.eligible),has_record:bool(result.has_record),valid_from:str(result.valid_from,secret),valid_to:str(result.valid_to,secret)};
 }
 
+function usageShape(body){
+  const type=v=>v===null?"null":Array.isArray(v)?"array":typeof v;
+  const r=record(body)?body.result:undefined;
+  const sample=Array.isArray(r)?r.slice(0,3):[];
+  const fields=["ts","workersRequests","workersKVReads"];
+  return {body_type:type(body),success_type:type(record(body)?body.success:undefined),
+    success_is_true:record(body)&&body.success===true,result_type:type(r),
+    result_count:Array.isArray(r)?r.length:null,
+    known_container_types:Object.fromEntries(["data","rows","usage","result"].map(k=>[k,type(record(r)?r[k]:undefined)])),
+    sample_row_types:sample.map(type),
+    known_field_types:sample.map(row=>Object.fromEntries(fields.map(k=>[k,type(record(row)?row[k]:undefined)])))};
+}
+
 async function collectBilling(options,{fetcher=globalThis.fetch,signalFactory=()=>AbortSignal.timeout(10000)}={}){
   const c=config(options), root="https://api.cloudflare.com/client/v4/accounts/"+c.accountId;
   const q="metrics=workersRequests%2CworkersKVReads&time_delta=day&limit=100&since="+encodeURIComponent(c.since+"T00:00:00Z")+"&until="+encodeURIComponent(new Date(Date.parse(c.until+"T00:00:00Z")-1000).toISOString());
@@ -61,11 +74,13 @@ async function collectBilling(options,{fetcher=globalThis.fetch,signalFactory=()
     catch{endpoints[name]={status:"unavailable",http_status:null,error:"network_timeout_or_redirect",data:null};continue}
     const status=response.status;
     if(!response.ok){endpoints[name]={status:status===401||status===403?"denied":"unavailable",http_status:status,error:status===429?"rate_limited":"http_error",data:null};continue}
+    let diagnostic=null;
     try{
       const body=await response.json();
+      if(name==="usage")diagnostic=usageShape(body);
       if(!record(body)||body.success!==true||body.result===null||body.result===undefined)throw new Error("invalid envelope");
       endpoints[name]={status:"ok",http_status:status,error:null,data:normalize(body.result,body.result_info,c.token,c)};
-    }catch{endpoints[name]={status:"unavailable",http_status:status,error:"invalid_response",data:null}}
+    }catch{endpoints[name]={status:"unavailable",http_status:status,error:"invalid_response",data:null,...(name==="usage"?{diagnostic:diagnostic??{body_type:"unparseable"}}:{})}}
   }
   const complete=Object.values(endpoints).every(x=>x.status==="ok")&&endpoints.usage.data.coverage_complete&&endpoints.usage.data.days.every(x=>x.metrics.workersRequests!==null)&&endpoints.subscriptions.data.items.length>0&&endpoints.subscriptions.data.pagination.complete!==false;
   return {schema_version:1,provider:"cloudflare",collected_at:(options.now??new Date()).toISOString(),source:"Cloudflare REST API via scoped token",status:complete?"available":"partial",cash_paid_usd:null,actual_invoice_total_usd:null,accrued_cost_usd:null,quota_baseline_complete:false,endpoints,notes:"Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."};

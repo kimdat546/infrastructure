@@ -23,3 +23,7 @@
 - Re-run mock tests; native Node 22.23.5 three test suites and Python inventory validator passed in GitHub-hosted runner.
 - One live attempt: GitHub secret unavailable; Cloudflare four HTTP 200 responses, usage normalization failed. Record sanitized evidence and blockers, leave actual invoice and usage unknown.
 - Remove temporary one-shot workflow; no repeat runs, no schedules, no production changes or paid resource provisioning.
+
+## 2026-12-17 — Correct GitHub secret name and prepare usage diagnostics
+- Use GH_BILLING_TOKEN (owner screenshot) in CLI, inactive template and current inventory. Prior probe retained as historical evidence.
+- Add bounded, allowlisted shape diagnostics for Cloudflare usage responses; preserve fail-closed semantics. No live test or workflow activation.
