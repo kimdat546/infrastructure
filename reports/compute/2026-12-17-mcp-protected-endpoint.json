@@ -1,0 +1,30 @@
+{
+  "as_of": "2026-12-17",
+  "source_commit": "93b115b8d7ebb1eeb7d4add3de53a9fc4f5540e2",
+  "tests_local_passed": 60,
+  "version_id": "cc443296-6260-4df6-8005-7465edde6b83",
+  "deployment_id": "598100aa-a5ec-4410-8a32-8ef79042cc90",
+  "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d",
+  "access_owner_policy_verified": true,
+  "oauth_configured": true,
+  "oauth_handshake_verified": false,
+  "workers_dev_enabled": true,
+  "previews_enabled": false,
+  "read_enabled": true,
+  "resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp",
+  "actual_http_probe": {
+    "curl_exit": 6,
+    "http_status": null,
+    "reason": "local_dns_resolution_failed"
+  },
+  "actual_jwks_fetched": false,
+  "chatgpt_connected": false,
+  "worker_secrets_configured": false,
+  "docker_discovery_enabled": false,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "rust_tests_run": 0,
+  "execution_enabled": false,
+  "actual_incremental_cost_usd": null,
+  "rollback_version": "6d3b1c4a-0b25-412e-b0b6-b9b53935e49f"
+}

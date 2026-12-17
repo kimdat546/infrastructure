@@ -77,12 +77,14 @@
     "workers_plan_owner_reported": "Free",
     "workers_plan_api_verified": false,
     "mcp_dev": {
-      "status": "access_app_created_closed",
-      "workers_dev_enabled": false,
+      "status": "protected_read_only_endpoint_enabled_awaiting_owner_oauth",
+      "workers_dev_enabled": true,
       "previews_enabled": false,
       "execution_enabled": false,
-      "source_commit": "3a2802f00a9c77a0ffc5b2dd58feb6a0e796d5c9",
-      "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d"
+      "source_commit": "93b115b8d7ebb1eeb7d4add3de53a9fc4f5540e2",
+      "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d",
+      "version_id": "cc443296-6260-4df6-8005-7465edde6b83",
+      "live_http_health_verified": false
     }
   }
 }

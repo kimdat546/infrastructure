@@ -143,7 +143,7 @@
       "credit_control": "internal_estimate_reservation_offline_tested_not_integrated"
     },
     "mcp": {
-      "state": "access_app_created_closed_worker",
+      "state": "protected_read_only_endpoint_enabled_awaiting_owner_oauth",
       "owner_reports_custom_mcp_ui": true,
       "chatgpt_connected": false,
       "oauth_verified": false,
@@ -182,12 +182,12 @@
       "authorization_provider_configured": false,
       "docker_discovery_hard_disabled": true,
       "worker_name": "infra-mcp-dev",
-      "deployment_id": "766d2c63-9ef4-425b-8e45-c6b3b3cc8424",
-      "version_id": "6d3b1c4a-0b25-412e-b0b6-b9b53935e49f",
-      "deployed_source_commit": "3a2802f00a9c77a0ffc5b2dd58feb6a0e796d5c9",
-      "workers_dev_enabled": false,
+      "deployment_id": "598100aa-a5ec-4410-8a32-8ef79042cc90",
+      "version_id": "cc443296-6260-4df6-8005-7465edde6b83",
+      "deployed_source_commit": "93b115b8d7ebb1eeb7d4add3de53a9fc4f5540e2",
+      "workers_dev_enabled": true,
       "previews_enabled": false,
-      "read_enabled": false,
+      "read_enabled": true,
       "live_http_health_verified": false,
       "managed_oauth_candidate": true,
       "access_verifier_tests_passed": 19,
@@ -208,7 +208,11 @@
       "managed_oauth_configured": true,
       "owner_policy_verified": true,
       "remote_jwks_candidate_tested": true,
-      "planned_resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp"
+      "planned_resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp",
+      "auth_mode": "cloudflare_access",
+      "jwks_mode": "remote",
+      "resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp",
+      "live_http_probe": "local_dns_failure_curl_exit_6"
     }
   },
   "service": "Docker Agentic Platform",
