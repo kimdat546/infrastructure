@@ -1,0 +1,4310 @@
+{
+  "schema_version": 1,
+  "source": "Independent synthetic full wire reports captured from legacy JavaScript; no provider requests",
+  "reference_revision": "a1c3cd3c47ce1ab4c42298c7c01371c1d05c93e3",
+  "now": "2026-12-17T12:00:00.000Z",
+  "cases": [
+    {
+      "provider": "github",
+      "name": "complete",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-16",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 50,
+                "grossAmount": 0.3,
+                "discountAmount": 0,
+                "netAmount": 0.3,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Storage",
+                "unitType": "GB-hours",
+                "quantity": 2,
+                "grossAmount": 0.2,
+                "discountAmount": 0.1,
+                "netAmount": 0.1,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "available",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": {
+          "gross_amount": 1.1,
+          "discount_amount": 0.7,
+          "net_amount": 0.4
+        },
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 3,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 50,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.3,
+                  "discount_amount": 0,
+                  "net_amount": 0.3
+                },
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "repository": "fixture-user/example",
+                  "quantity": 2,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 2,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                },
+                {
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "rows": 1,
+                  "quantity": 2,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 1.1,
+                "discount_amount": 0.7,
+                "net_amount": 0.4
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "summary_unavailable",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-16",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 50,
+                "grossAmount": 0.3,
+                "discountAmount": 0,
+                "netAmount": 0.3,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Storage",
+                "unitType": "GB-hours",
+                "quantity": 2,
+                "grossAmount": 0.2,
+                "discountAmount": 0.1,
+                "netAmount": 0.1,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 404,
+          "body": {},
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "available",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": {
+          "gross_amount": 1.1,
+          "discount_amount": 0.7,
+          "net_amount": 0.4
+        },
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 3,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 50,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.3,
+                  "discount_amount": 0,
+                  "net_amount": 0.3
+                },
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "repository": "fixture-user/example",
+                  "quantity": 2,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 2,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                },
+                {
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "rows": 1,
+                  "quantity": 2,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 1.1,
+                "discount_amount": 0.7,
+                "net_amount": 0.4
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "unavailable",
+            "http_status": 404,
+            "error": "http_error",
+            "data": null
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "denied",
+      "replies": [
+        {
+          "status": 403,
+          "body": {
+            "message": "Resource not accessible by personal access token"
+          },
+          "headers": {
+            "x-accepted-github-permissions": "plan=read",
+            "retry-after": "1"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "denied",
+            "http_status": 403,
+            "error": "http_error",
+            "data": null,
+            "diagnostic": {
+              "category": "resource_not_accessible",
+              "accepted_plan_read": true,
+              "retry_after_present": true
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "rate_limited",
+      "replies": [
+        {
+          "status": 429,
+          "body": {
+            "message": "API rate limit exceeded"
+          },
+          "headers": {
+            "x-ratelimit-remaining": "0"
+          }
+        },
+        {
+          "failure": "network"
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "unavailable",
+            "http_status": 429,
+            "error": "rate_limited",
+            "data": null,
+            "diagnostic": {
+              "category": "rate_limit",
+              "accepted_plan_read": false,
+              "retry_after_present": false
+            }
+          },
+          "summary": {
+            "status": "unavailable",
+            "http_status": null,
+            "error": "network_timeout_or_redirect",
+            "data": null
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "empty",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": []
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 0,
+              "has_next_page": false,
+              "coverage_status": "partial_or_empty",
+              "amounts_reconcile": false,
+              "rows": [],
+              "by_product_sku_unit": [],
+              "returned_rows_totals": {
+                "gross_amount": null,
+                "discount_amount": null,
+                "net_amount": null
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "missing_amount",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": null,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "partial_or_empty",
+              "amounts_reconcile": false,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": null
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 100,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": null
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.6,
+                "discount_amount": 0.6,
+                "net_amount": null
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "mismatch",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 1,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "partial_or_empty",
+              "amounts_reconcile": false,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 1
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 100,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 1
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.6,
+                "discount_amount": 0.6,
+                "net_amount": 1
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "next_page",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-16",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 50,
+                "grossAmount": 0.3,
+                "discountAmount": 0,
+                "netAmount": 0.3,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Storage",
+                "unitType": "GB-hours",
+                "quantity": 2,
+                "grossAmount": 0.2,
+                "discountAmount": 0.1,
+                "netAmount": 0.1,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {
+            "link": "<https://example.invalid/next>; rel=\"next\""
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 3,
+              "has_next_page": true,
+              "coverage_status": "partial_or_empty",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 50,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.3,
+                  "discount_amount": 0,
+                  "net_amount": 0.3
+                },
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "repository": "fixture-user/example",
+                  "quantity": 2,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 2,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                },
+                {
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "rows": 1,
+                  "quantity": 2,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 1.1,
+                "discount_amount": 0.7,
+                "net_amount": 0.4
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "previous_page",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-16",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 50,
+                "grossAmount": 0.3,
+                "discountAmount": 0,
+                "netAmount": 0.3,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              },
+              {
+                "date": "2026-12-15",
+                "product": "Actions",
+                "sku": "Storage",
+                "unitType": "GB-hours",
+                "quantity": 2,
+                "grossAmount": 0.2,
+                "discountAmount": 0.1,
+                "netAmount": 0.1,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {
+            "link": "<https://example.invalid/previous>; rel=\"prev\""
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "available",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": {
+          "gross_amount": 1.1,
+          "discount_amount": 0.7,
+          "net_amount": 0.4
+        },
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 3,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                },
+                {
+                  "date": "2026-12-16",
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "fixture-user/example",
+                  "quantity": 50,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.3,
+                  "discount_amount": 0,
+                  "net_amount": 0.3
+                },
+                {
+                  "date": "2026-12-15",
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "repository": "fixture-user/example",
+                  "quantity": 2,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 2,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                },
+                {
+                  "product": "Actions",
+                  "sku": "Storage",
+                  "unit_type": "GB-hours",
+                  "rows": 1,
+                  "quantity": 2,
+                  "gross_amount": 0.2,
+                  "discount_amount": 0.1,
+                  "net_amount": 0.1
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 1.1,
+                "discount_amount": 0.7,
+                "net_amount": 0.4
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "wrong_account",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-11-01",
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-user/example",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "other",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          },
+          "summary": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "malformed",
+      "replies": [
+        {
+          "status": 200,
+          "failure": "json"
+        },
+        {
+          "status": 200,
+          "body": {
+            "usageItems": "not rows"
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "partial",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": null,
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          },
+          "summary": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "github",
+      "name": "redaction",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "usageItems": [
+              {
+                "date": "2026-12-15",
+                "product": "fixture-secret",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "quantity": 100,
+                "grossAmount": 0.6,
+                "discountAmount": 0.6,
+                "netAmount": 0,
+                "repositoryName": "fixture-secret-repo",
+                "secret": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "user": "fixture-user",
+            "timePeriod": {
+              "year": 2026,
+              "month": 12
+            },
+            "usageItems": [
+              {
+                "product": "Actions",
+                "sku": "Linux",
+                "unitType": "minutes",
+                "grossQuantity": 150,
+                "discountQuantity": 100,
+                "netQuantity": 50,
+                "grossAmount": 0.9,
+                "discountAmount": 0.6,
+                "netAmount": 0.3
+              }
+            ]
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "github",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "GitHub personal billing REST API",
+        "period": {
+          "year": 2026,
+          "month": 12,
+          "timezone": "UTC",
+          "kind": "calendar_month"
+        },
+        "status": "available",
+        "primary_endpoint": "usage",
+        "summary_preview": true,
+        "reported_metered_totals": {
+          "gross_amount": 0.6,
+          "discount_amount": 0.6,
+          "net_amount": 0
+        },
+        "actual_invoice_total_usd": null,
+        "cash_paid_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "remaining_compute_credit_usd": null,
+        "spending_budget_usd": null,
+        "stop_usage_when_limit_reached": null,
+        "endpoints": {
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": "2026-12-15",
+                  "product": "[redacted]",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": "[redacted]-repo",
+                  "quantity": 100,
+                  "discount_quantity": null,
+                  "net_quantity": null,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "[redacted]",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 100,
+                  "gross_amount": 0.6,
+                  "discount_amount": 0.6,
+                  "net_amount": 0
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.6,
+                "discount_amount": 0.6,
+                "net_amount": 0
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          },
+          "summary": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "row_count": 1,
+              "has_next_page": false,
+              "coverage_status": "reported_rows_valid",
+              "amounts_reconcile": true,
+              "rows": [
+                {
+                  "date": null,
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "repository": null,
+                  "quantity": 150,
+                  "discount_quantity": 100,
+                  "net_quantity": 50,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "by_product_sku_unit": [
+                {
+                  "product": "Actions",
+                  "sku": "Linux",
+                  "unit_type": "minutes",
+                  "rows": 1,
+                  "quantity": 150,
+                  "gross_amount": 0.9,
+                  "discount_amount": 0.6,
+                  "net_amount": 0.3
+                }
+              ],
+              "returned_rows_totals": {
+                "gross_amount": 0.9,
+                "discount_amount": 0.6,
+                "net_amount": 0.3
+              },
+              "amount_currency": null,
+              "amount_currency_note": "Usage endpoint does not return a currency field; amounts retained in provider-reported units. Confirm billing currency separately.",
+              "notes": "Totals cover returned rows only. Not a final invoice, spending budget, quota balance or cash paid. Discounts may include public runner and other discounts; do not subtract all discounts from included compute credit."
+            }
+          }
+        },
+        "notes": "Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "complete",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "ts": 1797292800,
+                "workersRequests": 0,
+                "workersKVReads": 1
+              },
+              {
+                "ts": 1797379200,
+                "workersRequests": 10
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "available",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": true,
+              "wrapper": "array",
+              "declared_rows": null,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": 10,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "denied",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 403,
+          "body": {},
+          "headers": {}
+        },
+        {
+          "status": 429,
+          "body": {},
+          "headers": {}
+        },
+        {
+          "failure": "network"
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "denied",
+            "http_status": 403,
+            "error": "http_error",
+            "data": null
+          },
+          "history": {
+            "status": "unavailable",
+            "http_status": 429,
+            "error": "rate_limited",
+            "data": null
+          },
+          "credits": {
+            "status": "unavailable",
+            "http_status": null,
+            "error": "network_timeout_or_redirect",
+            "data": null
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "missing_day",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "ts": 1797292800,
+                "workersRequests": 0,
+                "workersKVReads": 1
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 1,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": false,
+              "wrapper": "array",
+              "declared_rows": null,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": null,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            },
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "array",
+              "result_count": 1,
+              "nested_data_count": null,
+              "known_container_types": {
+                "data": "undefined",
+                "rows": "undefined",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "duplicate",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "ts": 1797292800,
+                "workersRequests": 0,
+                "workersKVReads": 1
+              },
+              {
+                "ts": 1797292800,
+                "workersRequests": 0,
+                "workersKVReads": 1
+              },
+              {
+                "ts": 1797379200,
+                "workersRequests": 10
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 1,
+              "coverage_complete": false,
+              "wrapper": "array",
+              "declared_rows": null,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": 10,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            },
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "array",
+              "result_count": 3,
+              "nested_data_count": null,
+              "known_container_types": {
+                "data": "undefined",
+                "rows": "undefined",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object",
+                "object",
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                },
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                },
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "malformed",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": []
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "failure": "json"
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": false,
+            "result": []
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": []
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [],
+              "pagination": {
+                "returned": 0,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": null,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null,
+            "diagnostic": {
+              "body_type": "unparseable"
+            }
+          },
+          "history": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          },
+          "credits": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "paginated",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ],
+            "result_info": {
+              "total_count": 2
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "ts": 1797292800,
+                "workersRequests": 0,
+                "workersKVReads": 1
+              },
+              {
+                "ts": 1797379200,
+                "workersRequests": 10
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ],
+            "result_info": {
+              "total_count": 20
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": 2,
+                "complete": false
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": true,
+              "wrapper": "array",
+              "declared_rows": null,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": 10,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": 20,
+                "complete": false
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "unexpected",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "ts": 1,
+                  "workersRequests": 7
+                }
+              ],
+              "secret": "fixture-secret"
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null,
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "object",
+              "result_count": null,
+              "nested_data_count": 1,
+              "known_container_types": {
+                "data": "array",
+                "rows": "undefined",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "wrapped",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "ts": 1797292800,
+                  "workersRequests": 0,
+                  "workersKVReads": 1
+                },
+                {
+                  "ts": 1797379200,
+                  "workersRequests": 10
+                }
+              ],
+              "rows": 2
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "available",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": true,
+              "wrapper": "data_rows",
+              "declared_rows": 2,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": 10,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "truncated",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "ts": 1797292800,
+                  "workersRequests": 0,
+                  "workersKVReads": 1
+                },
+                {
+                  "ts": 1797379200,
+                  "workersRequests": 10
+                }
+              ],
+              "rows": 3
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": false,
+              "wrapper": "data_rows",
+              "declared_rows": 3,
+              "truncated": true,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": 0,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": 10,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            },
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "object",
+              "result_count": null,
+              "nested_data_count": 2,
+              "known_container_types": {
+                "data": "array",
+                "rows": "number",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object",
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                },
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "invalid_count",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "ts": 1797292800,
+                  "workersRequests": 0,
+                  "workersKVReads": 1
+                },
+                {
+                  "ts": 1797379200,
+                  "workersRequests": 10
+                }
+              ],
+              "rows": 1
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "unavailable",
+            "http_status": 200,
+            "error": "invalid_response",
+            "data": null,
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "object",
+              "result_count": null,
+              "nested_data_count": 2,
+              "known_container_types": {
+                "data": "array",
+                "rows": "number",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object",
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                },
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "unknown_shape",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "timestamp": "2026-12-15",
+                  "value": 9,
+                  "secret": "fixture-secret"
+                }
+              ],
+              "rows": 1
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 0,
+              "unexpected_or_duplicate_rows": 1,
+              "coverage_complete": false,
+              "wrapper": "data_rows",
+              "declared_rows": 1,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": null,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": null,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            },
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "object",
+              "result_count": null,
+              "nested_data_count": 1,
+              "known_container_types": {
+                "data": "array",
+                "rows": "number",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "undefined",
+                  "workersRequests": "undefined",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    },
+    {
+      "provider": "cloudflare",
+      "name": "negative",
+      "replies": [
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "currency": "USD",
+                "price": 0,
+                "rate_plan": {
+                  "id": "free",
+                  "public_name": "Free",
+                  "scope": "account"
+                },
+                "intent": "PAYGO",
+                "client_secrets": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "data": [
+                {
+                  "ts": 1797292800,
+                  "workersRequests": -1,
+                  "workersKVReads": 1
+                },
+                {
+                  "ts": 1797379200,
+                  "workersRequests": -1
+                }
+              ],
+              "rows": 2
+            }
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": [
+              {
+                "amount": 5,
+                "currency": "USD",
+                "description": "fixture-secret",
+                "hosted_invoice_url": "fixture-secret"
+              }
+            ]
+          },
+          "headers": {}
+        },
+        {
+          "status": 200,
+          "body": {
+            "success": true,
+            "result": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "eligible": true
+            }
+          },
+          "headers": {}
+        }
+      ],
+      "expected": {
+        "schema_version": 1,
+        "provider": "cloudflare",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "source": "Cloudflare REST API via scoped token",
+        "status": "partial",
+        "cash_paid_usd": null,
+        "actual_invoice_total_usd": null,
+        "accrued_cost_usd": null,
+        "quota_baseline_complete": false,
+        "endpoints": {
+          "subscriptions": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "plan_id": "free",
+                  "plan_name": "Free",
+                  "scope": "account",
+                  "zone": null,
+                  "currency": "USD",
+                  "reported_subscription_price": 0,
+                  "state": null,
+                  "frequency": null,
+                  "period_start": null,
+                  "period_end": null,
+                  "intent": "PAYGO",
+                  "included_users": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "returned_price_sum_usd": 0,
+              "price_sum_scope": "returned subscriptions only; not invoice, accrued cost or cash paid"
+            }
+          },
+          "usage": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "since_utc": "2026-12-15",
+              "until_exclusive_utc": "2026-12-17",
+              "granularity": "day",
+              "expected_days": 2,
+              "observed_days": 2,
+              "unexpected_or_duplicate_rows": 0,
+              "coverage_complete": true,
+              "wrapper": "data_rows",
+              "declared_rows": 2,
+              "truncated": false,
+              "days": [
+                {
+                  "ts": 1797292800,
+                  "metrics": {
+                    "workersRequests": null,
+                    "workersKVReads": 1,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                },
+                {
+                  "ts": 1797379200,
+                  "metrics": {
+                    "workersRequests": null,
+                    "workersKVReads": null,
+                    "streamMinutesViewed": null,
+                    "rateLimitingRequestsAllowed": null,
+                    "loadBalancingQueries": null,
+                    "argoAcceleratedBytes": null,
+                    "imageResizingRequests": null,
+                    "spectrumBytesTransferred": null,
+                    "mediaUniqueTransformations": null
+                  }
+                }
+              ],
+              "notes": "Only provider-returned billing metrics. Missing metrics remain null. Not a quota total or invoice. R2 and D1 usage require separate analytics."
+            },
+            "diagnostic": {
+              "body_type": "object",
+              "success_type": "boolean",
+              "success_is_true": true,
+              "result_type": "object",
+              "result_count": null,
+              "nested_data_count": 2,
+              "known_container_types": {
+                "data": "array",
+                "rows": "number",
+                "usage": "undefined",
+                "result": "undefined"
+              },
+              "sample_row_types": [
+                "object",
+                "object"
+              ],
+              "known_field_types": [
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "number"
+                },
+                {
+                  "ts": "number",
+                  "workersRequests": "number",
+                  "workersKVReads": "undefined"
+                }
+              ]
+            }
+          },
+          "history": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "items": [
+                {
+                  "occurred_at": null,
+                  "type": null,
+                  "action": null,
+                  "status": null,
+                  "currency": "USD",
+                  "amount": 5,
+                  "amount_to_pay": null
+                }
+              ],
+              "pagination": {
+                "returned": 1,
+                "total_count": null,
+                "complete": null
+              },
+              "scope": "first page only; no invoice totals inferred"
+            }
+          },
+          "credits": {
+            "status": "ok",
+            "http_status": 200,
+            "error": null,
+            "data": {
+              "currency": "USD",
+              "confirmed_balance_cents": 500,
+              "original_amount_cents": null,
+              "percent_consumed": null,
+              "days_remaining": null,
+              "eligible": true,
+              "has_record": null,
+              "valid_from": null,
+              "valid_to": null
+            }
+          }
+        },
+        "notes": "Endpoint success is not proof of zero cost. This collector does not establish the full quota baseline or authorize paid work."
+      }
+    }
+  ],
+  "combined": [
+    {
+      "name": "both_available",
+      "expected": {
+        "schema_version": 1,
+        "kind": "finops_report",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "status": "available",
+        "providers": {
+          "github": {
+            "status": "available",
+            "data": {
+              "provider": "github",
+              "status": "available"
+            }
+          },
+          "cloudflare": {
+            "status": "available",
+            "data": {
+              "provider": "cloudflare",
+              "status": "available"
+            }
+          }
+        },
+        "monthly_incremental_cash_budget_usd": 0,
+        "actual_total_invoice_usd": null,
+        "actual_total_cash_paid_usd": null,
+        "quota_baseline_complete": false,
+        "spending_guard_verified": false,
+        "new_potentially_billable_jobs_allowed": false,
+        "notes": "Provider windows, currencies, discounts and credit types differ; no cross-provider cost totals. Read-only collection never authorizes compute or deployment."
+      }
+    },
+    {
+      "name": "one_unavailable",
+      "expected": {
+        "schema_version": 1,
+        "kind": "finops_report",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "status": "partial",
+        "providers": {
+          "github": {
+            "status": "unavailable",
+            "data": null,
+            "error": "configuration_or_collection_failed"
+          },
+          "cloudflare": {
+            "status": "available",
+            "data": {
+              "provider": "cloudflare",
+              "status": "available"
+            }
+          }
+        },
+        "monthly_incremental_cash_budget_usd": 0,
+        "actual_total_invoice_usd": null,
+        "actual_total_cash_paid_usd": null,
+        "quota_baseline_complete": false,
+        "spending_guard_verified": false,
+        "new_potentially_billable_jobs_allowed": false,
+        "notes": "Provider windows, currencies, discounts and credit types differ; no cross-provider cost totals. Read-only collection never authorizes compute or deployment."
+      }
+    },
+    {
+      "name": "not_configured",
+      "expected": {
+        "schema_version": 1,
+        "kind": "finops_report",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "status": "partial",
+        "providers": {
+          "github": {
+            "status": "available",
+            "data": {
+              "provider": "github",
+              "status": "available"
+            }
+          },
+          "cloudflare": {
+            "status": "not_configured",
+            "data": null
+          }
+        },
+        "monthly_incremental_cash_budget_usd": 0,
+        "actual_total_invoice_usd": null,
+        "actual_total_cash_paid_usd": null,
+        "quota_baseline_complete": false,
+        "spending_guard_verified": false,
+        "new_potentially_billable_jobs_allowed": false,
+        "notes": "Provider windows, currencies, discounts and credit types differ; no cross-provider cost totals. Read-only collection never authorizes compute or deployment."
+      }
+    },
+    {
+      "name": "incorrect_identity",
+      "expected": {
+        "schema_version": 1,
+        "kind": "finops_report",
+        "collected_at": "2026-12-17T12:00:00.000Z",
+        "status": "partial",
+        "providers": {
+          "github": {
+            "status": "available",
+            "data": {
+              "provider": "github",
+              "status": "available"
+            }
+          },
+          "cloudflare": {
+            "status": "unavailable",
+            "data": null,
+            "error": "configuration_or_collection_failed"
+          }
+        },
+        "monthly_incremental_cash_budget_usd": 0,
+        "actual_total_invoice_usd": null,
+        "actual_total_cash_paid_usd": null,
+        "quota_baseline_complete": false,
+        "spending_guard_verified": false,
+        "new_potentially_billable_jobs_allowed": false,
+        "notes": "Provider windows, currencies, discounts and credit types differ; no cross-provider cost totals. Read-only collection never authorizes compute or deployment."
+      }
+    }
+  ]
+}
