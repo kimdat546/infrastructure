@@ -26,7 +26,7 @@
   "api_connected": true,
   "actual_cash_charge": null,
   "bridge": {
-    "state": "phase3b_offline_lifecycle_simulation",
+    "state": "phase3c_local_journal_and_locked_request_preparation",
     "execution_enabled": false,
     "api_version": "v0 experimental",
     "credential_names": [
@@ -66,7 +66,7 @@
       "web-box"
     ],
     "protected_names_note": "Names are snapshot hints, not authoritative resource identity; never mutate pre-existing or unowned resources. Do not resume/open terminal merely to inspect.",
-    "next_gate": "Verify API account identity, promo eligibility, fresh credit and tariff, hard paid-overage protection, v0 mutation schemas and TTL capability, durable journal, exclusive lease; separate approval before implementing live transport. No compute permitted.",
+    "next_gate": "Obtain exact authenticated v0 OpenAPI and feature contract with separately approved read-only preflight; verify account identity, tariff, promo eligibility and provider no-paid-overage guarantee. Design durable shared storage/lock for future runner and bind real receipts/inventory. No live mutation authorized.",
     "lifecycle": {
       "state_machine": "simulation_only",
       "live_transport": false,
@@ -81,6 +81,16 @@
         "minimum_available_credit_usd": 1
       },
       "native_test_cases_passed": 5
+    },
+    "phase3c": {
+      "live_transport": false,
+      "wire_schema_verified": false,
+      "contract_discovery_path": "GET /v0/openapi",
+      "journal": "single_host_private_filesystem_atomic_snapshot",
+      "exclusive_lock": "local_create_exclusive_no_auto_steal",
+      "recovery": "manual_reconcile_no_retry",
+      "native_test_cases_passed": 7,
+      "provider_hard_stop_verified": false
     }
   },
   "service": "Docker Agentic Platform",

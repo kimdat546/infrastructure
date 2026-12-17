@@ -37,6 +37,16 @@
       "require_exclusive_lease": true,
       "protect_existing_resources": true,
       "allowed_task": "smoke_echo"
+    },
+    "phase3c": {
+      "execution_enabled": false,
+      "wire_schema_verified": false,
+      "provider_hard_stop_verified": false,
+      "lock_scope": "single_host_trusted_private_directory",
+      "require_shared_durable_state_for_ephemeral_runners": true,
+      "auto_steal_lock": false,
+      "auto_retry_mutation": false,
+      "require_authenticated_receipt_and_fresh_inventory": true
     }
   },
   "thinkpad": {
