@@ -20,6 +20,7 @@ pub enum Error {
     LockLost,
     InvalidFile,
     InterruptedWrite,
+    LegacyJournal,
     InvalidRecord,
     Poisoned,
 }
@@ -138,6 +139,15 @@ impl LockedStore {
         }
         if private_file(&self.root.join(LOCK), self.uid, 80)? != self.token.as_bytes() {
             return Err(Error::LockLost);
+        }
+        // A previous JS-format journal must never be mistaken for an empty store.
+        if exists(&self.root.join("journal.json"))? {
+            return Err(Error::LegacyJournal);
+        }
+        for entry in fs::read_dir(&self.root)? {
+            if entry?.file_name().to_string_lossy().starts_with("journal.tmp-") {
+                return Err(Error::InterruptedWrite);
+            }
         }
         if exists(&self.root.join(TEMP))? {
             return Err(Error::InterruptedWrite);

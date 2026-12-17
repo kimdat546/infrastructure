@@ -66,6 +66,20 @@ pub struct Journal {
     receipt_bound: bool,
     ttl: Option<(u64, u64)>,
 }
+/// Version-independent state for a reviewed persistence codec.
+/// Restoring a snapshot is never evidence that a provider action is authorized.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub phase: Phase,
+    pub name: String,
+    pub account: String,
+    pub request_key: String,
+    pub baseline_ids: Vec<String>,
+    pub baseline_names: Vec<String>,
+    pub resource_id: Option<String>,
+    pub receipt_bound: bool,
+    pub ttl: Option<(u64, u64)>,
+}
 #[derive(Debug, PartialEq, Eq)]
 pub struct Intent {
     pub method: &'static str,
@@ -89,6 +103,76 @@ pub enum Recovery {
     IdentityMismatch,
 }
 impl Journal {
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            phase: self.phase,
+            name: self.name.clone(),
+            account: self.account.clone(),
+            request_key: self.request_key.clone(),
+            baseline_ids: self.baseline_ids.iter().cloned().collect(),
+            baseline_names: self.baseline_names.iter().cloned().collect(),
+            resource_id: self.resource_id.clone(),
+            receipt_bound: self.receipt_bound,
+            ttl: self.ttl,
+        }
+    }
+    pub fn restore(s: Snapshot) -> Result<Self, Reject> {
+        const MAX_SAFE: u64 = 9_007_199_254_740_991;
+        if !probe_name(&s.name)
+            || protected_name(&s.name)
+            || !valid_id(&s.account)
+            || !valid_id(&s.request_key)
+            || s.baseline_ids.len() > 1000
+            || s.baseline_names.len() > s.baseline_ids.len()
+            || s.baseline_ids.iter().any(|id| !valid_id(id))
+            || s.baseline_names.iter().any(|n| n.len() > 128 || n == &s.name)
+            || s.resource_id.as_ref().is_some_and(|id| !valid_id(id))
+        {
+            return Err(Reject::Baseline);
+        }
+        let ids: BTreeSet<_> = s.baseline_ids.iter().cloned().collect();
+        let names: BTreeSet<_> = s.baseline_names.iter().cloned().collect();
+        if ids.len() != s.baseline_ids.len() || names.len() != s.baseline_names.len() {
+            return Err(Reject::Baseline);
+        }
+        if s.receipt_bound
+            && s.resource_id.as_ref().is_none_or(|id| ids.contains(id))
+        {
+            return Err(Reject::Ownership);
+        }
+        if let Some((observed, deadline)) = s.ttl {
+            if !s.receipt_bound
+                || deadline > MAX_SAFE
+                || !deadline
+                    .checked_sub(observed)
+                    .is_some_and(|delta| (1..=3_600_000).contains(&delta))
+            {
+                return Err(Reject::Ttl);
+            }
+        }
+        let valid_phase = match s.phase {
+            Phase::CreatePending => {
+                s.resource_id.is_none() && !s.receipt_bound && s.ttl.is_none()
+            }
+            Phase::Owned | Phase::ExecPending => s.receipt_bound && s.ttl.is_some(),
+            Phase::CleanupPending | Phase::Closed => s.receipt_bound,
+            Phase::Reconcile => true,
+        };
+        if !valid_phase {
+            return Err(Reject::State);
+        }
+        Ok(Self {
+            phase: s.phase,
+            name: s.name,
+            account: s.account,
+            request_key: s.request_key,
+            baseline_ids: ids,
+            baseline_names: names,
+            resource_id: s.resource_id,
+            receipt_bound: s.receipt_bound,
+            ttl: s.ttl,
+        })
+    }
     pub fn start(name: &str, request_key: &str, i: &Inventory<'_>) -> Result<Self, Reject> {
         if !probe_name(name)
             || protected_name(name)
@@ -296,6 +380,28 @@ mod tests {
             complete: true,
             rows,
         }
+    }
+    #[test]
+    fn restored_state_rejects_invalid_ownership_and_ttl() {
+        let mut j = Journal::start(NAME, "key1", &inv(&[row("old", "web-box")])).unwrap();
+        assert_eq!(Journal::restore(j.snapshot()), Ok(j.clone()));
+        let r = row("new", NAME);
+        j.receipt("key1", &r, true, 1).unwrap();
+        assert_eq!(Journal::restore(j.snapshot()), Ok(j.clone()));
+        for change in 0..5 {
+            let mut s = j.snapshot();
+            match change {
+                0 => s.resource_id = Some("old".into()),
+                1 => s.ttl = Some((1, 3_600_002)),
+                2 => s.receipt_bound = false,
+                3 => s.baseline_ids.push("old".into()),
+                _ => s.phase = Phase::CreatePending,
+            }
+            assert!(Journal::restore(s).is_err());
+        }
+        j.cleanup().unwrap();
+        j.close(&inv(&[])).unwrap();
+        assert_eq!(Journal::restore(j.snapshot()), Ok(j));
     }
     #[test]
     fn fixed_intents_and_verified_absence() {
