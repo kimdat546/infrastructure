@@ -1,0 +1,9 @@
+# Existing deployment diagnosis — wandering-tales-web
+
+Observed 2026-12-18 ICT, read-only, no deployment or source change.
+
+- Vercel latest three returned deployments are ERROR, production target. Latest created 2026-05-06T08:15:52.014Z, not a new December failure. [Inspector](https://vercel.com/reachi-nguyens-projects/wandering-tales-web/8pNPR9eWBpEXvK6vB6VJ4cs1AUmJ), source commit [1ce1bce](https://github.com/kimdat546/wandering-tales/commit/1ce1bce750de626309dbdbbcda510f0e75799d7a), branch main. No inference about current serving uptime.
+- Build log: Next.js compiled successfully, then type checking failed at `apps/web/src/components/header.tsx:23:19`, `Link href={to}`, with union of '/' and '/todos' not assignable to typed route. Turbo web#build exited 1. This observed failure is application code, not proof of a provider outage or insufficient compute.
+- Source verified at exact failed commit: header links Home and Todos; `apps/web/next.config.ts` enables typedRoutes. Non-truncated recursive Git tree has src/app/page.tsx and src/app/map/page.tsx, and no src/app/todos/page.tsx in the inspected app routes. Stale /todos link is supported diagnosis; no current-main comparison yet.
+- Proposed scoped fix if this app is prioritized: verify current source and intended navigation, remove stale Todos link or replace with an intended existing route; do not disable typedRoutes or cast away the error. Review source/security before any execution; failed commit message references a prior malware cleanup notice, not evidence of present infection. No dependency install or code executed. If current source still affected and repo scope is granted, test in isolation with existing tooling and no new paid job, then separate deploy review.
+- No source repo writes, builds, reruns, deployments, production or provider changes. No log secrets recorded. Existing project health is otherwise unverified.
