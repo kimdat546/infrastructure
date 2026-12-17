@@ -14,3 +14,5 @@ Open the generated local HTML; keep it private because it contains inventory and
 ## Synthetic Rust-driven component gallery
 
 `bash apps/dashboard/validate-gallery.sh /tmp/infrastructure-gallery.html` generates a local preview from `cargo run --locked --offline -p infra-finops-json --bin infra -- demo`. Requires Rust, cached locked dependencies, Node and TypeScript. Demo only; no live command, credentials or private snapshot. Contract schema in `contracts/dashboard-demo-v1.schema.json`; TypeScript decoder adds cross-field checks. Gallery follows DESIGN.md, system/light/dark theme, semantic compact tables, keyboard focus, responsive sidebar, tactile links, disabled compute and expandable evidence. This is pre-SvelteKit component validation, not deployed UI; browser/contrast/a11y review pending.
+
+Validated on GitHub Actions 50126011836: 46 Rust tests and 3 TypeScript gallery integration tests, generated HTML from CLI output. Browser/visual accessibility audit and SvelteKit still pending.
