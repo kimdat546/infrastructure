@@ -1,14 +1,11 @@
 # Infrastructure — current state
 **2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
-## FinOps monthly summary · offline development
-The review-only patch based on `535d86f` adds scoped personal calendar-month evidence without changing the v1 detail totals or preview diagnostics. The private dashboard can display the optional projection and declines wrong-account, wrong-month and expired-session evidence. The deployed bridge remains unchanged and does not supply this projection. Currency, quotas and invoices are not inferred.
-Verified locally: synthetic decimal arithmetic, unchanged frozen v1 wire fixtures, 8 Node decoder tests, clean diff. On the owner's Mac, the original patch passed all 12 adapter cases and the
-synthetic CLI; the full crate run flagged the pre-existing release workflow
-and rustfmt flagged an assertion. The offline follow-up narrows the workflow
-exception to one exact reviewed file and fixes that assertion. Follow-up Rust
-results are pending; Svelte build/check, browser/mobile and production remain
-unverified for this patch.
+## FinOps monthly summary · offline acceptance, owner-reported on Mac
+
+The scope-checked monthly projection and private FinOps panel are accepted offline. On Mac the owner reported the hotfix `616d5d6` applied cleanly, Cargo crate tests and the inventory CLI passed, then a format-only `cargo fmt --all` commit `4f01c08` with Rust tests still passing. Node 8/8, demo preparation, Svelte check (0 errors), both local builds and Playwright demo 4/4 plus private 5/5 passed. This is local evidence, not a production release.
+
+The current deployed bridge still has no optional GitHub monthly evidence; an unconnected view shows Unknown. Existing inventory and detail totals are unchanged, and currency, invoices, quota and repository costs are not inferred. Next: review the owner-bound, no-store bridge contract and synthetic verification plan. Any bounded live comparison or deployment needs separate approval. See the [review-only handoff](SESSION_HANDOFF.md#next-checkpoint--bridgelive-comparison-review-only). No live comparison, remote write or trial change follows from local acceptance.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
@@ -22,11 +19,11 @@ Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside G
 
 [Activity](https://infra.hypercoding.dev/activity/) shows up to 20 agent events including issues and eight separate provider observations. Only successful provider writes appear in the latter. [FinOps](https://infra.hypercoding.dev/finops/) adds a fixed snapshot of D1 row counts and R2 operations across seven full UTC days. The private STORAGE binding is separate from the trial and must be refreshed independently. No monetary values or quota balances are inferred. Keep private observations outside Git.
 
-The approved external trial is limited to seven daily slots, pinned to [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570). After release the pinned operator validated the live Rust module and provider aggregates in read-only mode. The first scheduled write was still pending at this checkpoint. Verify its receipt separately. Do not backfill or renew automatically.
+The approved external trial is limited to seven daily slots, pinned to [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570). After release the pinned operator validated the live Rust module and provider aggregates in read-only mode. The first-write status in that earlier checkpoint is historical; the FinOps review does not require another trial check or run.
 
 Earlier release passed 108 Rust tests, Clippy, fmt, Wasm checks, 21 TypeScript tests, Svelte checks, both builds, 4 demo and 4 private browser cases, local signed origin, workerd and Chromium on eight routes. An initial receiver test rejected streamed requests with no Content-Length. Bounded streaming and size checks now pass. Protected browser checks covered remote fixtures, local preview without upload and the real aggregate snapshot in an isolated runtime. No new CI workflow. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
 
-Next, verify the trial receipt and billing scope. Before remote enrollment, confirm approved private access to a pilot host, validate counters there and review separate ingress and key provisioning. Keep Docker and MCP execution paused. No paid resources or general job dispatch. Target USD 0 incremental spend.
+Before any separately authorized remote enrollment, confirm approved private access to a pilot host, validate counters there and review separate ingress and key provisioning. Keep Docker and MCP execution paused. No paid resources or general job dispatch. Target USD 0 incremental spend.
 
 At the baseline review, npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
 

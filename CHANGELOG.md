@@ -313,3 +313,13 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
   No workflow file or trigger was changed.
 - Apply the reported formatter fix. The original patch passed 12 adapter cases
   and the fixture CLI on the owner's Mac; the follow-up Rust gates are pending.
+
+### 2026-12-18 · close the offline FinOps checkpoint
+- Owner-reported Mac: the hotfix `616d5d6` applied cleanly; crate tests and the
+  inventory CLI passed. The owner ran `cargo fmt --all` in format-only commit
+  `4f01c08` and reported Rust tests still passing.
+- Owner-reported Mac: Node 8/8; demo preparation, Svelte check (0 errors), demo
+  and private builds, and local Playwright demo 4/4 and private 5/5 passed.
+- Record a review-only plan for the private bridge and an optional, separately
+  approved read-only comparison. No code, configuration, CI, production billing
+  request, deployment or trial schedule change in this documentation update.
