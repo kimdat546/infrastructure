@@ -35,3 +35,5 @@ M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked l
 
 ## Reporting and change control
 Use categorical evidence (planned / implemented offline / tested / live verified / accepted), not guessed percentage as release gate. Prior 37% project and 65% Rust estimates are informal, not measured. No production cutover or policy weakening merely because tests pass. Record exact source SHA, CI links, blocked gates and next task. Keep older roadmap history at [pre-consolidation snapshot](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/ROADMAP.md).
+
+M2 checkpoint: local authenticated API + private-build dashboard contract accepted in CI 50209325931. Deployment target infra.hypercoding.dev, not apex. Remaining: static origin serving, JWKS refresh, actual provider evidence, host/security acceptance, dedicated Access/Tunnel/DNS. See runbooks/PRIVATE_DASHBOARD.md.

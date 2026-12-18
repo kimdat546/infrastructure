@@ -11,3 +11,4 @@
 - Vietnamese communication, compact concrete results and links; no asynchronous work claims.
 - Owner requests faster independent workstreams and sub-agents where available. Use existing execution tools and scoped parallel batches; no new agent framework solely for development. Do not claim actual delegation unless a callable agent tool is available and used.
 - Source migration accepted offline on 2026-12-18: 44/44 JS retired, zero tracked legacy JS/Python. Keep guard enabled; generated frontend/dependencies excluded. Private authenticated MVP is next; deployed MCP runtime remains paused and unchanged.
+- Owner approved infra.hypercoding.dev (not apex); Cloudflare Access owner OTP, same-origin Rust API and Tunnel. Keep other projects/wildcard unchanged; no production mutation before deployment gates.
