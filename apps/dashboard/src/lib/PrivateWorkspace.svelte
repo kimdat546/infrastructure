@@ -2,12 +2,12 @@
   import {onMount} from 'svelte';
   import Machines from './Machines.svelte';
   import GithubBilling from './GithubBilling.svelte';
-  import type {BillingView} from './github-billing';
+  import {privateView,type BillingView} from './github-billing';
   import StorageActivity from './StorageActivity.svelte';
   import DailyReference from './DailyReference.svelte';
   import TrafficHistory from './TrafficHistory.svelte';
   import MetricTable from './MetricTable.svelte';
-  import {loadSnapshot,type Snapshot,type Inventory,type Providers,type Measured,type Historical,type Compared} from './private-api';
+  import {decode,type Snapshot,type Inventory,type Providers,type Measured,type Historical,type Compared} from './private-api';
   let {title}:{title:string}=$props();
   let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
   let snapshot=$state<Snapshot|null>(null);
@@ -23,7 +23,7 @@
     status='loading';clearEvidence();
     const timer=setTimeout(()=>controller.abort(),5000);
     try{
-      const result=await loadSnapshot(controller.signal,title==='FinOps');
+      const result=await privateView(title==='FinOps',controller.signal,decode);
       if(request!==controller)return;
       snapshot=result.snapshot;billing=result.billing;status='ready';
       if (billing.state==='ready') {

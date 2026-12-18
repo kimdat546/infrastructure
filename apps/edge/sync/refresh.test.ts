@@ -89,6 +89,15 @@ test('D1 requires matching identity, bound insert and exact read-back',async ctx
   assert.equal(writes,1);
 });
 
+test('local Wasm checker loads under native Node and rejects invalid input',()=>{
+  const checked=spawnSync(process.execPath,['apps/edge/check-inventory.ts'],{
+    input:'{',encoding:'utf8'
+  });
+  assert.equal(checked.status,1);
+  assert.equal(checked.stdout,'');
+  assert.equal(checked.stderr.trim(),'Inventory rejected. Keep the last verified version.');
+});
+
 test('adapter publishes only after Rust and Wasm validation',()=>{
   const now=Math.floor(Date.now()/1000);
   const stamp=now%86400<60?now-60:now;

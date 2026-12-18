@@ -1,5 +1,5 @@
-import {privateView} from './github-billing';
-// Strict native and Workers responses. Do not substitute demo data.
+// Pure decoder shared by the browser, Worker and native Node preflight.
+// Keep this module independent of the browser transport. Do not substitute demo data.
 export const ids=['overview','compute','machines','projects','network','finops','activity','policies'] as const;
 type Offline={schema_version:1;source:'unconnected';observed_at_utc:null;sections:{id:typeof ids[number];status:'not_connected';records:null}[];policy:{incremental_cash_target_usd:0;actual_invoice_usd:null;quota_baseline_complete:false;new_jobs_allowed:false}};
 const metrics=['workers','pages','d1','r2','zones','access','tunnels'] as const;
@@ -102,4 +102,3 @@ export function decode(input:unknown):Snapshot{
   }
   return v as Snapshot;
 }
-export const loadSnapshot = (signal:AbortSignal, finops=false) => privateView(finops,signal,decode);

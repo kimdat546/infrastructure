@@ -13,8 +13,6 @@ const hooks=registerHooks({
     if (context.parentURL?.endsWith('/apps/edge/worker-http.ts') &&
         ['../dashboard/src/lib/github-billing','../dashboard/src/lib/private-api'].includes(specifier))
       return next(specifier+'.ts',context);
-    if (context.parentURL?.endsWith('/apps/dashboard/src/lib/private-api.ts') &&
-        specifier==='./github-billing') return next(specifier+'.ts',context);
     return next(specifier,context);
   }
 });
