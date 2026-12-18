@@ -1,0 +1,15 @@
+{
+  "user": "fixture-user",
+  "timePeriod": {"year": 2024, "month": 4},
+  "usageItems": [
+    {
+      "product": "Actions", "sku": "example-runner", "unitType": "minutes",
+      "grossQuantity": 8, "grossAmount": 0.32, "discountAmount": 0.32, "netAmount": 0
+    },
+    {
+      "product": "Actions", "sku": "example-storage", "unitType": "gigabyte-hours",
+      "grossQuantity": 1.125, "grossAmount": 0.000000000375,
+      "discountAmount": 0.000000000125, "netAmount": 0.00000000025
+    }
+  ]
+}

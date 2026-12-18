@@ -136,3 +136,193 @@ fn oversize_and_wrong_summary_account() {
     assert_eq!(r["summary_preview"]["endpoint_status"], "unavailable");
     assert_eq!(r["quota"], false);
 }
+
+const MONTHLY_FIXTURE: &str = include_str!("../../../fixtures/finops/github-monthly-synthetic.json");
+const DETAIL: &str = r#"{"usageItems":[{"date":"2024-04-01","product":"Actions","sku":"detail-only","unitType":"minutes","quantity":11,"grossAmount":1.75,"discountAmount":0.25,"netAmount":1.5}]}"#;
+
+fn monthly_collect(
+    detail: Result<Reply, Error>,
+    summary: Result<Reply, Error>,
+) -> serde_json::Value {
+    let mut t = mock(vec![detail, summary]);
+    let c = infra_finops_json::wire::GitHubContext {
+        username: "fixture-user",
+        secret: "fixture-token",
+        year: 2024,
+        month: 4,
+        collected_at: "2024-04-16T10:20:30.000Z",
+    };
+    let r = collect_github(&mut t, &c, Date::new(2024, 4, 16).unwrap()).unwrap();
+    assert_eq!(t.seen.len(), 2);
+    assert_eq!(t.seen[0].0, Route::GithubUsage);
+    assert_eq!(t.seen[1].0, Route::GithubSummary);
+    assert!(!r.to_string().contains("fixture-token"));
+    r
+}
+
+#[test]
+fn summary_only_distinguishes_denied_detail_zero_and_small_measurements() {
+    let r = monthly_collect(reply(403, "{}"), reply(200, MONTHLY_FIXTURE));
+    let m = &r["verified_monthly_summary"];
+    assert_eq!(m["source"], "github_usage_summary");
+    assert_eq!(m["scope"], "personal_account");
+    assert_eq!(m["account"], "fixture-user");
+    assert_eq!(m["period"], "2024-04");
+    assert_eq!(m["collected_at"], "2024-04-16T10:20:30.000Z");
+    assert!(m["currency"].is_null());
+    assert_eq!(m["gross_amount"].as_f64(), Some(0.320000000375));
+    assert_eq!(m["discount_amount"].as_f64(), Some(0.320000000125));
+    assert_eq!(m["net_amount"].as_f64(), Some(0.00000000025));
+    let groups = m["groups"].as_array().unwrap();
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0]["quantity"].as_f64(), Some(8.0));
+    assert_eq!(groups[0]["unit_type"], "minutes");
+    assert_eq!(groups[0]["net_amount"].as_f64(), Some(0.0));
+    assert_eq!(groups[1]["quantity"].as_f64(), Some(1.125));
+    assert_eq!(groups[1]["unit_type"], "gigabyte-hours");
+    assert!(m.get("quantity").is_none());
+    assert_eq!(r["status"], "partial");
+    assert_eq!(r["endpoints"]["usage"]["status"], "denied");
+    assert!(r["reported_metered_totals"].is_null());
+    assert!(r["actual_invoice_total_usd"].is_null());
+    assert_eq!(r["quota_baseline_complete"], false);
+    assert_eq!(*m, infra_finops_json::dashboard::github_monthly_fixture().unwrap());
+}
+
+#[test]
+fn both_sources_are_not_added_and_denial_never_inferred_from_detail() {
+    let r = monthly_collect(reply(200, DETAIL), reply(200, MONTHLY_FIXTURE));
+    assert_eq!(r["status"], "available");
+    assert_eq!(r["reported_metered_totals"]["net_amount"].as_f64(), Some(1.5));
+    assert_eq!(r["verified_monthly_summary"]["net_amount"].as_f64(), Some(0.00000000025));
+    for status in [401, 403, 429, 500] {
+        let r = monthly_collect(reply(200, DETAIL), reply(status, MONTHLY_FIXTURE));
+        assert!(r["verified_monthly_summary"].is_null());
+        assert_eq!(r["reported_metered_totals"]["net_amount"].as_f64(), Some(1.5));
+    }
+}
+
+#[test]
+fn summary_requires_positive_scope_evidence_and_complete_rows() {
+    use serde_json::{Value, json};
+    let base: Value = serde_json::from_str(MONTHLY_FIXTURE).unwrap();
+    for (path, bad) in [
+        ("/user", Value::Null),
+        ("/user", json!("wrong-example")),
+        ("/timePeriod", Value::Null),
+        ("/timePeriod", json!({"year":2024})),
+        ("/timePeriod/year", json!(2025)),
+        ("/timePeriod/month", json!(5)),
+        ("/timePeriod", json!({"year":2024,"month":4,"day":1})),
+        ("/usageItems", json!([])),
+        ("/usageItems/0/product", json!(" ")),
+        ("/usageItems/0/sku", Value::Null),
+        ("/usageItems/0/sku", json!(" leading-example")),
+        ("/usageItems/0/sku", json!("hidden\u{202e}example")),
+        ("/usageItems/0/sku", json!("🍃".repeat(101))),
+        ("/usageItems/0/unitType", Value::Null),
+        ("/usageItems/0/grossQuantity", json!(-1)),
+        ("/usageItems/0/grossAmount", json!("0")),
+        ("/usageItems/0/grossAmount", Value::Null),
+        ("/usageItems/0/discountAmount", json!(false)),
+        ("/usageItems/0/netAmount", Value::Null),
+        ("/usageItems/0/netAmount", json!(4)),
+    ] {
+        let mut body = base.clone();
+        *body.pointer_mut(path).unwrap() = bad;
+        let r = monthly_collect(reply(403, "{}"), reply(200, &body.to_string()));
+        assert!(r["verified_monthly_summary"].is_null(), "{path}");
+    }
+    for name in ["user", "timePeriod"] {
+        let mut body = base.clone();
+        body.as_object_mut().unwrap().remove(name);
+        let r = monthly_collect(reply(403, "{}"), reply(200, &body.to_string()));
+        assert!(r["verified_monthly_summary"].is_null(), "{name}");
+        assert_eq!(r["endpoints"]["summary"]["status"], "ok", "{name}");
+        assert_eq!(
+            r["endpoints"]["summary"]["data"]["coverage_status"],
+            "reported_rows_valid",
+            "{name}"
+        );
+    }
+    let mut body = base;
+    body["usageItems"][0].as_object_mut().unwrap().remove("netAmount");
+    assert!(monthly_collect(reply(403, "{}"), reply(200, &body.to_string()))["verified_monthly_summary"].is_null());
+    for rel in ["next", "previous", "last"] {
+        let mut p = reply(200, MONTHLY_FIXTURE).unwrap();
+        p.link = Some(format!(r#"<https://example.invalid/not-followed>; rel="{rel}""#));
+        let r = monthly_collect(reply(403, "{}"), Ok(p));
+        assert!(r["verified_monthly_summary"].is_null(), "{rel}");
+    }
+}
+
+#[test]
+fn monthly_groups_exact_decimals_and_trusts_reported_net_not_subtraction() {
+    use serde_json::{Value, json};
+    let mut b: Value = serde_json::from_str(MONTHLY_FIXTURE).unwrap();
+    let mut small = b["usageItems"][1].clone();
+    small["netAmount"] = json!(0.000000000249);
+    small["repositoryName"] = json!("omit-me-synthetic-marker");
+    b["usageItems"] = json!([small.clone(), small]);
+    let m = &monthly_collect(reply(403, "{}"), reply(200, &b.to_string()))["verified_monthly_summary"];
+    assert_eq!(m["groups"].as_array().unwrap().len(), 1);
+    assert_eq!(m["groups"][0]["quantity"].as_f64(), Some(2.25));
+    assert_eq!(m["net_amount"].as_f64(), Some(0.000000000498));
+    assert_eq!(m["gross_amount"].as_f64(), Some(0.00000000075));
+    assert!(!m.to_string().contains("omit-me-synthetic-marker"));
+}
+
+#[test]
+fn grouped_provider_net_is_not_rederived_from_gross_minus_discount() {
+    use serde_json::{Value, json};
+    let mut b: Value = serde_json::from_str(MONTHLY_FIXTURE).unwrap();
+    let mut row = b["usageItems"][0].clone();
+    row["grossAmount"] = json!(1);
+    row["discountAmount"] = json!(1);
+    row["netAmount"] = json!(0.000009);
+    b["usageItems"] = json!([row.clone(), row]);
+    let r = monthly_collect(reply(403, "{}"), reply(200, &b.to_string()));
+    let view = &r["verified_monthly_summary"];
+    assert_eq!(view["groups"][0]["gross_amount"].as_f64(), Some(2.0));
+    assert_eq!(view["groups"][0]["discount_amount"].as_f64(), Some(2.0));
+    assert_eq!(view["groups"][0]["net_amount"].as_f64(), Some(0.000018));
+}
+
+#[test]
+fn duplicate_scope_and_amount_fields_cannot_prove_monthly_evidence() {
+    for (key, ambiguous) in [
+        (r#""user": "fixture-user""#, r#""user": "somewhere-else", "user": "fixture-user""#),
+        (r#""month": 4"#, r#""month": 3, "month": 4"#),
+        (r#""netAmount": 0"#, r#""netAmount": 5, "netAmount": 0"#),
+    ] {
+        let body = MONTHLY_FIXTURE.replacen(key, ambiguous, 1);
+        assert_ne!(body, MONTHLY_FIXTURE);
+        let r = monthly_collect(reply(403, "{}"), reply(200, &body));
+        assert!(r["verified_monthly_summary"].is_null(), "{key}");
+    }
+}
+
+#[test]
+fn overprecision_and_unsupported_dimensions_do_not_turn_into_zero() {
+    for number in ["1e-30", "1e-400", "9007199254740992", "-0.2"] {
+        let s = MONTHLY_FIXTURE.replace("0.000000000125", number);
+        assert!(monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null(), "{number}");
+    }
+    let s = MONTHLY_FIXTURE.replace("example-runner", "private-fixture-token-not-a-label");
+    assert!(monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null());
+}
+
+#[test]
+fn exact_fixture_cli_prints_only_monthly_evidence_without_credentials() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_infra"))
+        .args(["finops", "github", "--fixture"])
+        .env_clear()
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert!(out.stderr.is_empty());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v, infra_finops_json::dashboard::github_monthly_fixture().unwrap());
+    assert_eq!(v.as_object().unwrap().len(), 11);
+    assert!(!v.to_string().contains("fixture-token"));
+}

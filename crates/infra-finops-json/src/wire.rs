@@ -140,7 +140,10 @@ fn github_endpoint(reply: WireReply<'_>, c: &GitHubContext<'_>, summary: bool) -
 
 pub fn github(c: &GitHubContext<'_>, usage: WireReply<'_>, summary: WireReply<'_>) -> Value {
     let usage = github_endpoint(usage, c, false);
+    let body = summary.response.body;
+    let link = summary.link;
     let summary = github_endpoint(summary, c, true);
+    let monthly = crate::monthly_summary::project(c, &summary, body, link);
     let complete = usage["data"]["coverage_status"] == "reported_rows_valid";
     let totals = if complete {
         usage["data"]["returned_rows_totals"].clone()
@@ -150,7 +153,7 @@ pub fn github(c: &GitHubContext<'_>, usage: WireReply<'_>, summary: WireReply<'_
     json!({"schema_version":1,"provider":"github","collected_at":c.collected_at,"source":"GitHub personal billing REST API",
         "period":{"year":c.year,"month":c.month,"timezone":"UTC","kind":"calendar_month"},
         "status":if complete {"available"} else {"partial"},"primary_endpoint":"usage","summary_preview":true,
-        "reported_metered_totals":totals,"actual_invoice_total_usd":null,"cash_paid_usd":null,"accrued_cost_usd":null,
+        "verified_monthly_summary":monthly,"reported_metered_totals":totals,"actual_invoice_total_usd":null,"cash_paid_usd":null,"accrued_cost_usd":null,
         "quota_baseline_complete":false,"remaining_compute_credit_usd":null,"spending_budget_usd":null,"stop_usage_when_limit_reached":null,
         "endpoints":{"usage":usage,"summary":summary},"notes":"Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."})
 }

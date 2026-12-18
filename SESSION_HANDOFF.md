@@ -1,6 +1,9 @@
 # Active session handoff — Infrastructure
 **2026-12-18 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## FinOps · offline monthly summary continuation
+At base `535d86f`, the collector now prepares an independent owner-only summary alongside the unchanged detail totals. See [billing validation](runbooks/GITHUB_BILLING_403.md#monthly-account-summary-offline-acceptance) for the synthetic fixture, three offline commands and a separate proposed read-only comparison. Local workspace lacked Rust/Cargo: tests and formatter were not run here. No provider request, sync, deployment or schedule change. This work does not require any trial receipt, backfill or rerun; leave that schedule unchanged.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.

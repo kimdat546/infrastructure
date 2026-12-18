@@ -21,6 +21,11 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         };
         print_report(&report, false)
+    } else if args.len() == 3 && args[0] == "finops" && args[1] == "github" && args[2] == "--fixture" {
+        match infra_finops_json::dashboard::github_monthly_fixture() {
+            Ok(view) => print_report(&view, false),
+            Err(_) => ExitCode::FAILURE,
+        }
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {
@@ -85,6 +90,7 @@ fn main() -> ExitCode {
         }
     } else if args.len() == 1 && args[0] == "--help" {
         println!("infra demo    Print synthetic dashboard contract v1 (offline only)");
+        println!("infra finops github --fixture    Print a synthetic monthly summary (offline only)");
         println!("infra inventory validate    Validate local inventory and locked policies");
         println!(
             "infra finops github|cloudflare|collect --live    Read-only; prior approval required"

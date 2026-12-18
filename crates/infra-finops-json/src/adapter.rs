@@ -180,6 +180,17 @@ fn diagnostic(reply: &Result<Reply, Error>) -> Value {
     }
 }
 
+pub(crate) fn valid_login(username: &str) -> bool {
+    !username.is_empty()
+        && username.len() <= 39
+        && username.as_bytes()[0].is_ascii_alphanumeric()
+        && username.as_bytes()[username.len() - 1].is_ascii_alphanumeric()
+        && username
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        && !username.contains("--")
+}
+
 fn github_requests(
     transport: &mut impl Transport,
     username: &str,
@@ -188,14 +199,7 @@ fn github_requests(
     month: u8,
     today: Date,
 ) -> Result<[Result<Reply, Error>; 2], Error> {
-    if username.is_empty()
-        || username.len() > 39
-        || !username.as_bytes()[0].is_ascii_alphanumeric()
-        || !username.as_bytes()[username.len() - 1].is_ascii_alphanumeric()
-        || !username
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-        || username.contains("--")
+    if !valid_login(username)
         || !token_ok(token)
         || Date::new(year, month, 1)? > today
     {
