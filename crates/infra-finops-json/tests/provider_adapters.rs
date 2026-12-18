@@ -137,7 +137,8 @@ fn oversize_and_wrong_summary_account() {
     assert_eq!(r["quota"], false);
 }
 
-const MONTHLY_FIXTURE: &str = include_str!("../../../fixtures/finops/github-monthly-synthetic.json");
+const MONTHLY_FIXTURE: &str =
+    include_str!("../../../fixtures/finops/github-monthly-synthetic.json");
 const DETAIL: &str = r#"{"usageItems":[{"date":"2024-04-01","product":"Actions","sku":"detail-only","unitType":"minutes","quantity":11,"grossAmount":1.75,"discountAmount":0.25,"netAmount":1.5}]}"#;
 
 fn monthly_collect(
@@ -186,19 +187,31 @@ fn summary_only_distinguishes_denied_detail_zero_and_small_measurements() {
     assert!(r["reported_metered_totals"].is_null());
     assert!(r["actual_invoice_total_usd"].is_null());
     assert_eq!(r["quota_baseline_complete"], false);
-    assert_eq!(*m, infra_finops_json::dashboard::github_monthly_fixture().unwrap());
+    assert_eq!(
+        *m,
+        infra_finops_json::dashboard::github_monthly_fixture().unwrap()
+    );
 }
 
 #[test]
 fn both_sources_are_not_added_and_denial_never_inferred_from_detail() {
     let r = monthly_collect(reply(200, DETAIL), reply(200, MONTHLY_FIXTURE));
     assert_eq!(r["status"], "available");
-    assert_eq!(r["reported_metered_totals"]["net_amount"].as_f64(), Some(1.5));
-    assert_eq!(r["verified_monthly_summary"]["net_amount"].as_f64(), Some(0.00000000025));
+    assert_eq!(
+        r["reported_metered_totals"]["net_amount"].as_f64(),
+        Some(1.5)
+    );
+    assert_eq!(
+        r["verified_monthly_summary"]["net_amount"].as_f64(),
+        Some(0.00000000025)
+    );
     for status in [401, 403, 429, 500] {
         let r = monthly_collect(reply(200, DETAIL), reply(status, MONTHLY_FIXTURE));
         assert!(r["verified_monthly_summary"].is_null());
-        assert_eq!(r["reported_metered_totals"]["net_amount"].as_f64(), Some(1.5));
+        assert_eq!(
+            r["reported_metered_totals"]["net_amount"].as_f64(),
+            Some(1.5)
+        );
     }
 }
 
@@ -240,17 +253,21 @@ fn summary_requires_positive_scope_evidence_and_complete_rows() {
         assert!(r["verified_monthly_summary"].is_null(), "{name}");
         assert_eq!(r["endpoints"]["summary"]["status"], "ok", "{name}");
         assert_eq!(
-            r["endpoints"]["summary"]["data"]["coverage_status"],
-            "reported_rows_valid",
+            r["endpoints"]["summary"]["data"]["coverage_status"], "reported_rows_valid",
             "{name}"
         );
     }
     let mut body = base;
-    body["usageItems"][0].as_object_mut().unwrap().remove("netAmount");
+    body["usageItems"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("netAmount");
     assert!(monthly_collect(reply(403, "{}"), reply(200, &body.to_string()))["verified_monthly_summary"].is_null());
     for rel in ["next", "previous", "last"] {
         let mut p = reply(200, MONTHLY_FIXTURE).unwrap();
-        p.link = Some(format!(r#"<https://example.invalid/not-followed>; rel="{rel}""#));
+        p.link = Some(format!(
+            r#"<https://example.invalid/not-followed>; rel="{rel}""#
+        ));
         let r = monthly_collect(reply(403, "{}"), Ok(p));
         assert!(r["verified_monthly_summary"].is_null(), "{rel}");
     }
@@ -264,7 +281,8 @@ fn monthly_groups_exact_decimals_and_trusts_reported_net_not_subtraction() {
     small["netAmount"] = json!(0.000000000249);
     small["repositoryName"] = json!("omit-me-synthetic-marker");
     b["usageItems"] = json!([small.clone(), small]);
-    let m = &monthly_collect(reply(403, "{}"), reply(200, &b.to_string()))["verified_monthly_summary"];
+    let m =
+        &monthly_collect(reply(403, "{}"), reply(200, &b.to_string()))["verified_monthly_summary"];
     assert_eq!(m["groups"].as_array().unwrap().len(), 1);
     assert_eq!(m["groups"][0]["quantity"].as_f64(), Some(2.25));
     assert_eq!(m["net_amount"].as_f64(), Some(0.000000000498));
@@ -291,7 +309,10 @@ fn grouped_provider_net_is_not_rederived_from_gross_minus_discount() {
 #[test]
 fn duplicate_scope_and_amount_fields_cannot_prove_monthly_evidence() {
     for (key, ambiguous) in [
-        (r#""user": "fixture-user""#, r#""user": "somewhere-else", "user": "fixture-user""#),
+        (
+            r#""user": "fixture-user""#,
+            r#""user": "somewhere-else", "user": "fixture-user""#,
+        ),
         (r#""month": 4"#, r#""month": 3, "month": 4"#),
         (r#""netAmount": 0"#, r#""netAmount": 5, "netAmount": 0"#),
     ] {
@@ -306,10 +327,15 @@ fn duplicate_scope_and_amount_fields_cannot_prove_monthly_evidence() {
 fn overprecision_and_unsupported_dimensions_do_not_turn_into_zero() {
     for number in ["1e-30", "1e-400", "9007199254740992", "-0.2"] {
         let s = MONTHLY_FIXTURE.replace("0.000000000125", number);
-        assert!(monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null(), "{number}");
+        assert!(
+            monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null(),
+            "{number}"
+        );
     }
     let s = MONTHLY_FIXTURE.replace("example-runner", "private-fixture-token-not-a-label");
-    assert!(monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null());
+    assert!(
+        monthly_collect(reply(403, "{}"), reply(200, &s))["verified_monthly_summary"].is_null()
+    );
 }
 
 #[test]

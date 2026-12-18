@@ -119,11 +119,7 @@ fn full_wire_reports_match_independent_oracle() {
         };
         assert_eq!(transport.calls, rs.len());
         assert!(transport.replies.is_empty());
-        assert!(
-            matches_legacy(&collected, case),
-            "adapter {}",
-            case["name"]
-        );
+        assert!(matches_legacy(&collected, case), "adapter {}", case["name"]);
         let result = if case["provider"] == "github" {
             wire::github(&g, replies[0], replies[1])
         } else {

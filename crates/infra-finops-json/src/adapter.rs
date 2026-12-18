@@ -199,10 +199,7 @@ fn github_requests(
     month: u8,
     today: Date,
 ) -> Result<[Result<Reply, Error>; 2], Error> {
-    if !valid_login(username)
-        || !token_ok(token)
-        || Date::new(year, month, 1)? > today
-    {
+    if !valid_login(username) || !token_ok(token) || Date::new(year, month, 1)? > today {
         return Err(Error::InvalidConfig);
     }
     let root = format!("https://api.github.com/users/{username}/settings/billing/usage");

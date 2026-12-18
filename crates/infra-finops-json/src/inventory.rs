@@ -124,10 +124,8 @@ fn reviewed_release_workflow(path: &Path) -> Result<bool, &'static str> {
         .take(MAX_RELEASE_WORKFLOW + 1)
         .read_to_end(&mut bytes)
         .map_err(|_| "cannot read reviewed release workflow")?;
-    Ok(
-        bytes.len() as u64 <= MAX_RELEASE_WORKFLOW
-            && format!("{:x}", Sha256::digest(&bytes)) == RELEASE_WORKFLOW_SHA256,
-    )
+    Ok(bytes.len() as u64 <= MAX_RELEASE_WORKFLOW
+        && format!("{:x}", Sha256::digest(&bytes)) == RELEASE_WORKFLOW_SHA256)
 }
 
 fn validate_workflow_entries(path: &Path, top_level: bool) -> Result<(), &'static str> {
@@ -310,7 +308,11 @@ mod tests {
 
     #[test]
     fn rejects_modified_renamed_nested_or_oversize_release_workflows() {
-        for name in ["agent-release.yaml", "nested/agent-release.yml", "other.YML"] {
+        for name in [
+            "agent-release.yaml",
+            "nested/agent-release.yml",
+            "other.YML",
+        ] {
             let checkout = TempCheckout::new();
             checkout.workflow(name, RELEASE_BYTES);
             assert_eq!(

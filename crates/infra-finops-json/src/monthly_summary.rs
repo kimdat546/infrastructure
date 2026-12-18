@@ -171,9 +171,10 @@ pub(super) fn project(
     let mut totals = [Units::default(); 3];
     for row in source.usage_items {
         let labels = [row.product, row.sku, row.unit_type];
-        if labels.iter().any(|label| {
-            !safe_label(label) || (!c.secret.is_empty() && label.contains(c.secret))
-        }) {
+        if labels
+            .iter()
+            .any(|label| !safe_label(label) || (!c.secret.is_empty() && label.contains(c.secret)))
+        {
             return None;
         }
         let group = groups.entry(labels).or_default();
@@ -191,10 +192,15 @@ pub(super) fn project(
             return None;
         }
     }
-    let groups = groups.into_iter().map(|([product, sku, unit_type], v)| {
-        Some(json!({"product":product,"sku":sku,"unit_type":unit_type,"quantity":v[0].json()?,
-            "gross_amount":v[1].json()?,"discount_amount":v[2].json()?,"net_amount":v[3].json()?}))
-    }).collect::<Option<Vec<_>>>()?;
+    let groups = groups
+        .into_iter()
+        .map(|([product, sku, unit_type], v)| {
+            Some(
+                json!({"product":product,"sku":sku,"unit_type":unit_type,"quantity":v[0].json()?,
+            "gross_amount":v[1].json()?,"discount_amount":v[2].json()?,"net_amount":v[3].json()?}),
+            )
+        })
+        .collect::<Option<Vec<_>>>()?;
     Some(json!({
         "schema_version":1,"source":"github_usage_summary","scope":"personal_account",
         "account":account,"period":period,"collected_at":c.collected_at,"groups":groups,
