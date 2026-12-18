@@ -1,6 +1,8 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import Machines from './Machines.svelte';
+  import GithubBilling from './GithubBilling.svelte';
+  import type {BillingView} from './github-billing';
   import StorageActivity from './StorageActivity.svelte';
   import DailyReference from './DailyReference.svelte';
   import TrafficHistory from './TrafficHistory.svelte';
@@ -10,15 +12,39 @@
   let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
   let snapshot=$state<Snapshot|null>(null);
   let request:AbortController|undefined;
+  let billing=$state<BillingView>({state:'not_connected'});
+  let expiry:ReturnType<typeof setTimeout>|undefined;
+  function clearEvidence(){snapshot=null;billing={state:'not_connected'};clearTimeout(expiry);}
+  function checkExpiry(){
+    if (billing.state==='ready' && Date.now()>=billing.expiresAt){clearEvidence();status='denied';}
+  }
   async function refresh(){
     request?.abort();const controller=new AbortController();request=controller;
-    status='loading';snapshot=null;
+    status='loading';clearEvidence();
     const timer=setTimeout(()=>controller.abort(),5000);
-    try{const result=await loadSnapshot(controller.signal);if(request!==controller)return;snapshot=result;status='ready';}
+    try{
+      const result=await loadSnapshot(controller.signal,title==='FinOps');
+      if(request!==controller)return;
+      snapshot=result.snapshot;billing=result.billing;status='ready';
+      if (billing.state==='ready') {
+        expiry=setTimeout(checkExpiry,Math.max(0,billing.expiresAt-Date.now()));
+        checkExpiry();
+      }
+    }
     catch(e){if(request!==controller)return;status=e instanceof Error&&e.message==='Access denied'?'denied':'error';}
     finally{clearTimeout(timer);}
   }
-  onMount(()=>{void refresh();return()=>{const previous=request;request=undefined;previous?.abort();};});
+  onMount(()=>{
+    void refresh();
+    function restored(e:PageTransitionEvent){if(e.persisted)void refresh();else checkExpiry();}
+    window.addEventListener('pageshow',restored);
+    document.addEventListener('visibilitychange',checkExpiry);
+    return ()=>{
+      const previous=request;request=undefined;previous?.abort();clearTimeout(expiry);
+      window.removeEventListener('pageshow',restored);
+      document.removeEventListener('visibilitychange',checkExpiry);
+    };
+  });
   function inventoryRows(name:string,data:Inventory|Providers|Measured|Historical|Compared,observed:string) {
     const c=data.counts;
     const row=(metric:string,value:string,evidence:string)=>({metric,value,evidence});
@@ -57,7 +83,7 @@
       finops.push(row('Cloudflare subscriptions',b.subscriptions===null?'Unknown':String(b.subscriptions),'Subscription count only'),
         row('Billing usage API',labels[b.usage],'Cloudflare billing'),row('Cloudflare credits',labels[b.credits],'Credits API access'),
         row('Vercel charges',labels[b.costs],'Current month at collection time'),
-        row('GitHub Actions balance','Unknown','Billing access unavailable'));
+        row('GitHub Actions balance','Unknown','No verified quota balance'));
       activity.push(ready,failed);
     }
     switch (name) {
@@ -88,6 +114,7 @@
     <strong>{snapshot.schema_version!==2?'Provider inventory':'Cloudflare inventory'} · {snapshot.stale?'Stale':'Snapshot'}</strong>
     <span>Collected {observed}. Refresh reads the stored snapshot.</span>
   </div>
+  {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
   {#if snapshot.schema_version!==2 && title==='Overview'}
     <section class="totals" aria-label="Provider summary">
       <a href="/projects/"><span>GitHub</span><strong>{snapshot.github.total}</strong><small>Repositories · {snapshot.github.private} private</small></a>
@@ -121,6 +148,7 @@
   </section>
 {:else if snapshot && section}
   <div class="notice" role="status"><strong>Authenticated read-only API</strong><span>Provider integration not connected. Execution blocked.</span></div>
+  {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
   <section><h2>Evidence</h2><MetricTable label="Private evidence" rows={[
     {metric:'Provider connection',value:'Not connected',evidence:'Rust API · no observed records'},
     {metric:'Records',value:'Unknown',evidence:'No authenticated provider collection'},

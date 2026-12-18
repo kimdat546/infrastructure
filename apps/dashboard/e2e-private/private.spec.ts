@@ -85,3 +85,47 @@ test('machine file preview stays local, rejects unexpected data and clears on re
   await expect(page.getByText('Remote feed disconnected')).toBeVisible();
   await expect(page.getByText('50.4%')).toHaveCount(0);
 });
+
+test('FinOps keeps monthly billing owner-bound, legible on mobile, and purges it on expiry or denial',async({page})=>{
+  const now=new Date('2024-04-18T12:00:00.000Z');
+  await page.clock.install({time:now});
+  await page.setViewportSize({width:390,height:844});
+  const report={schema_version:1,source:'github_usage_summary',scope:'personal_account',account:'fixture-user',
+    period:'2024-04',collected_at:'2024-04-16T12:00:00.000Z',currency:null,
+    gross_amount:.31,discount_amount:.31,net_amount:0,groups:[{product:'Actions',sku:'runner-example',unit_type:'minutes',
+      quantity:8,gross_amount:.31,discount_amount:.31,net_amount:0}]};
+  const inventory={schema_version:2,source:'cloudflare_inventory',observed_unix:Math.floor(now.getTime()/1000),
+    stale:true,policy:snapshot.policy,counts:{workers:null,pages:null,d1:null,r2:null,zones:null,access:null,tunnels:null}};
+  const exp=Math.floor(now.getTime()/1000)+180;
+  let account='fixture-user',deny=false;
+  await page.route('**/api/v1/storage',r=>r.fulfill({contentType:'application/json',body:'null'}));
+  await page.route('**/api/v1/dashboard',r=>{
+    expect(r.request().headers()['x-infra-view']).toBe('finops-v1');
+    return deny?r.fulfill({status:403,json:{error:'denied'}}):r.fulfill({headers:{'cache-control':'private, no-store'},
+      json:{inventory,github_billing_view:{expected_account:account,expected_period:'2024-04',expires_at_unix:exp,
+        verified_monthly_summary:report}}});
+  });
+  await page.goto('/finops/');
+  const panel=page.getByRole('region',{name:'Monthly account usage'});
+  await expect(panel).toContainText('Stale at refresh (24h+)');
+  await expect(panel.locator('dd')).toHaveText(['0.31','0.31','0']);
+  const details=panel.getByText('Usage by SKU (1)',{exact:true});
+  await details.focus();await page.keyboard.press('Enter');
+  const table=panel.getByRole('table');
+  await expect(table.getByRole('row',{name:/Actions runner-example 8 minutes/})).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('region',{name:'Scrollable SKU breakdown'})).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  // No raw names in DOM, no retention after a changed owner binding or rejected refresh.
+  account='other-fixture';await page.getByRole('button',{name:'Refresh evidence'}).click();
+  await expect(panel.locator('dd')).toHaveText(['Unknown','Unknown','Unknown']);
+  await expect(page.getByText('fixture-user',{exact:true})).toHaveCount(0);
+  account='fixture-user';await page.getByRole('button',{name:'Refresh evidence'}).click();
+  await expect(panel.locator('dd').last()).toHaveText('0');
+  await page.clock.fastForward(181_000);
+  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(panel).toHaveCount(0);
+  deny=true;await page.getByRole('button',{name:'Refresh evidence'}).click();
+  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
+});

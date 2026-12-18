@@ -1,3 +1,4 @@
+import {privateView} from './github-billing';
 // Strict native and Workers responses. Do not substitute demo data.
 export const ids=['overview','compute','machines','projects','network','finops','activity','policies'] as const;
 type Offline={schema_version:1;source:'unconnected';observed_at_utc:null;sections:{id:typeof ids[number];status:'not_connected';records:null}[];policy:{incremental_cash_target_usd:0;actual_invoice_usd:null;quota_baseline_complete:false;new_jobs_allowed:false}};
@@ -101,11 +102,4 @@ export function decode(input:unknown):Snapshot{
   }
   return v as Snapshot;
 }
-export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{
-  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v6+json'},signal});
-  if(r.status===401||r.status===403)throw Error('Access denied');
-  if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('API unavailable');
-  const text=await r.text();
-  if(text.length>32768)throw Error('Invalid API evidence');
-  return decode(JSON.parse(text));
-}
+export const loadSnapshot = (signal:AbortSignal, finops=false) => privateView(finops,signal,decode);
