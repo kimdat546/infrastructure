@@ -23,6 +23,9 @@ const now=Math.floor(Date.now()/1000);
 try{
   const db=await mf.getD1Database('MACHINES');
   await db.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();
+  for(const name of ['audit','audit-index'])await db.prepare(readFileSync('apps/telemetry/'+name+'.sql','utf8')).run();
+  const event={action:'rollback',node:'thinkpad-e480',code:'recovered',trace:'c'.repeat(32),observed:now-5,sent:now,version:2,target:1,elapsed_ms:1550};
+
   const gateway=await mf.getWorker();
   const send=async(body:string,path=url,headers={})=>(await gateway.fetch(path,{method:'POST',body,headers:{'content-type':'application/json',...headers}})).status;
   const raw=agent('signed-sample','vps');
@@ -48,5 +51,18 @@ try{
   assert.equal(await send(encode(data)),204);
   assert.equal(await send(encode({...data,observed:now+1})),409);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM latest_samples').first()).n,2);
+  const endpoint='https://telemetry.hypercoding.dev/v1/audit';
+  const signed=(row:object)=>{
+    const body=JSON.stringify(row);
+    return JSON.stringify({body,signature:sign(null,Buffer.from('infra-audit-v1\n'+body),privateKey).toString('hex')});
+  };
+  assert.equal((await gateway.fetch('https://telemetry.hypercoding.dev/v1/stable/thinkpad-e480')).status,204);
+  assert.equal(await send(encode(event),endpoint),403);
+  assert.equal(await send(signed({...event,token:'no'}),endpoint),400);
+  assert.equal(await send(signed({...event,node:'vps'}),endpoint),403);
+  assert.equal(await send(signed({...event,sent:now-900,observed:now-950}),endpoint),400);
+  assert.equal(await send(signed(event),endpoint),204);
+  assert.equal(await send(signed(event),endpoint),204);
+  assert.equal((await db.prepare('SELECT count(*) AS n FROM agent_audit').first()).n,1);
   console.log('Local signed agent → workerd → isolated D1 passed, including rejection and replay checks');
 }finally{await mf.dispose();}

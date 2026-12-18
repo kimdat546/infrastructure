@@ -1,3 +1,4 @@
+import {audit} from '../dashboard/src/lib/audit';
 // Cloudflare HTTP, Access and Web Crypto adapter. Rust/Wasm owns the API payload.
 import {storageDays,observations,devices} from '../dashboard/src/lib/operations';
 import api from './api.wasm';
@@ -156,6 +157,16 @@ async function supplemental(path:string,env:Env){
     if(!env.STORAGE||env.STORAGE.length>2048)return deny(503);
     return json(storageDays(JSON.parse(env.STORAGE),now));
   }
+  if(path==='/api/v1/audit'){
+    if(!env.MACHINES)return json(null);
+    const rows=await env.MACHINES.prepare('SELECT node,trace,payload FROM agent_audit ORDER BY id DESC LIMIT 20').all();
+    return json(rows.results.map(r=>{
+      if(typeof r.payload!=='string'||r.payload.length>512)throw Error();
+      const a=audit(JSON.parse(r.payload),now);
+      if(a.node!==r.node||a.trace!==r.trace)throw Error();
+      return a;
+    }));
+  }
   if(path==='/api/v1/machines'){
     if(!env.MACHINES)return json(null);
     const rows=await env.MACHINES.prepare('SELECT node, observed, payload FROM latest_samples ORDER BY node LIMIT 4').all();
@@ -183,7 +194,7 @@ export default {
       if (url.search || request.body || request.headers.has('transfer-encoding') ||
           (request.headers.get('content-length')??'0')!=='0') return deny(400);
       if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return await readApi(url.pathname,env,request.headers.get('accept'));
-      if (['/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname)) return await supplemental(url.pathname,env);
+      if (['/api/v1/audit','/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname)) return await supplemental(url.pathname,env);
       if (!Object.hasOwn(assets,url.pathname)) return deny(404);
       const [mime,body]=assets[url.pathname];
       return new Response(body,{headers:{...common, 'content-type':mime,

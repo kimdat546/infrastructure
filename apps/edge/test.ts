@@ -74,10 +74,15 @@ try {
   const db=await mf.getD1Database('HISTORY');
   const machines=await mf.getD1Database('MACHINES');
   await machines.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();
+  for(const name of ['audit','audit-index'])await machines.prepare(readFileSync('apps/telemetry/'+name+'.sql','utf8')).run();
+  const event={action:'rollback',node:'thinkpad-e480',code:'recovered',trace:'c'.repeat(32),observed:now-5,sent:now,version:2,target:1,elapsed_ms:1550};
+
   const sample={schema:1,node:'vps',observed:now-60,cpu_bp:4150,memory_bytes:[1073741824,536870912],
     root_bytes:[2147483648,1073741824],network_bps:[1024,128],uptime_s:7200};
   await machines.prepare('INSERT INTO latest_samples VALUES(?,?,?)').bind('vps',sample.observed,JSON.stringify(sample)).run();
-  for(const item of ['activity','storage','machines']){
+  await machines.prepare('INSERT INTO agent_audit(node,trace,received,payload) VALUES(?,?,?,?)').bind(event.node,event.trace,now,JSON.stringify(event)).run();
+  assert.deepEqual(await (await send('/api/v1/audit')).json(),[event]);
+  for(const item of ['audit','activity','storage','machines']){
     const path='/api/v1/'+item;
     assert.equal((await send(path,'')).status,401);
     assert.equal((await send(path,issue({email:'wrong@example.test'}))).status,401);
@@ -197,6 +202,13 @@ try {
         await expect(page.getByText('Signed sample',{exact:true})).toBeVisible();
         await expect(page.getByText('41.5%')).toBeVisible();
         if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-machines.png'});
+      }
+      if(name==='Activity'){
+        const audit=page.getByRole('region',{name:'Agent audit log'});
+        await audit.locator('summary').click({timeout:5000});
+        await expect(audit).toContainText(event.trace);
+        await audit.getByRole('checkbox').check();
+        await expect(audit).toContainText('recovered');
       }
       if(name==='Activity')await expect(page.getByRole('table',{name:'Stored observations'})).toContainText('1,234');
       if(name==='FinOps'){

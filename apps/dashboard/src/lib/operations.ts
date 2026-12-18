@@ -30,7 +30,7 @@ export function devices(input:unknown,now:number):Sample[]|null{
   if(new Set(samples.map(x=>x.node)).size!==samples.length)throw Error('Duplicate device');
   return samples;
 }
-export async function extra(path:'machines'|'activity'|'storage',signal:AbortSignal):Promise<unknown>{
+export async function extra(path:'audit'|'machines'|'activity'|'storage',signal:AbortSignal):Promise<unknown>{
   const r=await fetch('/api/v1/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal});
   if(!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error('Unavailable');
   const raw=await r.text();

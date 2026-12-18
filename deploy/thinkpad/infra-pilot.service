@@ -1,0 +1,37 @@
+[Unit]
+Description=Infrastructure ThinkPad signed sample and update check
+After=network-online.target
+ConditionPathExists=/etc/infra-pilot/enrolled
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+User=infra-pilot
+StateDirectory=infra-pilot
+StateDirectoryMode=0700
+LoadCredential=device:/etc/infra-pilot/device.key
+ExecStart=/usr/bin/flock -n /var/lib/infra-pilot/tick.lock /opt/infra-pilot/infra-updater tick
+TimeoutStartSec=120
+UMask=0077
+Nice=10
+CPUQuota=25%
+MemoryMax=96M
+TasksMax=16
+LimitCORE=0
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/var/run/docker.sock -/run/docker.sock

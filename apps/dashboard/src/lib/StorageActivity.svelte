@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AuditLog from './AuditLog.svelte';
   import {onMount} from 'svelte';
   import {extra,observations,storageDays,type StorageDay,type Observation} from './operations';
   let {activity}:{activity:boolean}=$props();
@@ -22,6 +23,7 @@
     return ()=>{clearTimeout(timer);c.abort();};
   });
 </script>
+{#if activity}<AuditLog/>{/if}
 <section aria-label={activity?'Stored observations':'Storage analytics'}>
   {#if activity}
     <h2>Stored observations</h2>
