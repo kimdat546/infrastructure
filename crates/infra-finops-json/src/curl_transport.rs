@@ -76,7 +76,10 @@ pub(crate) struct SummaryOnceCurl {
 }
 
 fn streaming_cap_supported(version: &[u8]) -> bool {
-    let Some(line) = std::str::from_utf8(version).ok().and_then(|s| s.lines().next()) else {
+    let Some(line) = std::str::from_utf8(version)
+        .ok()
+        .and_then(|s| s.lines().next())
+    else {
         return false;
     };
     let mut fields = line.split_ascii_whitespace();
@@ -201,7 +204,12 @@ mod tests {
 
     #[test]
     fn streaming_limit_needs_supported_native_curl() {
-        for old in [b"curl 7.88.1".as_slice(), b"curl 8.3.0", b"curl 8.4", b"other 8.8.0"] {
+        for old in [
+            b"curl 7.88.1".as_slice(),
+            b"curl 8.3.0",
+            b"curl 8.4",
+            b"other 8.8.0",
+        ] {
             assert!(!streaming_cap_supported(old));
         }
         assert!(streaming_cap_supported(b"curl 8.4.0 x86_64\n"));

@@ -154,9 +154,7 @@ fn validate_workflow_entries(path: &Path, top_level: bool) -> Result<(), &'stati
             .extension()
             .and_then(|e| e.to_str())
             .is_some_and(|e| e.eq_ignore_ascii_case("yaml") || e.eq_ignore_ascii_case("yml"))
-            && !(top_level
-                && kind.is_file()
-                && reviewed_workflow(&path)?)
+            && !(top_level && kind.is_file() && reviewed_workflow(&path)?)
         {
             return Err("active workflow present");
         }

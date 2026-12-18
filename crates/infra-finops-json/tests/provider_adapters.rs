@@ -414,11 +414,17 @@ fn one_summary_request_denies_or_withholds_unverified_evidence_without_retry() {
         ("malformed", Ok(paged)),
         (
             "malformed",
-            reply(200, &MONTHLY_FIXTURE.replace("fixture-user", "outside-scope")),
+            reply(
+                200,
+                &MONTHLY_FIXTURE.replace("fixture-user", "outside-scope"),
+            ),
         ),
         (
             "malformed",
-            reply(200, &MONTHLY_FIXTURE.replace(r#""month": 4"#, r#""month": 5"#)),
+            reply(
+                200,
+                &MONTHLY_FIXTURE.replace(r#""month": 4"#, r#""month": 5"#),
+            ),
         ),
     ] {
         assert_eq!(
