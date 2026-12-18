@@ -1,6 +1,22 @@
 # Active session handoff — Infrastructure
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## M4 · first offline machine-health checkpoint
+
+The owner reports the M3 checklist applied cleanly and inventory validation
+passed on PR #3 `a32edbc`. M2 and M3 are closed for offline review only;
+their live gates remain open.
+
+M4 now has a [least-privilege read-only evidence model](runbooks/M4_PRIVATE_READ_ONLY.md)
+and a companion synthetic Rust capacity/Dify/AdGuard evaluator. The reviewed
+entry point is `infra machines health --fixture`. Rust 1.100.1 direct tests
+(54 unit, including 7 M4, and 3 parity) and workspace formatting passed.
+Run the locked offline CLI and process tests in the runbook on the prepared
+Mac; the authoring cache lacks `ring`, so they could not start locally.
+No actual machine, agent, service, Tailscale route or firewall was contacted,
+tested or changed. Keep Dify and AdGuard outside the execution surface.
+The seven-day trial is unchanged; no live action follows from this checkpoint.
+
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 
 The owner reports the Billing read-once patch applied cleanly on PR #3.

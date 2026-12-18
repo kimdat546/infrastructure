@@ -28,7 +28,7 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | M1 | Read-only dashboard and migration foundation | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
 | M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
-| M4 | Private machines/network | Least-privilege read-only connection, capacity and service health; protect existing services |
+| M4 | Private machines/network | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized |
 | M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass |
 
@@ -117,8 +117,9 @@ The owner reports that PR #3
 passed on Mac: infra-core 50/50, infra-finops-json 52/52 (including
 job_review_cli), `jobs reconcile --fixture`, inventory validation and Rust
 formatting. This is the source and evidence baseline for review, not an
-approved live candidate. Earlier standard CI does not demonstrate M3's
-authority, controls or lifecycle.
+approved live candidate. The owner later reported the M3 checklist applied
+cleanly and inventory validation passed at PR #3 `a32edbc`. Earlier
+standard CI does not demonstrate M3's authority, controls or lifecycle.
 
 - [x] **Bounded review, offline.** The [job review fixture](runbooks/M3_JOB_REVIEW.md)
   pins the owner, repository, workflow, commit and timeout, and rejects
@@ -198,6 +199,31 @@ This checklist does not reopen M2 Billing, change the M2 direct private release
 or approval rules, touch `ops/billing-read-once`, or alter the separate
 seven-day trial. No provider connection, credential change, dispatch,
 deployment, schedule change or spend is authorized by this text.
+
+## M4 acceptance checklist
+
+**2026-12-19 ICT · First offline slice; no real connection.** See the
+[fixture and trust model](runbooks/M4_PRIVATE_READ_ONLY.md). The separate
+historical telemetry evidence does not authorize this milestone's live work.
+
+- [x] **Reviewable least-privilege model.** Independently bind a source and
+  subject to a bounded capacity/service projection. The read-only model is
+  not a connection, a grant, service discovery or a control interface.
+- [ ] **Fixture acceptance.** Verify fresh in-scope evidence, true zero
+  versus missing counters, isolated Dify/AdGuard health, unavailable versus
+  unhealthy, and fail-closed outcomes for duplicates, wrong or missing
+  scope, malformed, stale or future records. Do not infer green health
+  from no sample, transport denial, capacity, or another service. The
+  Rust core cases passed locally; the CLI/process checks still need the
+  prepared offline dependency cache.
+- [ ] **Separately approved real evidence and recovery.** Require scoped
+  owner approval, verified provenance/access, loss-of-access behavior and
+  retention/cost limits before a live connection. Protect Dify and AdGuard;
+  no agent install, route grant, Tailscale/firewall change, deployment or
+  other enablement follows from the offline work.
+
+M2 Billing and release gates, M3 execution gates and the seven-day trial
+remain unchanged.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.

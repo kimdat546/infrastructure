@@ -62,7 +62,20 @@ historical/current separation. This closes the offline evidence checkpoint,
 not M3 live acceptance. Real provider provenance, verified no-paid-overage
 control, durable ownership and lifecycle/recovery are still open. See the
 [M3 acceptance checklist](ROADMAP.md#m3-acceptance-checklist) for the distinct
-owner gates. No execution was enabled.
+owner gates. The owner reports the checklist applied cleanly and inventory
+validation passed at PR #3 `a32edbc`. No execution was enabled.
+
+## M4 · read-only machine-health fixture slice
+
+The [offline trust and data contract](runbooks/M4_PRIVATE_READ_ONLY.md)
+specifies independently scoped synthetic capacity and separate Dify and
+AdGuard evidence. The companion `machines health --fixture` CLI is not
+a machine connection or dashboard release. Direct Rust 1.100.1 checks passed
+(54 core unit, including 7 M4, and 3 parity) and workspace formatting passed.
+The offline Cargo CLI and its process tests are pending because the cache on
+the authoring host lacks `ring`. No live health, capacity or connectivity has
+been established; missing or denied evidence does not show healthy. No live
+contact, access change, install, scheduled action or deployment occurred.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
