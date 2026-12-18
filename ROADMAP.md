@@ -29,7 +29,7 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
 | M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
-| M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized |
+| M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass |
 
 M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
@@ -239,6 +239,33 @@ defines the evidence, limits and acceptance record for a future review.
 
 M2 Billing and release gates, M3 execution gates and the seven-day trial
 remain unchanged.
+
+## M5 acceptance checklist
+
+**2026-12-19 ICT · First offline evidence slice; automation stays disabled.**
+The [release evidence fixture](runbooks/M5_RELEASE_EVIDENCE.md) checks
+candidate and rollback module sets against independent synthetic identity and
+SHA-256 pins. It neither deploys nor prepares a deployable artifact.
+
+- [x] **Reviewable artifact consistency, offline.** Compare exact candidate
+  and rollback scope, source, version label, module roles and digests. Tamper,
+  missing evidence or a wrong target blocks the comparison. Direct Rust
+  core tests and an independent check of the fixture hashes passed; the
+  fixture CLI/process checks still need the prepared offline cache.
+- [ ] **Independently approved staging and evidence.** Review one immutable
+  candidate, actual scoped target and provenance, permissions, expected cost,
+  health checks and sanitized audit evidence. Show staging isolation,
+  refusal on unauthorized access and recovery with a distinct verified
+  platform version. For a stateful change also require backup and recovery
+  evidence. Artifact consistency alone is not staging acceptance.
+- [ ] **Separate production and recovery approval.** Pin the approved
+  artifacts and exact production target only after staging acceptance.
+  Obtain separate approval, with a verified rollback version and
+  post-check/stop criteria. Missing or mismatched evidence blocks release;
+  nothing here grants deployment authority or an automatic rollback.
+
+The M2 direct-release exception applies only to M2. M5 does not change
+existing M2/M3/M4 live gates or the seven-day trial.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.
