@@ -5,7 +5,7 @@ use infra_core::job_review::{
 };
 use serde_json::{Value, json};
 
-fn decision(evidence: Evidence, candidate: Candidate, now: u64) -> Value {
+pub(crate) fn decision(evidence: Evidence, candidate: Candidate, now: u64) -> Value {
     let (status, reason) = match assess(candidate, evidence, now) {
         Assessment::ReviewReady => ("review_ready", None),
         Assessment::Blocked(reason) => ("blocked", Some(reason.code())),
@@ -13,8 +13,7 @@ fn decision(evidence: Evidence, candidate: Candidate, now: u64) -> Value {
     json!({"decision": status, "reason": reason})
 }
 
-/// A pair of in-memory fixtures, not actual workload, authorization or quota data.
-pub fn fixture_report() -> Value {
+pub(crate) fn fixture_input() -> (Candidate, Evidence, u64) {
     const NOW: u64 = 1_000;
     const SCOPE: WorkflowScope = WorkflowScope {
         owner_id: 1,
@@ -44,15 +43,21 @@ pub fn fixture_report() -> Value {
             paid_overage: PaidOverage::VerifiedBlocked,
         }),
     };
+    (CANDIDATE, EVIDENCE, NOW)
+}
+
+/// A pair of in-memory fixtures, not actual workload, authorization or quota data.
+pub fn fixture_report() -> Value {
+    let (candidate, evidence, now) = fixture_input();
     let missing_quota = Evidence {
         quota: None,
-        ..EVIDENCE
+        ..evidence
     };
     json!({
         "schema": "infra-job-review-fixture-v1",
         "source": "synthetic_fixture",
         "execution": "disabled",
-        "complete_evidence": decision(EVIDENCE, CANDIDATE, NOW),
-        "missing_quota": decision(missing_quota, CANDIDATE, NOW)
+        "complete_evidence": decision(evidence, candidate, now),
+        "missing_quota": decision(missing_quota, candidate, now)
     })
 }

@@ -374,3 +374,15 @@ send jobs, reserve quota, use provider APIs, change the seven-day trial or
 deploy anything. See [the runbook](runbooks/M3_JOB_REVIEW.md). Local diff and
 scope checks ran; Cargo tests, the Rust CLI and formatting remain to be
 verified with the prepared offline toolchain.
+
+### 2026-12-19 · M3 synthetic job receipts
+
+Rebased the Rust receipt classifier onto PR #3 after owner-reported Mac
+review/CLI acceptance and the separate rustfmt commit. The new fixture CLI
+uses the reviewed synthetic identity to classify separate normalized
+observations. It distinguishes Unknown, Empty, Pending, terminal success and
+failure, and rejected attempts/revisions or false success without taking
+action. Core unit and parity tests passed (41/41 and 3/3, directly with
+rustc); workspace formatting passed. Locked offline Cargo CLI tests could not start because
+the cache lacks `ring`. No dependencies or workflows changed; no API, job,
+deployment or seven-day trial action. See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).

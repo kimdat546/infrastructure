@@ -9,6 +9,7 @@ pub mod credit;
 pub mod discovery;
 pub mod finops;
 pub mod finops_report;
+pub mod github_receipts;
 pub mod lifecycle;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);

@@ -51,11 +51,40 @@ fn review_fixture_emits_only_synthetic_status_without_environment() {
 }
 
 #[test]
+fn reviewed_scope_and_receipt_fixture_emit_only_sanitized_classifications() {
+    let cwd = EmptyCwd::new("receipts");
+    let output = cwd.run(&["jobs", "receipts", "--fixture"]);
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let actual: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        actual,
+        json!({
+            "schema": "infra-job-receipts-fixture-v1",
+            "source": "synthetic_fixture",
+            "execution": "disabled",
+            "review": {"decision": "review_ready", "reason": null},
+            "no_observation": {"state": "unknown", "detail": "no_observation"},
+            "partial": {"state": "unknown", "detail": "partial"},
+            "empty": {"state": "empty", "detail": null},
+            "pending": {"state": "pending", "detail": null},
+            "completed_success": {"state": "terminal", "detail": "success"},
+            "completed_failure": {"state": "terminal", "detail": "failure"},
+            "wrong_attempt": {"state": "rejected", "detail": "run_scope_mismatch"},
+            "wrong_revision": {"state": "rejected", "detail": "run_scope_mismatch"},
+            "false_success": {"state": "rejected", "detail": "inconsistent_state"}
+        })
+    );
+}
+
+#[test]
 fn review_has_no_live_or_action_mode() {
     let cwd = EmptyCwd::new("denials");
     for args in [
         &["jobs", "review", "--live"][..],
         &["jobs", "review", "--fixture", "--details"],
+        &["jobs", "receipts", "--live"],
+        &["jobs", "receipts", "--fixture", "--details"],
         &["jobs", "dispatch", "--fixture"],
     ] {
         let output = cwd.run(args);

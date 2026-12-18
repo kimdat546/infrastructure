@@ -5,7 +5,8 @@ Linux build/test job** is internally consistent. It does not accept commands,
 read provider state, grant authorization, enforce a spend limit or reserve
 quota. There is no dispatch, cancellation, retry, shell execution, job storage,
 dashboard binding or deployment. The existing execution lock is unchanged.
-This is independent of terminal job receipt projection.
+The [receipt fixture](GITHUB_JOB_EVIDENCE.md) reuses the synthetic reviewed
+identity as an independent comparison boundary, not as permission to act.
 
 The expected review must pin the exact owner, repository, workflow, commit
 and requested timeout. The model accepts a timeout from 1 to 10 whole minutes

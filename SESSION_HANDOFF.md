@@ -244,15 +244,18 @@ and [Version URLs](https://developers.cloudflare.com/workers/versions-and-deploy
 This is a plan only. No live probes, Billing calls, remote uploads, releases,
 rollback, push, merge, purchases, or seven-day trial actions were performed.
 
-## M3 · bounded job evidence preview (offline)
+## M3 · bounded review and receipt evidence (offline)
 
-The [review fixture](runbooks/M3_JOB_REVIEW.md) checks exact owner/repository/
-workflow/revision and timeout, complete workflow history and fresh scoped
-included-quota evidence. It is independent of terminal receipt projection.
-The CLI reports synthetic evidence only and cannot dispatch or grant approval.
-Next: run the offline Rust core, CLI and format checks in that runbook on the
-prepared local toolchain. The authoring host had no Cargo. No remote job,
-provider, production, durable-state or trial changes.
+At PR #3 `6e55b4e`, the owner reported the prior Mac review tests and fixture
+CLI passed and applied rustfmt in a format-only commit. This patch joins the
+same synthetic reviewed identity to a strict receipt classifier. It separates
+pending, terminal success/failure, empty, unknown and rejection; it has no
+provider connection, execution permission or durable state. The new core unit
+tests ran with Rust 1.100.1 directly (41/41 unit and 3/3 parity tests;
+5 of the unit tests cover receipts), and workspace formatting passed. The locked offline Cargo CLI and its process
+test could not start because this host's cache lacks `ring`. Run the commands
+in the [receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md) on the prepared Mac.
+No remote job, provider, production or seven-day trial action occurred.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
