@@ -70,6 +70,19 @@ The new Rust/Workerd/Chromium smoke was not run on this host (no Rust or prepare
 runner). Rerun `bash scripts/validate_edge.sh` on the prepared Mac. This is not
 live acceptance; no provider requests, rollout or trial change.
 
+### M2 · defensive review of the Mac-accepted synthetic path
+
+The owner reported `validate_edge.sh` exit 0 at PR #3 head `04e9e72`, including
+the real Rust fixture to local signed Workerd to Chromium smoke, denial clearing,
+sync fixture tests 15/15 and a passing rustfmt check. This predates the
+defensive review. The review now rechecks the Access expiry after all private
+reads and requires HTTPS source metadata for the locked offline runner. Local
+Node tests passed (19); the updated full edge suite remains to be run on Mac.
+See the [defensive and dependency review](runbooks/PRIVATE_DASHBOARD.md#m2-defensive-and-dependency-review-offline).
+Static lock review did not establish advisory or installed-file status. Real
+comparison, private staging and deployment require separate owner approval;
+the seven-day trial is not part of this work.
+
 ### Next checkpoint · bridge/live comparison review only
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).

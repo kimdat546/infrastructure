@@ -16,11 +16,20 @@ function directMiniflare(value:unknown):string {
   if (specs.length!==1 || typeof specs[0]!=='string') throw Error('runner must directly depend on Miniflare');
   return specs[0];
 }
+function hasHttpsTarball(value:unknown):boolean {
+  if (typeof value!=='string' || value!==value.trim()) return false;
+  try {
+    const url=new URL(value);
+    return url.protocol==='https:' && url.hostname!=='' && url.pathname.endsWith('.tgz') &&
+      !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
+}
 function pin(value:unknown,version:RegExp,name:string):string {
   const entry=object(value);
   if (entry.link===true || typeof entry.version!=='string' || !version.test(entry.version) ||
+      !hasHttpsTarball(entry.resolved) ||
       typeof entry.integrity!=='string' || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(entry.integrity))
-    throw Error('runner lock must pin an exact registry version and integrity for '+name);
+    throw Error('runner lock must pin an exact version, HTTPS tarball and integrity for '+name);
   return entry.version;
 }
 export function lockedVersions(manifest:unknown,lock:unknown) {

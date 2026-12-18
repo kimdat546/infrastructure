@@ -353,3 +353,12 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
   inventory-only; the test bundle exists only in memory.
 - Node regressions 18/18 and syntax checks passed. The new end-to-end run
   requires the prepared local toolchain. No live or trial action.
+
+### 2026-12-19 · M2 offline defensive and dependency review
+- The owner reported the prepared Mac suite, including the positive local
+  FinOps smoke, passed at `04e9e72` before this change.
+- Recheck the verified Access lease before sending a private read response.
+  Reject expired in-flight reads with a generic no-store denial. Require
+  HTTPS tarball metadata in the external Miniflare/workerd lock.
+- Node 19/19 passed. Record static lock evidence and its limitations; updated
+  full edge run, current advisory coverage and live acceptance remain pending.

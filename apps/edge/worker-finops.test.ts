@@ -64,7 +64,8 @@ const dto={
 };
 const binding={owner:env.OWNER,expectedAccount:'fixture-user',expectedPeriod:'2024-04',projection:dto};
 type Binding = Omit<typeof binding,'projection'> & {projection:unknown};
-function harness(value:Binding|null|false=binding,read=()=>Response.json(inventory,{headers:common})) {
+function harness(value:Binding|null|false=binding,read=()=>Response.json(inventory,{headers:common}),
+    extra=()=>Response.json(null,{headers:common})) {
   let at=now,inventoryReads=0,billingReads=0,certReads=0;
   const restoreClock=mock.method(Date,'now',()=>at);
   const restoreFetch=mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
@@ -76,7 +77,7 @@ function harness(value:Binding|null|false=binding,read=()=>Response.json(invento
   const worker=createDashboardWorker({
     assets:{'/finops/':['text/html','test content only']},
     async readApi() {inventoryReads++;return read();},
-    async supplemental() {return Response.json(null,{headers:common});},
+    async supplemental() {return extra();},
     ...(value===false?{}:{readSyntheticBilling:()=>{billingReads++;return value;}})
   });
   const send=(path=route,token=issue(),headers:Record<string,string>=negotiated,method='GET')=>worker.fetch(
@@ -210,6 +211,23 @@ test('an expired lease during asynchronous inventory and a denied inventory neve
   } finally {unavailable.restore();}
 });
 
+
+test('every private read withholds its response when the session expires during the read',async()=>{
+  for(const path of ['/api/v1/session','/api/v1/dashboard','/api/v1/audit','/api/v1/machines',
+    '/api/v1/activity','/api/v1/storage']) {
+    const read=()=>{
+      h.advance(1_000);
+      return Response.json({test_only:true},{headers:common});
+    };
+    const h=harness(false,read,read);
+    try {
+      const r=await h.send(path,issue({exp:sec+1}),{accept});
+      assert.equal(r.status,401);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      assert.deepEqual(await r.json(),{error:'request_denied'});
+    } finally {h.restore();}
+  }
+});
 
 test('the optional view rejects non-v6, non-JSON or oversized inventory before emitting a DTO',async()=>{
   for(const read of [

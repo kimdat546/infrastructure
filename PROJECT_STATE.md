@@ -25,11 +25,14 @@ inventory decoder without the browser transport. Local Node: 32 passed with
 one real Rust/Wasm adapter test excluded for missing artifacts. The changed
 full suite needs rerun; no hosted or production state changed.
 
-M2 positive browser smoke is prepared on top of Mac-accepted `f1b1395`.
-The harness assembles the real offline Rust monthly projection and inventory
-Wasm with the existing signed request handler and private dashboard, without
-a release binding. Node 24 regression slices passed (18); the new complete
-Rust/Workerd/Chromium run remains pending. The deployed bridge is unchanged.
+M2 positive browser smoke was accepted locally by the owner on Mac at
+`04e9e72`: the Rust fixture, signed Workerd, private Chromium FinOps and denied
+refresh passed; sync fixture tests 15/15 and rustfmt also passed. Subsequent
+defensive changes recheck the session before returning any private read and
+validate HTTPS origins in the external QA lock metadata. Node 24: 19 passed;
+full edge rerun on the prepared Mac is pending for these changes. Static lock
+inspection is not an advisory scan or installed-file verification. The
+deployed bridge is unchanged; no real billing read or staging was performed.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

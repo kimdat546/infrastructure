@@ -77,6 +77,15 @@ async function loadKeys(issuer:string): Promise<KeyMap> {
 }
 
 type Grant = {owner:string; expiresAtUnix:number};
+
+// Authorization can expire while a private read is pending. Check again
+// before returning its bytes, including the legacy inventory-only routes.
+function withinGrant(response:Response,grant:Grant):Response {
+  if (Date.now()<grant.expiresAtUnix*1000) return response;
+  void response.body?.cancel().catch(()=>{});
+  return deny(401);
+}
+
 async function authorize(request:Request,env:AccessEnv):Promise<Grant|401|503> {
   if (!/^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.cloudflareaccess\.com$/.test(env.ISSUER)
       || !/^[a-f0-9]{64}$/.test(env.AUDIENCE) || !/^[^\s@]+@[^\s@]+$/.test(env.OWNER)) return 503;
@@ -199,18 +208,19 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
         if (url.search || request.body || request.headers.has('transfer-encoding') ||
             (request.headers.get('content-length')??'0')!=='0') return deny(400);
         const accept=request.headers.get('accept');
-        if (url.pathname==='/api/v1/session') return await readApi(url.pathname,env,accept);
+        if (url.pathname==='/api/v1/session') return withinGrant(await readApi(url.pathname,env,accept),auth);
         if (url.pathname==='/api/v1/dashboard') {
-          const response=await readApi(url.pathname,env,accept);
+          const response=withinGrant(await readApi(url.pathname,env,accept),auth);
           if (readSyntheticBilling && response.status===200 && accept===v6 && request.headers.get('x-infra-view')==='finops-v1')
-            return await withSyntheticBilling(response,auth,readSyntheticBilling);
+            return withinGrant(await withSyntheticBilling(response,auth,readSyntheticBilling),auth);
           return response;
         }
-        if (['/api/v1/audit','/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname)) return await supplemental(url.pathname,env);
+        if (['/api/v1/audit','/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
+          return withinGrant(await supplemental(url.pathname,env),auth);
         if (!Object.hasOwn(assets,url.pathname)) return deny(404);
         const [mime,body]=assets[url.pathname];
-        return new Response(body,{headers:{...common, 'content-type':mime,
-          'content-security-policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"}});
+        return withinGrant(new Response(body,{headers:{...common, 'content-type':mime,
+          'content-security-policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"}}),auth);
       } catch { return deny(503); }
     }
   };

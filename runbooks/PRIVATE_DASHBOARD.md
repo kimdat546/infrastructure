@@ -145,7 +145,8 @@ that contains `package.json`, its genuine npm `package-lock.json` (v2/v3),
 and matching `node_modules`. Use the known-working local Miniflare 3 prefix,
 not a global install or `NODE_PATH`. Miniflare 3, workerd and the
 platform-specific executable package must be present at the exact versions
-in that lock. The preflight rejects missing integrity, a different installed
+in that lock, with HTTPS tarball locations and SHA-512 integrity metadata.
+The preflight rejects missing source or integrity, a different installed
 version, another platform's binary, or `MINIFLARE_WORKERD_PATH` overrides. It
 prints exact versions and the lock SHA-256; retain that same externally
 reviewed lock and hash to reproduce a run. No implicit install or fetch.
@@ -175,6 +176,55 @@ package](https://github.com/cloudflare/workerd/blob/main/npm/lib/node-platform.t
 for supported Intel/ARM Mac and Linux runners.
 
 The Worker test restores the incoming hostname in a test-only Miniflare wrapper because its local transport substitutes the loopback socket address. The release contains only the three modules above. The wrapper, keys and fake inventory never ship. Tests inject short-lived signed fixtures and simulate the public JWKS endpoint, including redirects, oversized input and duplicate keys.
+
+### M2 defensive and dependency review (offline)
+
+Review base: `04e9e727cc3d30d125dfafa04abe11d01af88178`. The owner verified the
+synthetic Rust/Workerd/Chromium smoke on Mac at that base. The later defensive
+changes need a fresh prepared-Mac run; no hosted Access or billing was tested.
+
+- The Worker verifies the owner, issuer, audience, app type and signed lease
+  before reading. It now rechecks expiry before returning any private read,
+  including inventory-only and supplemental routes, and returns a generic
+  no-store denial if the lease ended while waiting. This adds no route, scopes
+  or credential handling. Positive and expired cases used local fixtures only.
+- The production entry has no FinOps input binding; the optional route view is
+  negotiated and tested with a synthetic callback only. The trusted test
+  binding and verified grant determine account, calendar month and expiry;
+  the DTO and opt-in header do not authenticate. The bridge allows a strict,
+  bounded inventory/summary shape and denies or withholds inconsistent evidence.
+- The private client uses same-origin, no-store requests, verifies the optional
+  no-store response, and does not persist the Billing view in browser storage.
+  It clears in-memory evidence on denied refresh or observed lease expiry and
+  rechecks on restored pages. Plain inventory has no client-side lease; prior
+  display is not proof of a current session or immediate browser-side logout.
+- At the base, the dashboard lock listed 83 npm packages (all dev-labelled):
+  all had npm registry HTTPS resolutions and SHA-512 integrity, with no link
+  entries. All eight exact direct versions matched the manifest and lock. The
+  optional `fsevents` entry declares an install script. Dev labels describe
+  installation, not which code is included in generated frontend assets.
+  The workspace Cargo lock had 75 entries, including 70 crates.io sources
+  with checksums and no Git dependency source. Neither lock was changed.
+- The Miniflare/workerd runner is external and test-only. The gate checks local
+  lock metadata, exact installed package names/versions, the matching platform
+  binary and local resolution, not the contents of each installed file. Keep the
+  prepared runner sourced from the reviewed lock/cache; matching metadata is
+  not a proof of tarball integrity or the trustworthiness of installed code.
+
+Offline lock inspection is not a vulnerability/advisory, license or installed
+dependency audit. Current advisory coverage, real Access configuration, cache
+and revocation behavior, staging and the real source remain separate acceptance
+gates. No package was installed or updated; no provider, deployment, staging or
+trial action is authorized by this review.
+
+```sh
+node --test apps/edge/worker-finops.test.ts apps/dashboard/tests/github-billing.test.ts apps/edge/miniflare-qa.test.ts
+bash scripts/validate_edge.sh
+```
+
+The first command passed locally (19 cases). Run the second on the already
+prepared Mac with the previously reviewed runner; it was not run on the
+review host, which lacked its build and browser dependencies.
 
 ## Deployment, acceptance and recovery
 
