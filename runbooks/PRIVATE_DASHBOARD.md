@@ -6,21 +6,22 @@
 
 ## Current deployment
 
-The owner confirmed sign-in on the original release. [fddf1f4](https://github.com/kimdat546/infrastructure/commit/fddf1f4fe5827572101cea4c2497326dd6cc03d4) is active at 100%. The raw SHA-256 digests match the reviewed modules.
+The owner confirmed sign-in on the original release. [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) is active at 100%. The raw SHA-256 digests match the reviewed modules.
 
 | Module | SHA-256 |
 |---|---|
 | api.wasm | `f12e1429825cecec67f19f75058d57da67643a2a6fd452781ec7785d2c84b142` |
-| assets.js | `8e84cc561b75953125845411db2f08a8c09d3448e42c32e799d71ec275088777` |
-| worker.js | `bb5a933763322d7680548c9213d6cd4e4f8e7d8a95deddeceaf61705575fc9ce` |
+| assets.js | `7aeec93ac0aa8661d69342a96dd48cd25019387129f84b5ffa8a199e1d258afe` |
+| worker.js | `bb98a45dd1b071169650af9deb4ab3b180e1985c9408bd650777942b3177d4b0` |
 
-The dashboard adds three read-only endpoints behind the same origin, Access and assertion checks. All reject query parameters and non-GET methods. No extra module was added. Rolldown bundles the shared validators into the Worker entry point while the separate receiver is built only for local testing.
+The dashboard adds four read-only endpoints behind the same origin, Access and assertion checks. All reject query parameters and non-GET methods. No extra module was added. Rolldown bundles the shared validators into the Worker entry point while the separate receiver runs on its own exact hostname.
 
 | Endpoint | Source and limits |
 |---|---|
 | /api/v1/activity | The latest eight timestamps and daily Workers request/error estimates in HISTORY. Cumulative daily readings must never be summed across the same UTC day. |
 | /api/v1/storage | Seven complete UTC days of D1 rows read, rows written and R2 operations. The fixed private STORAGE binding contains only aggregate numbers. |
-| /api/v1/machines | Returns null when MACHINES is unbound, as in this release. If later connected, validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
+| /api/v1/audit | Latest 20 validated device reports from MACHINES, newest receipt first. |
+| /api/v1/machines | MACHINES is bound. Validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
 
 To refresh the separate storage snapshot, use the [read-only query](../apps/edge/storage.graphql). Match the response account ID and require seven distinct dates for each dataset. Use midnight today UTC as the exclusive R2 end, midnight seven days earlier inclusive as the start, and the matching inclusive D1 calendar dates through yesterday. Join by date, never by array position. Validate seven sorted [UTC day Unix seconds, D1 rows read, D1 rows written, R2 operations] tuples with storageDays before updating STORAGE in a reviewed Worker version. Missing data must remain unknown. The operator trial does not change this binding.
 
@@ -152,8 +153,8 @@ The Worker test restores the incoming hostname in a test-only Miniflare wrapper 
 
 The dedicated Worker is `infra-dashboard`. Use only the verified account and exact hostname. Before modifying a release, re-read the current Access policy, OTP IdP, Worker version, secret binding names, route and DNS. Stop on drift or an unrelated target. Keep the existing apex, wildcard and other apps untouched. Preserve the last known good version and binding configuration. Upload only the reviewed modules with ES module entrypoint worker.js and compatibility date 2026-07-30. Never publish the demo. Disable workers.dev, previews and alternate routes. Verify the Access policy before routing traffic. Keep Access in place throughout recovery.
 
-Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, five API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
+Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, six API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
 
-If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the verified v6 Worker version from dc70e26 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
+If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the prior verified dashboard from fddf1f4 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
 
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).

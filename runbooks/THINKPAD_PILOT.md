@@ -1,8 +1,12 @@
 # ThinkPad pilot · 2026-12-18
 
+## Live status on 2026-12-18
+
+Cloudflare steps 1–4 below are complete except for a fresh owner session. Do not re-provision. The dedicated infra-machines D1 is bound to both Workers. The exact telemetry.hypercoding.dev custom domain routes to infra-telemetry only, with alternate URLs disabled. The retrieved receiver.js SHA-256 is dde76f041d068a11087685b34c767f930c2fd3ee16c5c98979f82e1bc78b6110. No device keys or signed releases were published. HTTPS GET for the ThinkPad offer returned 204. Root, sample and audit GETs and two forged POSTs returned 403. Malformed sample returned 400. Database read-back confirmed zero samples and zero events. Verify a real enrolled signature after the ordinary-user check and installation approval. Keep the VPS excluded.
+
 ## Scope
 
-Candidate [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) is an offline-tested Linux x86-64 observer and supervisor. No live enrollment, remote execution, Docker access or VPS rollout. On the target, first run only the ordinary-user check described in [the kit](../deploy/thinkpad/HUONG-DAN.md). Compare the sample to native counters taken at the same time. Check clock, HTTPS egress and available memory. Do not send device data to an existing wildcard destination.
+Kit [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) is an offline-tested Linux x86-64 observer and supervisor. No live enrollment, remote execution, Docker access or VPS rollout. On the target, first run only the ordinary-user check described in [the kit](../deploy/thinkpad/HUONG-DAN.md). Compare the sample to native counters taken at the same time. Check clock, HTTPS egress and available memory. Do not send device data to an existing wildcard destination.
 
 ## Rebuild and verify
 
@@ -16,7 +20,7 @@ RUSTFLAGS='-C target-feature=+crt-static' cargo build --release --target x86_64-
 bash scripts/check_thinkpad.sh
 ```
 
-The local test uses a disposable Ed25519 key and actual Linux binary. It checks manifest interoperability and unit syntax. Mock binaries exercise interruption, broken candidates, active-slot corruption, rollback and downgrade protection. No live systemd, DNS, release fetch or service sandbox acceptance is implied.
+The local test uses a disposable Ed25519 key and actual Linux binary. It checks manifest interoperability and unit syntax. Mock binaries exercise interruption, broken candidates, active-slot corruption, rollback and downgrade protection. These offline checks do not test live systemd, release fetches or sandbox behavior on the target.
 
 ## Cloudflare change plan
 

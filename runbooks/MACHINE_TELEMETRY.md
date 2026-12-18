@@ -6,7 +6,7 @@ See the [ThinkPad pilot](THINKPAD_PILOT.md) for the separate updater, signed aud
 
 [Machines](https://infra.hypercoding.dev/machines/) accepts a local JSON sample in a signed-in browser session. Import runs in memory. A local file takes precedence over the remote reading for that device until removed. Reload or navigate away to discard it. Local input has no authenticated provenance. After 15 minutes a sample is labeled stale. Missing measurements remain unknown.
 
-The Rust CLI runs once and exits. No agent is running on the owner's machines. The receiver is an isolated test candidate. No public intake route, device keys, remote telemetry binding, new database, ACL change or agent timer was deployed. Do not point an agent at an unverified hostname. Existing wildcard routes are unrelated.
+The Rust CLI runs once and exits. No agent is running on the owner's machines. The dedicated receiver is live with a separate MACHINES database. No device keys, ACL changes or timer are active. Do not point an agent at an unverified hostname. Existing wildcard routes are unrelated.
 
 ## Local observation
 
@@ -46,7 +46,7 @@ The proposed device identity is a random private seed of 32 bytes represented as
 ## Remaining authorization and engineering gates
 
 1. Confirm owner-authorized target access, supported architecture and acceptable sampling frequency. Verify CPU, RAM and filesystem counters against native tools. Keep privileges minimal.
-2. Review the separate intake design, hostname ownership, isolation from wildcard DNS, abuse protection, request limits and key rotation. Provision only after approval. The proposed receiver has no read API. Keep the dashboard under its existing owner-only Access policy.
-3. Review [the isolated schema](../apps/telemetry/schema.sql) before initializing any dedicated telemetry storage. Bind it separately as MACHINES. The dashboard issues only SELECT. D1 bindings can write, so review every deployment. Never share the provider history database or application databases.
+2. Review the separate intake design, hostname ownership, isolation from wildcard DNS, abuse protection, request limits and key rotation. Provision only after approval. The receiver offers only a public stable manifest and no private data reads. Keep the dashboard under its existing owner-only Access policy.
+3. The [isolated schema](../apps/telemetry/schema.sql) and audit tables are already bound separately as MACHINES. The dashboard issues only SELECT. D1 bindings can write, so review every deployment. Never share the provider history database or application databases.
 4. The outbound push mode requires explicit INFRA_TELEMETRY_URL matching the fixed HTTPS endpoint in the source. It uses curl with no user config, no redirects and a timeout. Check a single signed delivery with a test identity before authorizing any service. A 204 is the only successful response. The actual network path, service restrictions, restart behavior and device clock drift remain unverified.
 5. For rollback stop only the dedicated sender, revoke its registered public key, detach the optional dashboard binding and retain the evidence for review. Do not alter Access, existing applications or DNS as a shortcut.
