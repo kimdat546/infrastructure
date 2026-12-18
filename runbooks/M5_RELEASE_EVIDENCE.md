@@ -42,6 +42,41 @@ changed bytes on either side, duplicate roles, a wrong rollback target or
 missing rollback evidence are `blocked`. Exit 0 means the report printed,
 not that a release was verified on a provider.
 
+## Compare post-check and reversion evidence (offline fixture)
+
+The separate `releases postcheck --fixture` command uses the same artifact
+pins. Independently labelled candidate and reversion receipts must each
+match their expected observer, target, source revision, version label and
+module digests. The first observation must be in the candidate window and
+strictly before the reversion window. Both receipts must be at most 300
+seconds old at the injected review time, not in the future, and within
+the fixture plan expiry. These are synthetic evidence rules, not timers
+or claims about a provider's rollout behavior.
+
+Evidence states are explicit for health, an authorized owner read,
+non-owner denial **without protected data**, and private no-store behavior.
+A denied owner read fails. Missing or inconclusive non-owner evidence is
+unconfirmed; it is not proof that the request was denied. A matching
+candidate may have no reversion observation. For reversion to match, it
+must show the separately pinned known-good version and supersede the exact
+candidate version that has independently validated identity and time,
+even if that candidate's checks failed. An invalid or missing predecessor
+withholds the reversion claim; it does not describe the real service state.
+A matching reversion cannot erase the candidate's own failure.
+
+```sh
+cargo test --locked --offline -p infra-core release_postcheck
+cargo test --locked --offline -p infra-finops-json --test release_postcheck_cli
+cargo run --locked --offline -q -p infra-finops-json --bin infra -- releases postcheck --fixture
+cargo fmt --all -- --check
+```
+
+Both phases report only synthetic categorical statuses and reasons, with
+`execution: "disabled"`. No raw identifiers, digests, timestamps or
+payloads are emitted. `matches_fixture` establishes neither provider
+provenance nor actual health, privacy, rollback, authority or readiness.
+No rollback invocation or reversion action is modeled.
+
 ## Remaining acceptance (not authorization)
 
 M5 still needs a separately approved bounded staging plan, real identity and

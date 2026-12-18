@@ -104,24 +104,8 @@ fn verify<'a>(
     ))
 }
 
-pub fn report() -> Value {
-    // Separate fixture observations. Byte strings are not runnable modules.
-    let measured_target = Target {
-        account_id: 11,
-        service_id: 22,
-        environment: Environment::SyntheticStaging,
-    };
-    let candidate = [
-        measure(ModuleRole::Worker, b"fixture-candidate-worker-v1"),
-        measure(ModuleRole::Assets, b"fixture-candidate-assets-v1"),
-        measure(ModuleRole::ApiWasm, b"fixture-candidate-api-v1"),
-    ];
-    let rollback = [
-        measure(ModuleRole::Worker, b"fixture-rollback-worker-v1"),
-        measure(ModuleRole::Assets, b"fixture-rollback-assets-v1"),
-        measure(ModuleRole::ApiWasm, b"fixture-rollback-api-v1"),
-    ];
-    let expected = Pair {
+pub(crate) fn expected_pair() -> Pair<Manifest<'static>> {
+    Pair {
         candidate: Manifest {
             identity: CANDIDATE_ID,
             modules: &CANDIDATE_PINS,
@@ -130,7 +114,33 @@ pub fn report() -> Value {
             identity: ROLLBACK_ID,
             modules: &ROLLBACK_PINS,
         },
+    }
+}
+
+pub(crate) fn measured_modules() -> ([ModuleDigest; 3], [ModuleDigest; 3]) {
+    (
+        [
+            measure(ModuleRole::Worker, b"fixture-candidate-worker-v1"),
+            measure(ModuleRole::Assets, b"fixture-candidate-assets-v1"),
+            measure(ModuleRole::ApiWasm, b"fixture-candidate-api-v1"),
+        ],
+        [
+            measure(ModuleRole::Worker, b"fixture-rollback-worker-v1"),
+            measure(ModuleRole::Assets, b"fixture-rollback-assets-v1"),
+            measure(ModuleRole::ApiWasm, b"fixture-rollback-api-v1"),
+        ],
+    )
+}
+
+pub fn report() -> Value {
+    // Separate fixture observations. Byte strings are not runnable modules.
+    let measured_target = Target {
+        account_id: 11,
+        service_id: 22,
+        environment: Environment::SyntheticStaging,
     };
+    let (candidate, rollback) = measured_modules();
+    let expected = expected_pair();
     let observed_candidate = Manifest {
         identity: Identity {
             target: measured_target,

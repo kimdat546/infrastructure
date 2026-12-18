@@ -20,18 +20,24 @@ Keep Unknown on missing/denied data. Continue independent offline milestones
 while M4 live gates remain open. M2/M3 gates, the ops branch and the seven-day
 trial are unchanged.
 
-## M5 · first offline candidate/rollback evidence
+## M5 · offline post-check and reversion evidence
 
-The [release evidence fixture](runbooks/M5_RELEASE_EVIDENCE.md) compares
-fixed candidate and rollback module hashes and review pins. It has no file
-or provider input and cannot stage, deploy or recover a release. On the
-authoring host, Rust 1.100.1 direct core tests passed (59 unit, including
-5 M5, and 3 parity), all 6 static SHA-256 pins matched independently measured
-fixture bytes, and workspace formatting passed. Run the CLI/process tests in
-the runbook on the prepared Mac; locked offline Cargo could not start them
-in this checkout because its cache lacks `ring`. Staging, health,
-provenance, recovery and production decisions remain gated in
-[ROADMAP.md](ROADMAP.md#m5-acceptance-checklist).
+At PR #3 `44520c18752aba71dbe854aa4ca615becf7eb1ce`, the owner reports Mac
+PASS: infra-core 62/62, infra-finops-json 56/56 including
+`release_evidence_cli`, the release-review fixture, inventory validation
+and Rust formatting. This is the artifact comparison baseline, not live
+release acceptance.
+
+The [new post-check fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
+checks two separately pinned and time-bounded receipts without staging or
+deployment. It keeps candidate failure separate from any reversion
+classification and does not infer a reversion from stale or missing evidence.
+Direct Rust 1.100.1 checks passed (64 core unit, including 5 post-check, and
+3 parity); workspace formatting and recheck of the 6 unchanged prior pins
+passed. The new Cargo CLI/process tests could not start from the authoring
+cache (missing `ring`); use the runbook commands on the prepared Mac.
+Live staging, recovery and production remain separately gated. No M6,
+M2/M3/M4 live gate, ops branch or seven-day trial changes.
 
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 

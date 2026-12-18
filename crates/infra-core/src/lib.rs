@@ -13,6 +13,7 @@ pub mod github_receipts;
 pub mod lifecycle;
 pub mod private_health;
 pub mod release_evidence;
+pub mod release_postcheck;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);
 

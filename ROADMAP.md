@@ -242,16 +242,25 @@ remain unchanged.
 
 ## M5 acceptance checklist
 
-**2026-12-19 ICT · First offline evidence slice; automation stays disabled.**
-The [release evidence fixture](runbooks/M5_RELEASE_EVIDENCE.md) checks
-candidate and rollback module sets against independent synthetic identity and
-SHA-256 pins. It neither deploys nor prepares a deployable artifact.
+**2026-12-19 ICT · Offline evidence; automation stays disabled.**
+The owner reports [PR #3 `44520c1`](https://github.com/kimdat546/infrastructure/commit/44520c18752aba71dbe854aa4ca615becf7eb1ce)
+passed on Mac: infra-core 62/62, infra-finops-json 56/56 (including
+`release_evidence_cli`), the release-review fixture, inventory validation and
+Rust formatting. This predates the new post-check fixture; neither fixture
+deploys nor proves a real release.
 
-- [x] **Reviewable artifact consistency, offline.** Compare exact candidate
-  and rollback scope, source, version label, module roles and digests. Tamper,
-  missing evidence or a wrong target blocks the comparison. Direct Rust
-  core tests and an independent check of the fixture hashes passed; the
-  fixture CLI/process checks still need the prepared offline cache.
+- [x] **Reviewable artifact consistency, offline.** The
+  [release-review fixture](runbooks/M5_RELEASE_EVIDENCE.md) compares exact
+  candidate and rollback scope, source, version label, module roles and
+  digests. Changed bytes, missing evidence or a wrong target block the
+  comparison.
+- [x] **Reviewable post-check and reversion model, offline.** The
+  [post-check fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
+  checks independent, fresh receipts for the exact candidate and known-good
+  version. A verified fixture reversion cannot erase a candidate failure;
+  missing or mismatched evidence stays unconfirmed. Direct Rust core tests
+  passed; the new fixture CLI/process checks still need the prepared
+  offline cache.
 - [ ] **Independently approved staging and evidence.** Review one immutable
   candidate, actual scoped target and provenance, permissions, expected cost,
   health checks and sanitized audit evidence. Show staging isolation,

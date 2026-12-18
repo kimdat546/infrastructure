@@ -91,6 +91,15 @@ fn main() -> ExitCode {
             &infra_finops_json::release_evidence_fixture::report(),
             false,
         )
+    } else if args.len() == 3
+        && args[0] == "releases"
+        && args[1] == "postcheck"
+        && args[2] == "--fixture"
+    {
+        print_report(
+            &infra_finops_json::release_postcheck_fixture::report(),
+            false,
+        )
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {
@@ -159,6 +168,9 @@ fn main() -> ExitCode {
             "infra finops github --fixture    Print a synthetic monthly summary (offline only)"
         );
         println!("infra inventory validate    Validate local inventory and locked policies");
+        println!(
+            "infra releases postcheck --fixture    Check synthetic release observations (offline only)"
+        );
         println!(
             "infra releases review --fixture    Check synthetic release evidence (offline only)"
         );

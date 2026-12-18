@@ -150,7 +150,7 @@ fn by_role(modules: &[ModuleDigest]) -> Result<[[u8; 32]; 3], Issue> {
     }
 }
 
-fn compare(
+pub(crate) fn compare(
     expected: Identity,
     pins: [[u8; 32]; 3],
     observed: Option<Manifest<'_>>,
@@ -174,24 +174,33 @@ fn compare(
     Ok(())
 }
 
+pub(crate) fn validate_review(expected: Pair<Manifest<'_>>) -> Result<Pair<[[u8; 32]; 3]>, Issue> {
+    let candidate = expected.candidate.identity;
+    let rollback = expected.rollback.identity;
+    if !candidate.valid() || !rollback.valid() {
+        return Err(Issue::InvalidIdentity);
+    }
+    if candidate.target != rollback.target {
+        return Err(Issue::TargetMismatch);
+    }
+    if candidate.revision == rollback.revision || candidate.version == rollback.version {
+        return Err(Issue::NonDistinctRollback);
+    }
+    Ok(Pair {
+        candidate: by_role(expected.candidate.modules)?,
+        rollback: by_role(expected.rollback.modules)?,
+    })
+}
+
 /// Checks exact pins only. Neither a matched pair nor any other outcome is approval.
 pub fn inspect(expected: Pair<Manifest<'_>>, observed: Pair<Option<Manifest<'_>>>) -> Outcome {
     let candidate = expected.candidate.identity;
     let rollback = expected.rollback.identity;
     let checked = (|| {
-        if !candidate.valid() || !rollback.valid() {
-            return Err((Side::Review, Issue::InvalidIdentity));
-        }
-        if candidate.target != rollback.target {
-            return Err((Side::Review, Issue::TargetMismatch));
-        }
-        if candidate.revision == rollback.revision || candidate.version == rollback.version {
-            return Err((Side::Review, Issue::NonDistinctRollback));
-        }
-        let candidate_pins =
-            by_role(expected.candidate.modules).map_err(|reason| (Side::Review, reason))?;
-        let rollback_pins =
-            by_role(expected.rollback.modules).map_err(|reason| (Side::Review, reason))?;
+        let Pair {
+            candidate: candidate_pins,
+            rollback: rollback_pins,
+        } = validate_review(expected).map_err(|reason| (Side::Review, reason))?;
         compare(candidate, candidate_pins, observed.candidate)
             .map_err(|reason| (Side::Candidate, reason))?;
         compare(rollback, rollback_pins, observed.rollback)

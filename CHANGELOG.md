@@ -433,3 +433,16 @@ deployment or recovery authority. Direct Rust checks passed (59 core unit,
 including 5 M5, and 3 parity); 6 fixture hashes were independently checked
 and workspace rustfmt passed. Locked offline CLI/process checks could not
 start without cached `ring`. See [M5 release evidence](runbooks/M5_RELEASE_EVIDENCE.md).
+
+### 2026-12-19 · M5 offline post-check and reversion evidence
+
+Record owner-reported Mac artifact-review acceptance at `44520c1`
+(infra-core 62/62, infra-finops-json 56/56, fixture CLI, inventory and fmt).
+Add two scoped synthetic receipts bound to distinct observer/time windows,
+the existing module pins and a separately pinned known-good version.
+Missing or mismatched evidence never establishes reversion, and a matching
+reversion never clears a candidate failure. Direct Rust checks passed (64
+core unit, 5 new, plus 3 parity); workspace rustfmt and the independent
+check of all six unchanged artifact pins passed. Locked offline Cargo
+could not start the new CLI/process tests without cached `ring`.
+No staging, deployment, rollback, provider call or schedule action.

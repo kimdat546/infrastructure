@@ -306,6 +306,7 @@ pub mod job_review;
 mod monthly_summary;
 pub mod private_health_fixture;
 pub mod release_evidence_fixture;
+pub mod release_postcheck_fixture;
 pub mod wire;
 
 // Summary is supplemental, never added to primary usage totals.
