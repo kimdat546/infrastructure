@@ -1,23 +1,32 @@
-import {createRequire} from 'node:module';
-import {randomBytes,generateKeyPairSync,sign} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
+import {accessSync,constants,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
-const {Miniflare}=createRequire(import.meta.url)('miniflare');
+import {loadMiniflare} from '../edge/miniflare-qa.ts';
+import {envelope,fixtureKey,syntheticVps} from './qa-samples.ts';
+const {Miniflare}=loadMiniflare();
+const linux=process.platform==='linux';
+assert(linux || process.platform==='darwin','offline telemetry QA supports Linux or macOS');
+if (linux) {
+  for (const path of ['/proc/stat','/proc/meminfo','/proc/net/dev','/proc/uptime'])
+    accessSync(path,constants.R_OK);
+} else {
+  console.log('NOT RUN: native Linux VPS /proc sampling and Rust-agent signature; using an invented receiver fixture on macOS');
+}
 const root=resolve('target/telemetry');
 const input=randomBytes(32).toString('hex');
 function agent(...args:string[]){
-  const result=spawnSync('target/debug/infra-agent',args,{input,encoding:'utf8',timeout:5000});
-  assert.equal(result.status,0);
+  const result=spawnSync('target/debug/infra-agent',args,{input,encoding:'utf8',timeout:5000,env:{}});
+  assert.equal(result.status,0,'native Linux VPS agent failed: '+args[0]);
   return result.stdout.trim();
 }
-const pub=agent('public-key');
-const {privateKey,publicKey}=generateKeyPairSync('ed25519');
-const pub2=Buffer.from(publicKey.export({format:'jwk'}).x!,'base64url').toString('hex');
+const thinkpad=fixtureKey();
+const fixtureVps=linux?null:fixtureKey();
+const pub=fixtureVps?fixtureVps.publicHex:agent('public-key');
 const mf=new Miniflare({host:'127.0.0.1',compatibilityDate:'2026-07-30',
   modulesRoot:root,modules:[{type:'ESModule',path:root+'/receiver.js'}],
-  d1Databases:['MACHINES'],bindings:{VPS_KEY:pub,THINKPAD_KEY:pub2}});
+  d1Databases:['MACHINES'],bindings:{VPS_KEY:pub,THINKPAD_KEY:thinkpad.publicHex}});
 const url='https://telemetry.hypercoding.dev/v1/samples';
 const now=Math.floor(Date.now()/1000);
 try{
@@ -28,11 +37,10 @@ try{
 
   const gateway=await mf.getWorker();
   const send=async(body:string,path=url,headers={})=>(await gateway.fetch(path,{method:'POST',body,headers:{'content-type':'application/json',...headers}})).status;
-  const raw=agent('signed-sample','vps');
-  const encode=(row:object)=>{
-    const body=JSON.stringify(row);
-    return JSON.stringify({body,signature:sign(null,Buffer.from('infra-agent-v1\n'+body),privateKey).toString('hex')});
-  };
+  const raw=fixtureVps
+    ? envelope(syntheticVps(now),fixtureVps,'infra-agent-v1')
+    : agent('signed-sample','vps');
+  const encode=(row:object)=>envelope(row,thinkpad,'infra-agent-v1');
   const data={...JSON.parse(JSON.parse(raw).body),node:'thinkpad-e480',observed:now};
   assert.equal((await gateway.fetch(url)).status,403);
   assert.equal(await send(raw,url+'?x'),403);
@@ -52,10 +60,7 @@ try{
   assert.equal(await send(encode({...data,observed:now+1})),409);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM latest_samples').first()).n,2);
   const endpoint='https://telemetry.hypercoding.dev/v1/audit';
-  const signed=(row:object)=>{
-    const body=JSON.stringify(row);
-    return JSON.stringify({body,signature:sign(null,Buffer.from('infra-audit-v1\n'+body),privateKey).toString('hex')});
-  };
+  const signed=(row:object)=>envelope(row,thinkpad,'infra-audit-v1');
   assert.equal((await gateway.fetch('https://telemetry.hypercoding.dev/v1/stable/thinkpad-e480')).status,204);
   assert.equal(await send(encode(event),endpoint),403);
   assert.equal(await send(signed({...event,token:'no'}),endpoint),400);
@@ -64,5 +69,7 @@ try{
   assert.equal(await send(signed(event),endpoint),204);
   assert.equal(await send(signed(event),endpoint),204);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM agent_audit').first()).n,1);
-  console.log('Local signed agent → workerd → isolated D1 passed, including rejection and replay checks');
+  console.log(linux
+    ? 'PASS: native Linux VPS Rust sample → local workerd → isolated D1, including rejection and replay'
+    : 'PASS: macOS portable synthetic sample → local workerd → isolated D1, including rejection and replay; native Linux VPS gate NOT RUN');
 }finally{await mf.dispose();}

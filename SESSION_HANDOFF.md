@@ -38,6 +38,19 @@ The second command needs the already provisioned Rust/Wasm, locked frontend
 dependencies, Miniflare and Chromium. It was not run here. No hosted CI,
 provider request, app binding, write, deployment or trial change occurred.
 
+### M2 · offline QA follow-up on PR #3
+
+The owner reports native private origin and eight local Workerd routes passed
+on Mac after preparing Miniflare 3. The QA patch based on `0d35feb` preflights
+an external locked Miniflare 3 runner and builds `infra-api` offline before
+the loopback. The [runner instructions](runbooks/PRIVATE_DASHBOARD.md#reproduce-locally)
+show `INFRA_EDGE_QA_RUNNER` and the local commands. There is no lock generated
+in this repository. macOS receiver/denial/replay tests use a signed synthetic
+VPS sample and state **NOT RUN** for the Linux-native gate; Linux requires
+`/proc` plus real Rust signing. New runner/fixture Node units passed locally.
+The complete Miniflare, Wasm, native and Chromium rerun is pending on a
+prepared machine. No sync, credentials, deployments or provider requests.
+
 ### Next checkpoint · bridge/live comparison review only
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).

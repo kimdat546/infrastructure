@@ -133,19 +133,46 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 ## Reproduce locally
 
-Use Node 24, Rust stable with rustfmt, Clippy and the wasm32-unknown-unknown target. Fetch the Cargo lock and install the locked dashboard packages with lifecycle scripts disabled. Provide a compatible Playwright Chromium and isolated Miniflare 4.20260730.0 via NODE_PATH. The recorded run used Rust 1.100.1, Node 24.24.0, Chromium 158 and workerd 1.20260730.1. No Miniflare or browser binary is shipped to the Worker.
+Use Node 24, Rust stable with rustfmt and Clippy, the cached
+`wasm32-unknown-unknown` target, the locked dashboard dependencies and a
+compatible Playwright Chromium. The owner reported the eight-route Worker
+check working on Mac with Miniflare **3**; the earlier v4 setup is historical
+and did not work in that Mac runner. No Miniflare or browser binary ships
+with the Worker.
+
+Set `INFRA_EDGE_QA_RUNNER` to the **already provisioned** separate directory
+that contains `package.json`, its genuine npm `package-lock.json` (v2/v3),
+and matching `node_modules`. Use the known-working local Miniflare 3 prefix,
+not a global install or `NODE_PATH`. Miniflare 3, workerd and the
+platform-specific executable package must be present at the exact versions
+in that lock. The preflight rejects missing integrity, a different installed
+version, another platform's binary, or `MINIFLARE_WORKERD_PATH` overrides. It
+prints exact versions and the lock SHA-256; retain that same externally
+reviewed lock and hash to reproduce a run. No implicit install or fetch.
+If the runner is unavailable, stop with the preflight error and prepare it
+separately from the approved locked cache. Do not use an unlocked substitute.
 
 ```sh
 set -eu
-export PATH="$PWD/apps/dashboard/node_modules/.bin:$PATH"
+export INFRA_EDGE_QA_RUNNER="/absolute/path/to/prepared-miniflare3-prefix"
+node apps/edge/miniflare-qa.ts
+node --test apps/edge/miniflare-qa.test.ts apps/telemetry/qa-samples.test.ts
 bash scripts/validate_rust_offline.sh
 bash apps/dashboard/validate-gallery.sh
 bash apps/dashboard/validate-preview.sh
-cargo build --locked --offline -p infra-api
 bash apps/dashboard/prepare-demo.sh
 (cd apps/dashboard && unset VITE_INFRA_PRIVATE && npm run build && npm test)
 bash scripts/validate_edge.sh
 ```
+
+The edge script performs its own preflight and builds `infra-api` with the
+workspace lock and offline flag **before** the native loopback uses
+`target/debug/infra-api`. On macOS the receiver receives a signed invented VPS
+sample; the Linux-only VPS sampling and Rust-agent signature gate is explicitly
+**NOT RUN**, not passed. On Linux, readable `/proc` and real Rust agent signing
+are required. The npm workerd package provides a [platform-specific binary
+package](https://github.com/cloudflare/workerd/blob/main/npm/lib/node-platform.ts)
+for supported Intel/ARM Mac and Linux runners.
 
 The Worker test restores the incoming hostname in a test-only Miniflare wrapper because its local transport substitutes the loopback socket address. The release contains only the three modules above. The wrapper, keys and fake inventory never ship. Tests inject short-lived signed fixtures and simulate the public JWKS endpoint, including redirects, oversized input and duplicate keys.
 

@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PWD/apps/dashboard/node_modules/.bin:$PATH"
+node apps/edge/miniflare-qa.ts
+cargo build --offline --locked -p infra-api --bin infra-api
 cargo build --offline --locked --release -p infra-edge --lib --target wasm32-unknown-unknown
 cargo clippy --offline --locked -p infra-edge --lib --target wasm32-unknown-unknown -- -D warnings
 bash apps/dashboard/prepare-demo.sh

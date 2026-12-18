@@ -15,6 +15,14 @@ default Worker passes no injection, and the deployed bridge remains unchanged.
 Generated Wasm/Workerd/Chromium checks remain pending on a prepared Mac.
 No actual billing or hosted changes were made.
 
+M2 QA reproducibility follow-up: owner-reported Mac native origin and
+eight Workerd routes passed before this patch with a separately prepared
+Miniflare 3 runner. The offline script now builds the native API first and
+requires a reviewed external runner lock. macOS keeps signed synthetic
+receiver checks separate from Linux VPS sampling; the Linux native gate is
+still mandatory on Linux. The changed full suite needs rerun; no hosted or
+production state changed.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.

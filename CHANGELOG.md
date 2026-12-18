@@ -332,3 +332,11 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
 - Node 24 local coverage: 7 bridge and 8 dashboard tests passed. The expanded
   Workerd/Chromium check for inventory-only default behavior was not run
   here. No live reads, CI changes, rollout, sync or trial change.
+
+### 2026-12-18 · make M2 offline QA reproducible
+- Build the offline native API before the private loopback and preflight a
+  prepared external Miniflare 3/workerd npm lock; install nothing in the runner.
+- macOS receiver acceptance uses an invented signed sample and labels native
+  Linux VPS sampling/signing not run. Linux still requires real Rust sampling.
+- Three runner/fixture Node units passed locally. Full Workerd, native, Wasm and
+  browser reruns need the prepared toolchain. No live, sync, CI or deploy change.
