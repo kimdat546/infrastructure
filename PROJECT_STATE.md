@@ -2,7 +2,13 @@
 **2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
 ## Verified development checkpoint
-2026-12-18 continuation: read canonical handoff and verified draft PR head 4db973bd131517121274c607e0b67267fd7c9f17. Live Cloudflare read-only: active zone, exact infra DNS/custom domain/Access app absent, wildcard A present, zero non-deleted tunnels and one OTP IdP. No writes; wildcard may resolve hostname to an existing origin. Isolated [private-static candidate](https://github.com/kimdat546/infrastructure/tree/d0c0fb6c7a8ea9c9a029dc0eae03a4a301b0135e) on phase-r/private-static-1 adds bounded startup-only immutable static manifest, shared signed Access gate for HTML/assets, private-build marker and SvelteKit hash CSP, five additional Rust tests authored, and [acceptance runbook](https://github.com/kimdat546/infrastructure/blob/d0c0fb6c7a8ea9c9a029dc0eae03a4a301b0135e/runbooks/PRIVATE_STATIC_ACCEPTANCE.md). No compiler locally; GitHub hostname resolution failed; no remote origin terminal connector available. Candidate is uncompiled, tests not executed; no CI run, deploy, DNS, Access or Tunnel mutation; no new billable job. Next: run trusted isolated validation on exact candidate, adjust artifact/CSP/navigation if needed, implement bounded TLS JWKS rotation, signed HTTP/browser tests, security/dependency audit, select verified-capacity origin, then create owner-only Access and dedicated Tunnel/DNS after acceptance. No MCP work or provider jobs.
+Private static origin [fc79176](https://github.com/kimdat546/infrastructure/commit/fc79176aa5c49e088a0d3ac6726818dba6cd6971) passed local testing on 2026-12-18 ICT. The signed integration test used a temporary RSA key and a simulated Access edge with the real loopback Rust binary. All eight pages, 24 assets and both endpoints passed. Navigation, mobile reload, CSS policy, authorization loss and HTTP denial checks passed. See the [reproduction steps](runbooks/PRIVATE_STATIC_ACCEPTANCE.md).
+
+Local Rust 1.100.1, Node 24.24.0 and Chromium 158.0.8127.0. Passed 87 Rust tests, fmt, Clippy, core/JSON Wasm, inventory validation, zero tracked legacy JS/Python, 7 TypeScript tests, Svelte check with no warnings or errors, both builds, 4 demo and 2 mocked private browser tests plus the signed loopback checks. The Playwright browser CDN returned 403, so the isolated test used Chromium 158 from @sparticuz/chromium 158.0.1 outside the project. No changes to project dependencies. No new GitHub Actions run.
+
+Read-only Cloudflare preflight on 2026-12-18 found the active zone, wildcard A, an OTP identity provider, no matching dedicated DNS, Worker route/custom domain or Access application and zero active or inactive non-deleted tunnels. The wildcard may resolve the hostname elsewhere. No DNS, Access, Tunnel, Worker or production changes. Infrastructure MCP status returned read-only with execution disabled and credit unknown.
+
+Next, implement bounded TLS refresh of the public signing keys from the configured issuer with expiry and rotation tests. Review Access claims, dependencies and origin security, verify private host capacity, then stage owner-only OTP Access for 15 minutes before dedicated Tunnel and exact DNS. Test genuine OTP, signed HTTPS and rollback. Connect reviewed read-only inventory and FinOps evidence. Keep jobs blocked and invoice unknown.
 
 Private API + FE candidate accepted offline: [CI 50209325931](https://github.com/kimdat546/infrastructure/actions/runs/50209325931) on eb30416ca38b159d852edebcee2e72c70d8557fd, 80 Rust / 7 TS / 6 Chromium tests. Dedicated infra.hypercoding.dev planned; not deployed. See runbooks/PRIVATE_DASHBOARD.md.
 
@@ -21,18 +27,18 @@ Previous FinOps retirement: [CI 50138967428](https://github.com/kimdat546/infras
 | Vercel | Inventory observed; billing unavailable | Read-only verified costs/usage and deployment inventory |
 | Docker | Historical metadata/credit evidence; execution locked | Current eligible credit, account identity, inventory, TTL and durable receipts; paused |
 | Private hosts/network | Dated inventory only | Verify safe read-only connectivity and capacity, no public admin exposure |
-| Rust core | Native/Wasm tested | MCP parity, real transport/security; durable ledger/coordinator integration |
+| Rust core | Native/Wasm tested | Live transport and security review; durable ledger/coordinator integration |
 | Rust CLI | Demo, inventory validator, explicit read-only FinOps and Docker metadata (mock-tested) | Live read-only acceptance and transport security |
-| SvelteKit | Eight synthetic read-only routes implemented | Private API/auth, real evidence views and full accessibility |
-| Deployment/observability | Design/limited historical provider reads | Authenticated staging, telemetry, health/rollback and retention |
-| MCP | Paused, prior dev deployment exists | Do not reconnect or alter runtime unless concrete need and approved gates |
+| SvelteKit | Eight demo and eight signed private routes tested locally | Real Access login, real evidence views and full accessibility |
+| Deployment/observability | Private origin tested on loopback | Authenticated staging, telemetry, health/rollback and retention |
+| MCP | Status verified read-only, execution off | Do not reconnect or alter runtime unless concrete need and approved gates |
 
 ## Evidence and cost
 Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-baseline.json) is the source for inventory and billing gaps. Do not treat historical screenshots or returned subscription prices as current quota or invoices. Latest recorded provider billing probes include GitHub 403, Cloudflare incomplete usage/403 and Vercel 404. Current invoice, cash spend, quota and Docker eligible credit remain unknown. Public standard CI compute expected zero; actual account bill not independently verified. No new private data in public preview. Git history exposure is not reversed by making repository private later.
 
 ## Open gates
 - Maintain zero legacy JS/Python and independent parity fixtures; runtime/security acceptance separate; [migration plan](runbooks/RUST_MIGRATION.md).
-- Frontend: private API/auth, comprehensive visual/a11y and dependency audit. All eight routes implemented; mobile scroll hint added.
+- Frontend: live Access acceptance, comprehensive visual/a11y and dependency audit. All eight routes implemented; mobile scroll hint added.
 - Live Rust HTTP/TLS/timeout/streaming validation and expanded boundary/security parity; authenticated API, secret handling, account/window checks.
 - Quota/spending, deployment, private-network and job authorization gates remain enforced; no execution permission from demo or passing tests.
 - Public-repository history and previous token revocation review; no new private reports while public.
