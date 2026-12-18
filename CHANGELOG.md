@@ -407,3 +407,16 @@ evidence from unresolved live identity, enforceable cost, durable state and
 bounded lifecycle/recovery. Add separate owner decision gates in
 [ROADMAP.md](ROADMAP.md#m3-acceptance-checklist). Documentation only; no
 execution or change to M2, the ops branch or the seven-day trial.
+
+### 2026-12-19 · first M4 read-only machine-health fixture
+
+Add a pure Rust projection of scoped host capacity and separate, typed Dify
+and AdGuard evidence. It preserves a measured zero versus missing counters
+and treats unavailable evidence separately from unhealthy service status.
+Stale, malformed, duplicate and wrong-scope evidence fails closed. The fixed
+`machines health --fixture` CLI emits only synthetic cases, not any host
+identity, actual machine observation or control action. Existing receiver,
+schema, dashboard, policies and seven-day trial are unchanged. Direct Rust
+checks passed (54 core unit, including 7 new, and 3 parity); workspace rustfmt
+passed. The locked offline CLI and its process tests could not start without
+cached `ring`. See the [M4 read-only runbook](runbooks/M4_PRIVATE_READ_ONLY.md).

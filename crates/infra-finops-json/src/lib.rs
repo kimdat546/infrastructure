@@ -304,6 +304,7 @@ pub mod inventory;
 pub mod job_receipts_fixture;
 pub mod job_review;
 mod monthly_summary;
+pub mod private_health_fixture;
 pub mod wire;
 
 // Summary is supplemental, never added to primary usage totals.

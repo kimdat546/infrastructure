@@ -76,6 +76,12 @@ fn main() -> ExitCode {
             Some(report) => print_report(&report, false),
             None => ExitCode::FAILURE,
         }
+    } else if args.len() == 3
+        && args[0] == "machines"
+        && args[1] == "health"
+        && args[2] == "--fixture"
+    {
+        print_report(&infra_finops_json::private_health_fixture::report(), false)
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {
@@ -144,6 +150,9 @@ fn main() -> ExitCode {
             "infra finops github --fixture    Print a synthetic monthly summary (offline only)"
         );
         println!("infra inventory validate    Validate local inventory and locked policies");
+        println!(
+            "infra machines health --fixture    Print synthetic capacity and health (offline only)"
+        );
         println!("infra jobs reconcile --fixture    Compare two synthetic receipts (offline only)");
         println!(
             "infra jobs receipts --fixture    Print synthetic receipt evidence (offline only)"

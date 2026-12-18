@@ -11,6 +11,7 @@ pub mod finops;
 pub mod finops_report;
 pub mod github_receipts;
 pub mod lifecycle;
+pub mod private_health;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);
 
