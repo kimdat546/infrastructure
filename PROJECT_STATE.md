@@ -52,16 +52,17 @@ the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
 deployed bridge is unchanged.
 
-## M3 · synthetic review and receipt evidence
+## M3 · synthetic receipt comparison
 
-The [offline fixtures](runbooks/GITHUB_JOB_EVIDENCE.md) correlate exact
-reviewed and observed scope/revision, expected run/attempt, and required jobs.
-The model withholds success when evidence is missing, partial or contradictory.
-Core: 41 unit and 3 parity tests passed via Rust 1.100.1; workspace rustfmt
-passed. The
-new fixture CLI and process tests still need the prepared offline dependency
-cache. No verified provider receipt, quota, authorization, durable reservation
-or dispatch follows; M3 remains open.
+The owner reported the prior review/receipt suite and inventory validation
+passed on a prepared Mac at PR #3 `b8e1f94`. The
+[new offline fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
+compares two separately classified receipts for the same reviewed scope and
+attempt. It withholds time/state conflicts and never promotes prior success
+over Unknown or Rejected latest evidence. Rust 1.100.1 direct checks passed
+(47 unit and 3 parity), and workspace formatting passed. The new Cargo CLI
+and process tests still need the prepared offline dependency cache. No
+provider verification, persistence, dispatch or quota control; M3 remains open.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

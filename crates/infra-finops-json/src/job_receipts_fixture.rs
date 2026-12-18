@@ -2,9 +2,10 @@
 use crate::job_review::{decision, fixture_input};
 use infra_core::Observation;
 use infra_core::github_receipts::{
-    Conclusion, Evidence, Gap, JobReceipt, Phase, Rejection, ReviewedScope, RunReceipt, RunScope,
-    inspect,
+    Conclusion, CurrentEvidence, Evidence, Gap, JobReceipt, Phase, RefreshConflict, Rejection,
+    ReviewedScope, RunReceipt, RunScope, inspect, reconcile,
 };
+use infra_core::job_review::Review;
 use serde_json::{Value, json};
 
 fn summary(evidence: Evidence) -> Value {
@@ -63,11 +64,8 @@ fn completed_job(id: u64, conclusion: Conclusion) -> JobReceipt {
     }
 }
 
-/// Render statuses without emitting run/job IDs, input evidence, logs or revision.
-pub fn report() -> Option<Value> {
-    let (candidate, evidence, now) = fixture_input();
-    let pinned = evidence.review?;
-    let reviewed = ReviewedScope {
+fn reviewed_scope(pinned: Review) -> ReviewedScope<'static> {
+    ReviewedScope {
         run: RunScope {
             owner_id: pinned.candidate.scope.owner_id,
             repository_id: pinned.candidate.scope.repository_id,
@@ -78,7 +76,13 @@ pub fn report() -> Option<Value> {
         },
         required_job_ids: &[11, 12],
         window_started_unix_seconds: pinned.reviewed_at,
-    };
+    }
+}
+
+/// Render statuses without emitting run/job IDs, input evidence, logs or revision.
+pub fn report() -> Option<Value> {
+    let (candidate, evidence, now) = fixture_input();
+    let reviewed = reviewed_scope(evidence.review?);
     // Observed rows are separate fixtures, not filled in from the reviewed scope.
     let successful = [
         completed_job(11, Conclusion::Success),
@@ -134,5 +138,86 @@ pub fn report() -> Option<Value> {
             ..complete
         })),
         "false_success": project(observed(RunReceipt { jobs: &failed, ..complete }))
+    }))
+}
+
+/// Show fixed comparisons without disclosing the inputs or deriving any action.
+pub fn reconciliation_report() -> Option<Value> {
+    let (_, evidence, now) = fixture_input();
+    let reviewed = reviewed_scope(evidence.review?);
+    let jobs = [
+        completed_job(11, Conclusion::Success),
+        completed_job(12, Conclusion::Success),
+    ];
+    let active = [
+        jobs[0],
+        JobReceipt {
+            phase: Phase::Running,
+            conclusion: None,
+            ..jobs[1]
+        },
+    ];
+    let failed = [jobs[0], completed_job(12, Conclusion::Failure)];
+    let complete = RunReceipt {
+        run: OBSERVED_RUN,
+        phase: Phase::Completed,
+        conclusion: Some(Conclusion::Success),
+        complete: true,
+        jobs: &jobs,
+    };
+    let pending = RunReceipt {
+        phase: Phase::Running,
+        conclusion: None,
+        jobs: &active,
+        ..complete
+    };
+    let at = |value, observed_at_unix_seconds| Observation::Observed {
+        value,
+        observed_at_unix_seconds,
+    };
+    let compare = |previous, latest| {
+        let result = reconcile(&reviewed, previous, latest, now);
+        let current = match result.current {
+            CurrentEvidence::Classified(evidence) => summary(evidence),
+            CurrentEvidence::Withheld(reason) => {
+                let reason = match reason {
+                    RefreshConflict::NonIncreasingTime => "non_increasing_time",
+                    RefreshConflict::StateRegression => "state_regression",
+                    RefreshConflict::TerminalConflict => "terminal_conflict",
+                };
+                json!({"state": "withheld", "detail": reason})
+            }
+        };
+        json!({"historical": summary(result.historical), "current": current})
+    };
+    let prior_pending = at(pending, 994);
+    let prior_terminal = at(complete, 997);
+    let partial = RunReceipt {
+        complete: false,
+        ..complete
+    };
+    let wrong_attempt = RunReceipt {
+        run: RunScope {
+            attempt: 2,
+            ..OBSERVED_RUN
+        },
+        ..complete
+    };
+    let false_success = RunReceipt {
+        jobs: &failed,
+        ..complete
+    };
+    Some(json!({
+        "schema": "infra-job-reconciliation-fixture-v1",
+        "source": "synthetic_fixture",
+        "execution": "disabled",
+        "advances": compare(prior_pending, at(complete, 998)),
+        "out_of_order": compare(prior_terminal, at(complete, 996)),
+        "same_timestamp": compare(prior_terminal, at(complete, 997)),
+        "terminal_downgrade": compare(prior_terminal, at(pending, 998)),
+        "missing_latest": compare(prior_terminal, Observation::Unknown),
+        "partial_latest": compare(prior_terminal, at(partial, 998)),
+        "wrong_attempt": compare(prior_terminal, at(wrong_attempt, 998)),
+        "false_success": compare(prior_pending, at(false_success, 998))
     }))
 }

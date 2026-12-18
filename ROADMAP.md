@@ -35,7 +35,9 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
 
 M3 offline preparation now covers the [job review fixture](runbooks/M3_JOB_REVIEW.md)
-and [strict receipt fixture](runbooks/GITHUB_JOB_EVIDENCE.md). They are not
+and [strict receipt fixture](runbooks/GITHUB_JOB_EVIDENCE.md), including
+[two-snapshot comparison](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
+with historical evidence separated from the latest result. They are not
 evidence of live execution, provider authenticity, durable state or budget
 enforcement. M3 remains open.
 

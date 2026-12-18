@@ -204,6 +204,109 @@ pub fn inspect(
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RefreshConflict {
+    NonIncreasingTime,
+    StateRegression,
+    TerminalConflict,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CurrentEvidence {
+    Classified(Evidence),
+    /// The latest snapshot may be valid on its own but cannot update this history.
+    Withheld(RefreshConflict),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Reconciliation {
+    /// Independent classification of the prior input, never a substitute for
+    /// the latest evidence. Unknown/rejected history is not comparable.
+    pub historical: Evidence,
+    pub current: CurrentEvidence,
+}
+
+fn phase_order(phase: Phase) -> u8 {
+    match phase {
+        Phase::Queued => 0,
+        Phase::Running => 1,
+        Phase::Completed => 2,
+    }
+}
+
+fn job_regressed(previous: &JobReceipt, latest: &JobReceipt) -> bool {
+    phase_order(latest.phase) < phase_order(previous.phase)
+        || previous
+            .conclusion
+            .filter(|c| c.known())
+            .is_some_and(|outcome| latest.conclusion != Some(outcome))
+}
+
+/// Compare at most two snapshots within the same reviewed run and attempt.
+/// Each is classified independently. Rejected or unknown latest evidence is
+/// never filled from history. No provider authentication, persistence or
+/// action follows from this comparison.
+pub fn reconcile(
+    reviewed: &ReviewedScope<'_>,
+    previous: Observation<RunReceipt<'_>>,
+    latest: Observation<RunReceipt<'_>>,
+    now_unix_seconds: u64,
+) -> Reconciliation {
+    use CurrentEvidence::{Classified, Withheld};
+    use Evidence::{Empty, Pending, Terminal};
+    use RefreshConflict::{NonIncreasingTime, StateRegression, TerminalConflict};
+
+    let historical = inspect(reviewed, previous, now_unix_seconds);
+    let current = inspect(reviewed, latest, now_unix_seconds);
+    let mut result = Reconciliation {
+        historical,
+        current: Classified(current),
+    };
+    if !matches!(historical, Empty | Pending | Terminal(_))
+        || !matches!(current, Empty | Pending | Terminal(_))
+    {
+        return result;
+    }
+    let (
+        Observation::Observed {
+            value: older,
+            observed_at_unix_seconds: older_at,
+        },
+        Observation::Observed {
+            value: newer,
+            observed_at_unix_seconds: newer_at,
+        },
+    ) = (previous, latest)
+    else {
+        return result;
+    };
+    if newer_at <= older_at {
+        result.current = Withheld(NonIncreasingTime);
+    } else if historical == Empty {
+        // An empty set has a comparable time, but no progress to preserve.
+        return result;
+    } else if matches!(historical, Terminal(_)) && historical != current {
+        result.current = Withheld(TerminalConflict);
+    } else if current == Empty
+        || phase_order(newer.phase) < phase_order(older.phase)
+        || older.jobs.iter().any(|old_job| {
+            newer
+                .jobs
+                .iter()
+                .find(|new_job| new_job.id == old_job.id)
+                .is_none_or(|new_job| job_regressed(old_job, new_job))
+        })
+    {
+        // The classifier already bounds both job sets; matching by ID is order independent.
+        result.current = Withheld(if matches!(historical, Terminal(_)) {
+            TerminalConflict
+        } else {
+            StateRegression
+        });
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -403,5 +506,215 @@ mod tests {
                 Evidence::Rejected(Rejection::InconsistentState)
             );
         }
+    }
+
+    fn observed(
+        value: RunReceipt<'_>,
+        observed_at_unix_seconds: u64,
+    ) -> Observation<RunReceipt<'_>> {
+        Observation::Observed {
+            value,
+            observed_at_unix_seconds,
+        }
+    }
+
+    fn active_receipt(jobs: &[JobReceipt]) -> RunReceipt<'_> {
+        RunReceipt {
+            run: RUN,
+            phase: Phase::Running,
+            conclusion: None,
+            complete: true,
+            jobs,
+        }
+    }
+
+    fn compare(
+        prior: Observation<RunReceipt<'_>>,
+        latest: Observation<RunReceipt<'_>>,
+    ) -> Reconciliation {
+        reconcile(&reviewed(IDS), prior, latest, 110)
+    }
+
+    #[test]
+    fn reconcile_advances_and_matches_jobs_by_id_not_order() {
+        let completed = [job(12, Conclusion::Success), job(11, Conclusion::Success)];
+        let active = [
+            completed[1],
+            JobReceipt {
+                phase: Phase::Running,
+                conclusion: None,
+                ..completed[0]
+            },
+        ];
+        let advanced = observed(receipt(&completed, Conclusion::Success), 108);
+        assert_eq!(
+            compare(observed(active_receipt(&active), 105), advanced),
+            Reconciliation {
+                historical: Evidence::Pending,
+                current: CurrentEvidence::Classified(Evidence::Terminal(Conclusion::Success))
+            }
+        );
+        let repeated = observed(receipt(&completed, Conclusion::Success), 109);
+        assert_eq!(
+            compare(advanced, repeated).current,
+            CurrentEvidence::Classified(Evidence::Terminal(Conclusion::Success))
+        );
+    }
+
+    #[test]
+    fn reconcile_withholds_stale_and_same_timestamp() {
+        let jobs = [job(11, Conclusion::Success), job(12, Conclusion::Success)];
+        let successful = receipt(&jobs, Conclusion::Success);
+        for t in [100, 105] {
+            assert_eq!(
+                compare(observed(successful, 105), observed(successful, t)),
+                Reconciliation {
+                    historical: Evidence::Terminal(Conclusion::Success),
+                    current: CurrentEvidence::Withheld(RefreshConflict::NonIncreasingTime)
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn reconcile_empty_prior_has_a_time_but_not_a_terminal_result() {
+        let jobs = [job(11, Conclusion::Success), job(12, Conclusion::Success)];
+        let successful = receipt(&jobs, Conclusion::Success);
+        let prior = observed(receipt(&[], Conclusion::Failure), 105);
+        assert_eq!(
+            compare(prior, observed(successful, 104)).current,
+            CurrentEvidence::Withheld(RefreshConflict::NonIncreasingTime)
+        );
+        assert_eq!(
+            compare(prior, observed(successful, 106)),
+            Reconciliation {
+                historical: Evidence::Empty,
+                current: CurrentEvidence::Classified(Evidence::Terminal(Conclusion::Success))
+            }
+        );
+    }
+
+    #[test]
+    fn reconcile_blocks_run_and_job_regressions_even_if_latest_shape_is_valid() {
+        let previous = [
+            job(11, Conclusion::Success),
+            JobReceipt {
+                phase: Phase::Running,
+                conclusion: None,
+                ..job(12, Conclusion::Success)
+            },
+        ];
+        let queued = previous.map(|row| JobReceipt {
+            phase: Phase::Queued,
+            conclusion: None,
+            ..row
+        });
+        let reset = [queued[0], previous[1]];
+        let rewrote = [job(11, Conclusion::Failure), previous[1]];
+        let lost_outcome = [
+            JobReceipt {
+                conclusion: None,
+                ..previous[0]
+            },
+            previous[1],
+        ];
+        let unrecognized_outcome = [job(11, Conclusion::Unrecognized), previous[1]];
+        for newer in [
+            RunReceipt {
+                phase: Phase::Queued,
+                ..active_receipt(&queued)
+            },
+            active_receipt(&reset),
+            active_receipt(&rewrote),
+            active_receipt(&lost_outcome),
+            active_receipt(&unrecognized_outcome),
+            active_receipt(&[]),
+        ] {
+            assert_eq!(
+                compare(
+                    observed(active_receipt(&previous), 105),
+                    observed(newer, 107)
+                )
+                .current,
+                CurrentEvidence::Withheld(RefreshConflict::StateRegression)
+            );
+        }
+    }
+
+    #[test]
+    fn reconcile_does_not_downgrade_or_rewrite_terminal_evidence() {
+        let previous = [job(11, Conclusion::Failure), job(12, Conclusion::Success)];
+        let completed = [job(11, Conclusion::Success), previous[1]];
+        let rewrote_one = [previous[0], job(12, Conclusion::Skipped)];
+        let old = observed(receipt(&previous, Conclusion::Failure), 105);
+        for newer in [
+            active_receipt(&completed),
+            receipt(&completed, Conclusion::Success),
+            receipt(&rewrote_one, Conclusion::Failure),
+            receipt(&[], Conclusion::Failure),
+        ] {
+            assert_eq!(
+                compare(old, observed(newer, 106)),
+                Reconciliation {
+                    historical: Evidence::Terminal(Conclusion::Failure),
+                    current: CurrentEvidence::Withheld(RefreshConflict::TerminalConflict)
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn reconcile_does_not_hide_latest_unknown_or_rejected_behind_old_success() {
+        let jobs = [job(11, Conclusion::Success), job(12, Conclusion::Success)];
+        let failed = [jobs[0], job(12, Conclusion::Failure)];
+        let good = receipt(&jobs, Conclusion::Success);
+        let old = observed(good, 105);
+        let wrong_attempt = RunReceipt {
+            run: RunScope { attempt: 2, ..RUN },
+            ..good
+        };
+        for (latest, expected) in [
+            (Observation::Unknown, Evidence::Unknown(Gap::NoObservation)),
+            (
+                observed(
+                    RunReceipt {
+                        complete: false,
+                        ..good
+                    },
+                    106,
+                ),
+                Evidence::Unknown(Gap::Partial),
+            ),
+            (
+                observed(wrong_attempt, 106),
+                Evidence::Rejected(Rejection::RunScopeMismatch),
+            ),
+            (
+                observed(
+                    RunReceipt {
+                        jobs: &failed,
+                        ..good
+                    },
+                    106,
+                ),
+                Evidence::Rejected(Rejection::InconsistentState),
+            ),
+        ] {
+            assert_eq!(
+                compare(old, latest),
+                Reconciliation {
+                    historical: Evidence::Terminal(Conclusion::Success),
+                    current: CurrentEvidence::Classified(expected)
+                }
+            );
+        }
+        // Without accepted history there is no cross-attempt merge.
+        assert_eq!(
+            compare(observed(wrong_attempt, 105), observed(good, 106)),
+            Reconciliation {
+                historical: Evidence::Rejected(Rejection::RunScopeMismatch),
+                current: CurrentEvidence::Classified(Evidence::Terminal(Conclusion::Success))
+            }
+        );
     }
 }

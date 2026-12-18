@@ -386,3 +386,14 @@ action. Core unit and parity tests passed (41/41 and 3/3, directly with
 rustc); workspace formatting passed. Locked offline Cargo CLI tests could not start because
 the cache lacks `ring`. No dependencies or workflows changed; no API, job,
 deployment or seven-day trial action. See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+
+### 2026-12-19 · M3 two-snapshot receipt comparison
+
+On the Mac-verified receipt baseline `b8e1f94`, add one offline comparison
+for the exact reviewed run. The latest observation cannot regress phase or
+terminal evidence, reuse an older timestamp, or inherit success from history.
+The new fixture emits only history/current status and detail codes; no
+authority, state writes, API calls or execution. Direct Rust tests passed
+(47 core unit, including 11 receipt, and 3 parity); workspace rustfmt passed.
+The Cargo fixture and process test could not start from the offline cache
+(missing `ring`). See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).

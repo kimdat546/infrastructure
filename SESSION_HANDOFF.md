@@ -244,18 +244,19 @@ and [Version URLs](https://developers.cloudflare.com/workers/versions-and-deploy
 This is a plan only. No live probes, Billing calls, remote uploads, releases,
 rollback, push, merge, purchases, or seven-day trial actions were performed.
 
-## M3 · bounded review and receipt evidence (offline)
+## M3 · compare two receipt snapshots (offline)
 
-At PR #3 `6e55b4e`, the owner reported the prior Mac review tests and fixture
-CLI passed and applied rustfmt in a format-only commit. This patch joins the
-same synthetic reviewed identity to a strict receipt classifier. It separates
-pending, terminal success/failure, empty, unknown and rejection; it has no
-provider connection, execution permission or durable state. The new core unit
-tests ran with Rust 1.100.1 directly (41/41 unit and 3/3 parity tests;
-5 of the unit tests cover receipts), and workspace formatting passed. The locked offline Cargo CLI and its process
-test could not start because this host's cache lacks `ring`. Run the commands
-in the [receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md) on the prepared Mac.
-No remote job, provider, production or seven-day trial action occurred.
+At PR #3 `b8e1f94`, the owner reported Mac PASS: receipt tests 5/5, infra-core
+44/44, job_review_cli 3/3, `jobs receipts --fixture`, infra-finops-json 51/51,
+inventory validation and `cargo fmt --check`. That evidence predates the new
+[two-snapshot fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture).
+The fixture applies the same reviewed scope to both observations, withholds
+out-of-order or regressive results and keeps a missing or rejected latest
+result separate from history. Rust 1.100.1 direct core checks passed (47 unit,
+including 11 receipt, and 3 parity); workspace rustfmt passed. The new Cargo
+CLI and its process test could not start from this host's locked offline
+cache (missing `ring`). Repeat the runbook commands on the prepared Mac.
+No remote job, API, persistent state, production or seven-day trial action.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

@@ -78,6 +78,49 @@ fn reviewed_scope_and_receipt_fixture_emit_only_sanitized_classifications() {
 }
 
 #[test]
+fn reconciliation_fixture_keeps_historical_and_current_evidence_separate() {
+    let cwd = EmptyCwd::new("reconciliation");
+    let output = cwd.run(&["jobs", "reconcile", "--fixture"]);
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let actual: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let pending = json!({"state": "pending", "detail": null});
+    let terminal = json!({"state": "terminal", "detail": "success"});
+    let time_conflict = json!({"state": "withheld", "detail": "non_increasing_time"});
+    assert_eq!(
+        actual,
+        json!({
+            "schema": "infra-job-reconciliation-fixture-v1",
+            "source": "synthetic_fixture",
+            "execution": "disabled",
+            "advances": {"historical": pending, "current": terminal},
+            "out_of_order": {"historical": terminal, "current": time_conflict},
+            "same_timestamp": {"historical": terminal, "current": time_conflict},
+            "terminal_downgrade": {
+                "historical": terminal,
+                "current": {"state": "withheld", "detail": "terminal_conflict"}
+            },
+            "missing_latest": {
+                "historical": terminal,
+                "current": {"state": "unknown", "detail": "no_observation"}
+            },
+            "partial_latest": {
+                "historical": terminal,
+                "current": {"state": "unknown", "detail": "partial"}
+            },
+            "wrong_attempt": {
+                "historical": terminal,
+                "current": {"state": "rejected", "detail": "run_scope_mismatch"}
+            },
+            "false_success": {
+                "historical": pending,
+                "current": {"state": "rejected", "detail": "inconsistent_state"}
+            }
+        })
+    );
+}
+
+#[test]
 fn review_has_no_live_or_action_mode() {
     let cwd = EmptyCwd::new("denials");
     for args in [
@@ -85,6 +128,8 @@ fn review_has_no_live_or_action_mode() {
         &["jobs", "review", "--fixture", "--details"],
         &["jobs", "receipts", "--live"],
         &["jobs", "receipts", "--fixture", "--details"],
+        &["jobs", "reconcile", "--live"],
+        &["jobs", "reconcile", "--fixture", "--details"],
         &["jobs", "dispatch", "--fixture"],
     ] {
         let output = cwd.run(args);
