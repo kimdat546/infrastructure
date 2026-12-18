@@ -1,4 +1,7 @@
 #![forbid(unsafe_code)]
+// M3 offline review preview; never an execution gate.
+pub mod job_review;
+
 // Offline migration: pure domain primitives, not authorization or provider adapters.
 pub mod compute;
 pub mod coordination;

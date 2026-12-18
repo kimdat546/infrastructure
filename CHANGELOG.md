@@ -362,3 +362,15 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
   HTTPS tarball metadata in the external Miniflare/workerd lock.
 - Node 19/19 passed. Record static lock evidence and its limitations; updated
   full edge run, current advisory coverage and live acceptance remain pending.
+
+### M3 · bounded job evidence preview (offline)
+
+Added a pure Rust preflight model for one standard hosted Linux build/test
+candidate. It matches independently pinned review, workflow history and quota
+evidence; missing, stale, mismatched or ambiguous evidence blocks. The
+fixture-only CLI prints sanitized decisions and always says execution is
+disabled. This is independent of terminal receipts and does not authorize or
+send jobs, reserve quota, use provider APIs, change the seven-day trial or
+deploy anything. See [the runbook](runbooks/M3_JOB_REVIEW.md). Local diff and
+scope checks ran; Cargo tests, the Rust CLI and formatting remain to be
+verified with the prepared offline toolchain.

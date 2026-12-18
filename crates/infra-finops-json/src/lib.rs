@@ -301,6 +301,7 @@ pub mod dashboard;
 #[cfg(unix)]
 pub mod finops_cli;
 pub mod inventory;
+pub mod job_review;
 mod monthly_summary;
 pub mod wire;
 

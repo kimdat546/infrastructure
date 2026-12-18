@@ -55,6 +55,12 @@ fn main() -> ExitCode {
         {
             ExitCode::FAILURE
         }
+    } else if args.len() == 3
+        && args[0] == "jobs"
+        && args[1] == "review"
+        && args[2] == "--fixture"
+    {
+        print_report(&infra_finops_json::job_review::fixture_report(), false)
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {
@@ -123,6 +129,9 @@ fn main() -> ExitCode {
             "infra finops github --fixture    Print a synthetic monthly summary (offline only)"
         );
         println!("infra inventory validate    Validate local inventory and locked policies");
+        println!(
+            "infra jobs review --fixture    Print synthetic job review evidence (offline only)"
+        );
         println!(
             "infra finops github|cloudflare|collect --live    Read-only; prior approval required"
         );
