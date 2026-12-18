@@ -397,3 +397,13 @@ authority, state writes, API calls or execution. Direct Rust tests passed
 (47 core unit, including 11 receipt, and 3 parity); workspace rustfmt passed.
 The Cargo fixture and process test could not start from the offline cache
 (missing `ring`). See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+
+### 2026-12-19 · M3 acceptance checklist
+
+Record the owner-reported Mac evidence at PR #3 `f816e69`: infra-core 50/50,
+infra-finops-json 52/52 including the CLI tests, reconciliation fixture,
+inventory validation and formatting passed. Distinguish the completed offline
+evidence from unresolved live identity, enforceable cost, durable state and
+bounded lifecycle/recovery. Add separate owner decision gates in
+[ROADMAP.md](ROADMAP.md#m3-acceptance-checklist). Documentation only; no
+execution or change to M2, the ops branch or the seven-day trial.

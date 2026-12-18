@@ -52,17 +52,17 @@ the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
 deployed bridge is unchanged.
 
-## M3 · synthetic receipt comparison
+## M3 · offline evidence accepted for review
 
-The owner reported the prior review/receipt suite and inventory validation
-passed on a prepared Mac at PR #3 `b8e1f94`. The
-[new offline fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
-compares two separately classified receipts for the same reviewed scope and
-attempt. It withholds time/state conflicts and never promotes prior success
-over Unknown or Rejected latest evidence. Rust 1.100.1 direct checks passed
-(47 unit and 3 parity), and workspace formatting passed. The new Cargo CLI
-and process tests still need the prepared offline dependency cache. No
-provider verification, persistence, dispatch or quota control; M3 remains open.
+At PR #3 [`f816e69`](https://github.com/kimdat546/infrastructure/commit/f816e699ac8aadbad85bfa0d5babd1f36d10b0d5),
+the owner reported Mac PASS for infra-core 50/50, infra-finops-json 52/52
+including job_review_cli, `jobs reconcile --fixture`, inventory validation and
+Rust formatting. The fixtures cover bounded review, scoped receipts and
+historical/current separation. This closes the offline evidence checkpoint,
+not M3 live acceptance. Real provider provenance, verified no-paid-overage
+control, durable ownership and lifecycle/recovery are still open. See the
+[M3 acceptance checklist](ROADMAP.md#m3-acceptance-checklist) for the distinct
+owner gates. No execution was enabled.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

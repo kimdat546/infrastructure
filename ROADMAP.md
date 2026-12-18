@@ -27,19 +27,12 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 |---|---|---|
 | M1 | Read-only dashboard and migration foundation | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
-| M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell |
+| M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Least-privilege read-only connection, capacity and service health; protect existing services |
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized |
 | M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass |
 
 M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
-
-M3 offline preparation now covers the [job review fixture](runbooks/M3_JOB_REVIEW.md)
-and [strict receipt fixture](runbooks/GITHUB_JOB_EVIDENCE.md), including
-[two-snapshot comparison](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
-with historical evidence separated from the latest result. They are not
-evidence of live execution, provider authenticity, durable state or budget
-enforcement. M3 remains open.
 
 ## M2 acceptance checklist
 
@@ -115,6 +108,96 @@ releases or authorize a Billing read, Billing activation, or deployment.
 
 This checklist does not authorize touching the existing seven-day trial:
 no rerun, receipt check for this work, backfill, extension or replacement.
+
+## M3 acceptance checklist
+
+**2026-12-19 ICT · Offline evidence recorded; live M3 remains open.**
+The owner reports that PR #3
+[`f816e69`](https://github.com/kimdat546/infrastructure/commit/f816e699ac8aadbad85bfa0d5babd1f36d10b0d5)
+passed on Mac: infra-core 50/50, infra-finops-json 52/52 (including
+job_review_cli), `jobs reconcile --fixture`, inventory validation and Rust
+formatting. This is the source and evidence baseline for review, not an
+approved live candidate. Earlier standard CI does not demonstrate M3's
+authority, controls or lifecycle.
+
+- [x] **Bounded review, offline.** The [job review fixture](runbooks/M3_JOB_REVIEW.md)
+  pins the owner, repository, workflow, commit and timeout, and rejects
+  missing, stale, mismatched or ambiguous synthetic history and quota
+  evidence. Its review result is not permission or a reservation.
+- [x] **Scoped receipts, offline.** The
+  [receipt fixture](runbooks/GITHUB_JOB_EVIDENCE.md) checks the reviewed run,
+  attempt and required jobs. Partial, wrong-scope or contradictory evidence
+  cannot yield terminal success. An empty set is not success.
+- [x] **Reconciliation, offline.** The
+  [two-snapshot fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
+  withholds out-of-order or regressive results. A prior success never
+  substitutes for an Unknown or Rejected latest result. All fixture CLI
+  outputs keep execution disabled.
+- [ ] **Real identity, provenance and authorization.** Independently verify
+  the owner, account, repository, allowed ref, exact source commit and
+  workflow digest, run attempt and expected job set. Review trusted workflow
+  inputs, least-privilege access and fail-closed denial of untrusted or
+  mismatched inputs. Caller-supplied assertions and fixture results are not
+  verified observations.
+- [ ] **Current quota, enforceable cost and durable ownership.** Verify
+  account-specific included runner allowance and enforceable protection from
+  paid overage for the exact workload and time window. Unknown or stale
+  evidence blocks. Before any submission, require durable intent and
+  reservation, exclusive ownership and replay protection that survive restart,
+  concurrent attempts and ambiguous responses. Include all relevant revisions
+  and attempts in the ownership check. Loss of a receipt or lease must not
+  cause another dispatch, automatic re-arming, adoption by name or release
+  of an unresolved reservation.
+- [ ] **Bounded job lifecycle, evidence and recovery.** Demonstrate authorized
+  dispatch, bounded runtime, terminal result, scoped cancellation/timeout and
+  recovery for the same reviewed job. Verify failed and ambiguous outcomes
+  stay visible and do not trigger retries. Logs must be private, sanitized,
+  size/retention bounded; any necessary artifact must have an approved
+  destination, digest, audience and expiry. If the candidate cannot keep
+  private logs and artifacts within that audience, stop before launch;
+  do not change repository visibility to make the check pass. Production
+  or dispatcher credentials must not reach the build runner. One successful
+  build alone cannot close these gates.
+
+### Separate M3 owner approvals (not authorization)
+
+1. **Review one immutable candidate before any live integration or read.**
+   Privately record the exact real account and resources, allowed ref, full
+   source SHA, workflow digest, fixed non-production build/test scope, and
+   intended permissions, time and cost limits. Use only the standard
+   GitHub-hosted Linux runner profile under the no-incremental-cash target;
+   no fallback to another account, larger runner, private host or remote
+   shell. The repository is public; report only sanitized public-safe
+   categories, not private identities, quota records, raw logs or secrets.
+   Get distinct owner approval for read-only live preflight or connection,
+   and for any new access, secret handling, resource or configuration
+   change. Never read/export secret values for verification.
+2. **Approve the exact run only after preflight and candidate review.** A
+   future pilot is at most one explicitly owner-approved bounded job. Scope
+   its durable single-use authorization to the approved account, workflow,
+   ref and SHA. Pin expiry, concurrency, evidence and the stop/recovery plan.
+   Provider concurrency is not a lifetime lock. Confirm ownership,
+   fresh included quota and enforced cost controls again at launch; stop
+   on drift or unknown or unavailable controls. No authorization for
+   reruns, automatic retries, recurring schedules, general automation,
+   artifact publication or deployment.
+3. **Close the pilot and record evidence; accept separately.** On denial,
+   scope or budget drift, timeout, lost ownership or ambiguous outcome, block
+   new work. After success or failure, verify that the temporary M3 capability
+   is disabled or expired, without changing other workflows. Deactivation
+   is not cancellation. Cancel only an exact verified owned run and only
+   within the separately approved recovery scope. Keep sanitized audit
+   evidence and any unresolved reservation until authorized reconciliation
+   finds an authenticated terminal outcome or independently confirms
+   absence, with cleanup and usage reconciled. A cancellation request,
+   timeout or missing receipt is not confirmation. Keep execution disabled
+   if recovery cannot be verified. Any wider rollout or deployment needs its
+   own approval after the lifecycle and recovery gates pass.
+
+This checklist does not reopen M2 Billing, change the M2 direct private release
+or approval rules, touch `ops/billing-read-once`, or alter the separate
+seven-day trial. No provider connection, credential change, dispatch,
+deployment, schedule change or spend is authorized by this text.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.

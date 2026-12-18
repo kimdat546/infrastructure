@@ -244,19 +244,22 @@ and [Version URLs](https://developers.cloudflare.com/workers/versions-and-deploy
 This is a plan only. No live probes, Billing calls, remote uploads, releases,
 rollback, push, merge, purchases, or seven-day trial actions were performed.
 
-## M3 · compare two receipt snapshots (offline)
+## M3 · offline acceptance checkpoint
 
-At PR #3 `b8e1f94`, the owner reported Mac PASS: receipt tests 5/5, infra-core
-44/44, job_review_cli 3/3, `jobs receipts --fixture`, infra-finops-json 51/51,
-inventory validation and `cargo fmt --check`. That evidence predates the new
-[two-snapshot fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture).
-The fixture applies the same reviewed scope to both observations, withholds
-out-of-order or regressive results and keeps a missing or rejected latest
-result separate from history. Rust 1.100.1 direct core checks passed (47 unit,
-including 11 receipt, and 3 parity); workspace rustfmt passed. The new Cargo
-CLI and its process test could not start from this host's locked offline
-cache (missing `ring`). Repeat the runbook commands on the prepared Mac.
-No remote job, API, persistent state, production or seven-day trial action.
+The owner reports PR #3 `f816e699ac8aadbad85bfa0d5babd1f36d10b0d5` passed on
+Mac: infra-core 50/50, infra-finops-json 52/52 including job_review_cli,
+`jobs reconcile --fixture`, inventory validation and Rust formatting. The
+review, receipt and reconciliation fixtures are enough to review the
+offline policy. They do not demonstrate authenticated live provenance,
+enforceable cost, durable ownership or bounded dispatch/cancel/recovery.
+
+Use the [M3 acceptance checklist](ROADMAP.md#m3-acceptance-checklist). Next,
+choose an exact bounded non-production candidate only if the owner wants to
+advance, and ask separately about the scoped preflight, integration and
+possible one-run pilot. Keep execution disabled while any gate is unresolved.
+No new fixture states, code or live actions are part of this checkpoint.
+M2 Billing, direct private release, the ops branch and seven-day trial are
+unchanged.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
