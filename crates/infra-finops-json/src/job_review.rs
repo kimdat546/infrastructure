@@ -1,7 +1,7 @@
 //! Fixed local fixture; no input, storage, real evidence or transport.
 use infra_core::job_review::{
-    Assessment, Candidate, Evidence, History, HistoryState, PaidOverage, Quota, Review, WorkflowScope,
-    assess,
+    Assessment, Candidate, Evidence, History, HistoryState, PaidOverage, Quota, Review,
+    WorkflowScope, assess,
 };
 use serde_json::{Value, json};
 

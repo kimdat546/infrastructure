@@ -55,10 +55,7 @@ fn main() -> ExitCode {
         {
             ExitCode::FAILURE
         }
-    } else if args.len() == 3
-        && args[0] == "jobs"
-        && args[1] == "review"
-        && args[2] == "--fixture"
+    } else if args.len() == 3 && args[0] == "jobs" && args[1] == "review" && args[2] == "--fixture"
     {
         print_report(&infra_finops_json::job_review::fixture_report(), false)
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {

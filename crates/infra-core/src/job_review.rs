@@ -217,7 +217,10 @@ mod tests {
     };
 
     fn blocked(evidence: Evidence, reason: BlockReason) {
-        assert_eq!(assess(CANDIDATE, evidence, NOW), Assessment::Blocked(reason));
+        assert_eq!(
+            assess(CANDIDATE, evidence, NOW),
+            Assessment::Blocked(reason)
+        );
     }
 
     #[test]
@@ -293,10 +296,7 @@ mod tests {
                 ..SCOPE
             },
         ] {
-            let candidate = Candidate {
-                scope,
-                ..CANDIDATE
-            };
+            let candidate = Candidate { scope, ..CANDIDATE };
             assert_eq!(
                 assess(candidate, GOOD, NOW),
                 Assessment::Blocked(BlockReason::ReviewMismatch)
