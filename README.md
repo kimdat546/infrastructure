@@ -1,6 +1,8 @@
 # Personal Infrastructure Control Center
 
-Rust-first infrastructure management for personal development, build/test/deploy, inventory and FinOps, with a SvelteKit/TypeScript dashboard. Target USD 0 incremental cash spend; unknown never means zero. [infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [dc70e26](https://github.com/kimdat546/infrastructure/commit/dc70e2613ca0709c8a036943e8604f9ba5115521). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto, one D1 read per authenticated dashboard API request and the private SvelteKit build. No VPS or Tunnel is required.
+Rust-first infrastructure management for personal development, build/test/deploy, inventory and FinOps, with a SvelteKit/TypeScript dashboard. Target USD 0 incremental cash spend; unknown never means zero. [infra.hypercoding.dev](https://infra.hypercoding.dev) runs the private dashboard from [fddf1f4](https://github.com/kimdat546/infrastructure/commit/fddf1f4fe5827572101cea4c2497326dd6cc03d4) at 100% traffic. The existing Rust Wasm v6 API is byte-identical. The TypeScript bridge serves three additional owner-only GET paths. All three downloaded module hashes matched and all 15 anonymous HTTPS checks redirected to Access. The email form returned 200. Owner sign-in was confirmed on the original release. Authenticated tests for this revision used local signed fixtures.
+
+See [machine telemetry](runbooks/MACHINE_TELEMETRY.md) for local preview and the isolated intake tests.
 
 ## Start here
 - [SESSION_HANDOFF.md](SESSION_HANDOFF.md) — exact resume point.

@@ -6,19 +6,29 @@
 
 ## Current deployment
 
-The owner confirmed sign-in on the original release. [dc70e26](https://github.com/kimdat546/infrastructure/commit/dc70e2613ca0709c8a036943e8604f9ba5115521) is active at 100%. Downloaded Worker modules matched the following SHA-256 digests.
+The owner confirmed sign-in on the original release. [fddf1f4](https://github.com/kimdat546/infrastructure/commit/fddf1f4fe5827572101cea4c2497326dd6cc03d4) is active at 100%. The raw SHA-256 digests match the reviewed modules.
 
 | Module | SHA-256 |
 |---|---|
 | api.wasm | `f12e1429825cecec67f19f75058d57da67643a2a6fd452781ec7785d2c84b142` |
-| assets.js | `a8f3f0492ad260d93fc3fb0b44ed21879e7971574da2d2b503ad623accf2858f` |
-| worker.js | `123586fbe51c5330b0bc2b595ddd6ca2b0f57f86ea5d2fdf4d8116a88483cb77` |
+| assets.js | `8e84cc561b75953125845411db2f08a8c09d3448e42c32e799d71ec275088777` |
+| worker.js | `bb5a933763322d7680548c9213d6cd4e4f8e7d8a95deddeceaf61705575fc9ce` |
+
+The dashboard adds three read-only endpoints behind the same origin, Access and assertion checks. All reject query parameters and non-GET methods. No extra module was added. Rolldown bundles the shared validators into the Worker entry point while the separate receiver is built only for local testing.
+
+| Endpoint | Source and limits |
+|---|---|
+| /api/v1/activity | The latest eight timestamps and daily Workers request/error estimates in HISTORY. Cumulative daily readings must never be summed across the same UTC day. |
+| /api/v1/storage | Seven complete UTC days of D1 rows read, rows written and R2 operations. The fixed private STORAGE binding contains only aggregate numbers. |
+| /api/v1/machines | Returns null when MACHINES is unbound, as in this release. If later connected, validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
+
+To refresh the separate storage snapshot, use the [read-only query](../apps/edge/storage.graphql). Match the response account ID and require seven distinct dates for each dataset. Use midnight today UTC as the exclusive R2 end, midnight seven days earlier inclusive as the start, and the matching inclusive D1 calendar dates through yesterday. Join by date, never by array position. Validate seven sorted [UTC day Unix seconds, D1 rows read, D1 rows written, R2 operations] tuples with storageDays before updating STORAGE in a reviewed Worker version. Missing data must remain unknown. The operator trial does not change this binding.
 
 The owner reports Workers Free. The [documented Workers reference](https://developers.cloudflare.com/workers/platform/limits/) is 100,000 requests per day, resetting at midnight UTC. The v6 Rust API compares only the account's intra-day request estimate to that reference. Dashboard requests are already included. Subrequests are a separate metric. The highest reached threshold from the cost policy is surfaced at 70%, 90% or 100%. Previous UTC days are labeled past even before the 24-hour stale boundary. The UI presents the collection cutoff. No projection, verified remaining balance, external notifications or spending authorization follows from this comparison.
 
 Overview, Compute and FinOps show 30 or 7 complete UTC days. The selected metric controls the total, daily bars and previous-week comparison. A zero comparison baseline displays its raw value. Current-day traffic stays in a separate partial window. Neither series authorizes spending. Charts use aggregate estimates across the account. No invoice is inferred from request counts.
 
-The dedicated `infra-dashboard-history` database contains timestamped observations. The only Worker query selects the latest row by integer primary key after authentication. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v6+json`. Explicit v5 gets complete days, v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v6 data fails closed without synthetic values.
+The dedicated `infra-dashboard-history` database contains timestamped observations. The dashboard query selects the latest row by integer primary key after authentication. Activity reads at most eight rows. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v6+json`. Explicit v5 gets complete days, v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v6 data fails closed without synthetic values.
 
 ### Daily trial status
 
@@ -116,8 +126,8 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 - A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. OTP is the only allowed IdP. Application sessions last 15 minutes. The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
-- Rust in `crates/infra-edge` generates both API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. The only outbound network dependency in the Worker is the public Access signing-key endpoint.
-- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `HISTORY` is the dedicated D1 binding. Never copy binding values or private rows into Git, logs or builds.
+- Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. The only outbound network dependency in the Worker is the public Access signing-key endpoint.
+- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `HISTORY` is the dedicated D1 binding. Never copy binding values or private rows into Git, logs or builds.
 - `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second expiry. This native process is not part of the Worker deployment.
 
 ## Reproduce locally
@@ -142,8 +152,8 @@ The Worker test restores the incoming hostname in a test-only Miniflare wrapper 
 
 The dedicated Worker is `infra-dashboard`. Use only the verified account and exact hostname. Before modifying a release, re-read the current Access policy, OTP IdP, Worker version, secret binding names, route and DNS. Stop on drift or an unrelated target. Keep the existing apex, wildcard and other apps untouched. Preserve the last known good version and binding configuration. Upload only the reviewed modules with ES module entrypoint worker.js and compatibility date 2026-07-30. Never publish the demo. Disable workers.dev, previews and alternate routes. Verify the Access policy before routing traffic. Keep Access in place throughout recovery.
 
-Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, both API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
+Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, five API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
 
-If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the verified v5 Worker version from bfc7f40 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
+If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the verified v6 Worker version from dc70e26 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
 
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).
