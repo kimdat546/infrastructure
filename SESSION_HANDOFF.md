@@ -244,6 +244,16 @@ and [Version URLs](https://developers.cloudflare.com/workers/versions-and-deploy
 This is a plan only. No live probes, Billing calls, remote uploads, releases,
 rollback, push, merge, purchases, or seven-day trial actions were performed.
 
+## M3 · bounded job evidence preview (offline)
+
+The [review fixture](runbooks/M3_JOB_REVIEW.md) checks exact owner/repository/
+workflow/revision and timeout, complete workflow history and fresh scoped
+included-quota evidence. It is independent of terminal receipt projection.
+The CLI reports synthetic evidence only and cannot dispatch or grant approval.
+Next: run the offline Rust core, CLI and format checks in that runbook on the
+prepared local toolchain. The authoring host had no Cargo. No remote job,
+provider, production, durable-state or trial changes.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.
