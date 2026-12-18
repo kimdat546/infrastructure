@@ -18,3 +18,7 @@ tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution b
   --lib ES2022,DOM --outDir target/edge apps/edge/modules.d.ts apps/edge/worker.ts
 node apps/edge/build.ts
 node apps/edge/test.ts
+cargo build --locked --offline -p infra-edge --bin prepare-observation
+tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \
+  --outDir target/sync apps/edge/sync/refresh.ts
+node --test apps/edge/sync/refresh.test.ts

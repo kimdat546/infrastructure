@@ -124,7 +124,8 @@ async function readApi(path:string,env:Env,accept:string|null) {
         !values.slice(1,19).every(n=>Number.isInteger(n) && n>=-1 && n<=1_000_000) ||
         !values.slice(19).every(n=>Number.isInteger(n) && n>=0 && n<=2_147_483_647)) return deny(503);
     const now=Math.floor(Date.now()/1000);
-    const history=accept==='application/vnd.infra.inventory.v5+json';
+    const reference=accept==='application/vnd.infra.inventory.v6+json';
+    const history=reference || accept==='application/vnd.infra.inventory.v5+json';
     const traffic=history || accept==='application/vnd.infra.inventory.v4+json';
     const expanded=traffic || accept==='application/vnd.infra.inventory.v3+json';
     if(history) {
@@ -137,7 +138,7 @@ async function readApi(path:string,env:Env,accept:string|null) {
       }
     }
     result=expanded
-      ? wasm.inventory(values[0],now,...values.slice(1,19),history?2:Number(traffic),...values.slice(19))
+      ? wasm.inventory(values[0],now,...values.slice(1,19),reference?3:history?2:Number(traffic),...values.slice(19))
       : wasm.dashboard(values[0],now,...values.slice(1,8));
   }
   const start=Number(result>>32n), size=Number(result&0xffffffffn);

@@ -18,7 +18,21 @@ export type Measured=Omit<Providers,'schema_version'>&{
 };
 export type Day=[number,number,number,number];
 export type Historical=Omit<Measured,'schema_version'>&{schema_version:5;days:Day[]};
-export type Snapshot=Offline|Inventory|Providers|Measured|Historical;
+export type Compared=Omit<Historical,'schema_version'>&{
+  schema_version:6;
+  reference:{basis:'owner_reported_workers_free';daily_requests:100000;reset_unix:number;
+    window_closed:boolean;threshold_pct:70|90|100|null;verified_remaining:null};
+};
+export type Snapshot=Offline|Inventory|Providers|Measured|Historical|Compared;
+function validateReference(v:unknown,traffic:Measured['traffic'],stale:boolean){
+  const n=traffic.account.requests;
+  const threshold=n>=100000?100:n>=90000?90:n>=70000?70:null;
+  if(!exact(v,['basis','daily_requests','reset_unix','window_closed','threshold_pct','verified_remaining']) ||
+     v.basis!=='owner_reported_workers_free' || v.daily_requests!==100000 ||
+     v.reset_unix!==traffic.start+86400 || typeof v.window_closed!=='boolean' ||
+     (stale&&!v.window_closed) || v.threshold_pct!==threshold || v.verified_remaining!==null)
+    throw Error('Invalid daily reference');
+}
 function validateDays(input:unknown,observed:number) {
   const midnight=observed-observed%86400;
   if(!Array.isArray(input) || input.length!==30 || !input.every((day,i)=>
@@ -62,20 +76,22 @@ export function decode(input:unknown):Snapshot{
   const v=input as Record<string,unknown>;
   const p=v.policy;
   if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
-  if(v.schema_version===2 || v.schema_version===3 || v.schema_version===4 || v.schema_version===5){
+  if(v.schema_version===2 || v.schema_version===3 || v.schema_version===4 || v.schema_version===5 || v.schema_version===6){
     const expanded=v.schema_version!==2;
     const fields=['schema_version','source','observed_unix','stale','counts','policy'];
     if(expanded) fields.push('github','vercel','billing');
     if(v.schema_version>=4) fields.push('traffic');
-    if(v.schema_version===5) fields.push('days');
+    if(v.schema_version>=5) fields.push('days');
+    if(v.schema_version===6) fields.push('reference');
     if(!exact(v,fields) || v.source!==(expanded?'provider_inventory':'cloudflare_inventory') ||
        typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
        !Number.isSafeInteger(v.observed_unix) || v.observed_unix<1700000000 || v.observed_unix>4294967295 ||
        !exact(v.counts,metrics) || !Object.values(v.counts).every(n=>n===null || count(n))) throw Error('Invalid inventory');
     if(expanded) validateProviders(v);
-    if(v.schema_version===5) validateDays(v.days,v.observed_unix);
+    if(v.schema_version>=5) validateDays(v.days,v.observed_unix);
     if(v.schema_version>=4) validateTraffic(v.traffic,v.observed_unix);
-    return v as Inventory|Providers|Measured|Historical;
+    if(v.schema_version===6) validateReference(v.reference,v.traffic as Measured['traffic'],v.stale);
+    return v as Inventory|Providers|Measured|Historical|Compared;
   }
   if(!exact(v,['schema_version','source','observed_at_utc','sections','policy'])||v.schema_version!==1||v.source!=='unconnected'||v.observed_at_utc!==null||!Array.isArray(v.sections)||v.sections.length!==ids.length)throw Error('Invalid API evidence');
   const seen=new Set<string>();
@@ -86,7 +102,7 @@ export function decode(input:unknown):Snapshot{
   return v as Snapshot;
 }
 export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{
-  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v5+json'},signal});
+  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v6+json'},signal});
   if(r.status===401||r.status===403)throw Error('Access denied');
   if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('API unavailable');
   const text=await r.text();

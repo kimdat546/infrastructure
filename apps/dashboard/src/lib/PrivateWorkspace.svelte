@@ -1,8 +1,9 @@
 <script lang="ts">
   import {onMount} from 'svelte';
+  import DailyReference from './DailyReference.svelte';
   import TrafficHistory from './TrafficHistory.svelte';
   import MetricTable from './MetricTable.svelte';
-  import {loadSnapshot,type Snapshot,type Inventory,type Providers,type Measured,type Historical} from './private-api';
+  import {loadSnapshot,type Snapshot,type Inventory,type Providers,type Measured,type Historical,type Compared} from './private-api';
   let {title}:{title:string}=$props();
   let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
   let snapshot=$state<Snapshot|null>(null);
@@ -16,7 +17,7 @@
     finally{clearTimeout(timer);}
   }
   onMount(()=>{void refresh();return()=>{const previous=request;request=undefined;previous?.abort();};});
-  function inventoryRows(name:string,data:Inventory|Providers|Measured|Historical,observed:string) {
+  function inventoryRows(name:string,data:Inventory|Providers|Measured|Historical|Compared,observed:string) {
     const c=data.counts;
     const row=(metric:string,value:string,evidence:string)=>({metric,value,evidence});
     const count=(metric:string,key:keyof Inventory['counts'])=>row(metric,c[key]?.toLocaleString('en-US')??'Unknown','Cloudflare API');
@@ -26,7 +27,7 @@
     const jobs=row('New jobs','Blocked','Quota baseline incomplete');
     const projects=[],overview=[],finops=[],activity=[];
     const trafficRows=[];
-    if(data.schema_version===4 || data.schema_version===5){
+    if(data.schema_version===4 || data.schema_version===5 || data.schema_version===6){
       const {account:a,dashboard:d}=data.traffic;
       const metric=(key:string,n:number,scope:string)=>row(key,n.toLocaleString('en-US'),scope);
       const total=metric('Worker requests',a.requests,'Cloudflare Analytics · account');
@@ -92,10 +93,13 @@
       <a href="/projects/"><span>Vercel</span><strong>{snapshot.vercel.ready} / {snapshot.vercel.projects}</strong><small>Latest production builds ready</small></a>
     </section>
   {/if}
-  {#if snapshot.schema_version===5 && ['Overview','Compute','FinOps'].includes(title)}
+  {#if snapshot.schema_version===6 && ['Overview','Compute','FinOps'].includes(title)}
+    <DailyReference data={snapshot}/>
+  {/if}
+  {#if (snapshot.schema_version===5 || snapshot.schema_version===6) && ['Overview','Compute','FinOps'].includes(title)}
     <TrafficHistory days={snapshot.days}/>
   {/if}
-  {#if (snapshot.schema_version===4 || snapshot.schema_version===5) && ['Overview','Compute','FinOps','Activity'].includes(title)}
+  {#if (snapshot.schema_version===4 || snapshot.schema_version===5 || snapshot.schema_version===6) && ['Overview','Compute','FinOps','Activity'].includes(title)}
     {@const windowStart=new Date(snapshot.traffic.start*1000).toISOString().slice(0,10)}
     {@const windowEnd=new Date(snapshot.traffic.end*1000).toISOString().slice(11,16)}
     <p class="muted">Workers analytics · {windowStart} · 00:00–{windowEnd} UTC · Estimated traffic only. Billed usage is unknown.</p>

@@ -90,6 +90,22 @@ try {
   assert.equal(report.schema_version,5);
   assert.deepEqual(report.days,days);
   assert.equal(report.policy.new_jobs_allowed,false);
+  assert.equal('reference' in report,false);
+  const six={accept:'application/vnd.infra.inventory.v6+json'};
+  assert.equal((await send('/api/v1/dashboard','',six)).status,401);
+  const compare=await (await send('/api/v1/dashboard',token,six)).json();
+  assert.equal(compare.schema_version,6);
+  assert.equal(compare.policy.new_jobs_allowed,false);
+  assert.deepEqual(compare.reference,{basis:'owner_reported_workers_free',daily_requests:100000,
+    reset_unix:midnight+86400,threshold_pct:null,verified_remaining:null,window_closed:true});
+  const elevated=[...inventory];
+  elevated[19]=90000;
+  for(const sample of [elevated,inventory]){
+    await db.prepare('UPDATE observations SET inventory=?').bind(JSON.stringify(sample)).run();
+    const value=await (await send('/api/v1/dashboard',token,six)).json();
+    assert.equal(value.reference.threshold_pct,sample===inventory?null:90);
+    assert.equal(value.reference.verified_remaining,null);
+  }
   const replace=(rows:number[][])=>db.prepare('UPDATE observations SET days=?').bind(JSON.stringify(rows)).run();
   for(const bad of [days[1],[days[0][0],1,2,0],[days[0][0],4294967296,0,0]]){
     await replace([bad,...days.slice(1)]);
@@ -174,6 +190,9 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     const graph=page.getByRole('region',{name:'Workers history'});
     await expect(graph).toContainText('3,435');
+    const dailyRef=page.getByRole('region',{name:'Daily request reference'});
+    await expect(dailyRef).toContainText('Past UTC day');
+    await expect(dailyRef).toContainText('1.23%');
     if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-small.png',fullPage:true});
     await graph.getByRole('button',{name:'7d',exact:true}).click();
     await expect(graph).toContainText('882');

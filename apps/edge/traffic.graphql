@@ -1,6 +1,7 @@
 query Totals($accountTag: string, $start: string, $end: string) {
   viewer {
     accounts(filter: {accountTag: $accountTag}) {
+      accountTag
       day: workersInvocationsAdaptive(
         limit: 1
         filter: {datetime_geq: $start, datetime_lt: $end}
