@@ -344,3 +344,12 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
 - Local Node: 32 passed, with one Rust/Wasm adapter test filtered for missing
   build artifacts. Full Workerd, native, Wasm and browser reruns need a prepared
   toolchain. No live, sync, CI or deploy change.
+
+### 2026-12-19 · prepare the positive offline FinOps browser smoke
+- Add a local-only signed Workerd and Chromium smoke using the Rust CLI fixture
+  output, real inventory Wasm and the built private dashboard.
+- Cover correct opt-in/scope, no-store, stale evidence, per-SKU quantities,
+  true zero vs tiny positive net and denial clearing. Keep the default Worker
+  inventory-only; the test bundle exists only in memory.
+- Node regressions 18/18 and syntax checks passed. The new end-to-end run
+  requires the prepared local toolchain. No live or trial action.

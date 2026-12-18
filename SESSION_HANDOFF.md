@@ -53,6 +53,23 @@ changed. Local Node: 32 passed with one artifact-dependent Rust/Wasm test
 explicitly excluded; the full edge/native/Workerd/Chromium run remains pending
 on a prepared machine. No sync, credentials, deployments or provider requests.
 
+### M2 · positive offline FinOps browser smoke
+
+PR #3 QA head `f1b1395`: the owner reported the full local Mac edge script
+exited 0 with Miniflare 3.20250718.3/workerd 1.20250718.0 (including eight
+default Worker routes, telemetry fixture and sync 15/15); Rust formatting and
+crate tests also passed. That run predates the positive billing browser case.
+
+This increment adds a local smoke from real Rust `infra finops github
+--fixture` stdout to signed Workerd inventory/Wasm and the private Chromium
+FinOps panel. The separate in-memory harness checks exact scope and opt-in,
+no-store, zero versus tiny positive net, SKU units and denial clearing. Default
+Worker acceptance remains inventory-only and release artifacts are checked
+for fixture markers. Node 24: 18 tests passed; source/shell syntax checks passed.
+The new Rust/Workerd/Chromium smoke was not run on this host (no Rust or prepared
+runner). Rerun `bash scripts/validate_edge.sh` on the prepared Mac. This is not
+live acceptance; no provider requests, rollout or trial change.
+
 ### Next checkpoint · bridge/live comparison review only
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).

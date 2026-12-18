@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 export PATH="$PWD/apps/dashboard/node_modules/.bin:$PATH"
 node apps/edge/miniflare-qa.ts
 cargo build --offline --locked -p infra-api --bin infra-api
+cargo build --offline --locked -p infra-finops-json --bin infra
 cargo build --offline --locked --release -p infra-edge --lib --target wasm32-unknown-unknown
 cargo clippy --offline --locked -p infra-edge --lib --target wasm32-unknown-unknown -- -D warnings
 bash apps/dashboard/prepare-demo.sh
@@ -17,12 +18,14 @@ bash apps/dashboard/prepare-demo.sh
   node acceptance/private-origin.ts
 )
 tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution bundler \
-  --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/edge/worker.ts apps/telemetry/receiver.ts
+  --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/edge/worker.ts \
+  apps/edge/finops-browser-worker.ts apps/telemetry/receiver.ts
 node apps/edge/bundle.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts
 node apps/edge/test.ts
+node apps/edge/finops-browser.ts
 cargo build --locked --offline -p infra-edge --bin prepare-observation
 tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \
   --outDir target/sync apps/edge/sync/refresh.ts apps/edge/sync/operator.ts
