@@ -34,7 +34,7 @@ const mf=new Miniflare({
   host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
-  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([now-86405,11,2,-1,3,4,5,0])},
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([now-86405,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0])},
   outboundService:(req:Request)=>{
     calls++;
     assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
@@ -77,6 +77,15 @@ try {
   assert.equal(data.stale,true);
   assert.equal(data.policy.actual_invoice_usd,null);
   assert.equal(data.policy.new_jobs_allowed,false);
+  assert.equal(data.schema_version,2);
+  const accept='application/vnd.infra.inventory.v3+json';
+  const expanded=await (await send('/api/v1/dashboard',token,{accept})).json();
+  assert.equal(expanded.schema_version,3);
+  assert.deepEqual(expanded.github,{public:9,private:4,total:13,archived:2});
+  assert.deepEqual(expanded.vercel,{projects:5,ready:3,failed:1,other:1,missing:0});
+  assert.deepEqual(expanded.billing,{subscriptions:7,usage:'denied',credits:'denied',costs:'not_found'});
+  assert.equal(expanded.policy.new_jobs_allowed,false);
+  assert.equal((await send('/api/v1/dashboard','',{accept})).status,401);
   const files=JSON.parse(readFileSync(root+'/assets.js','utf8').slice('export default '.length,-2));
   for(const path of Object.keys(files)){
     assert.equal((await send(path,'')).status,401);
@@ -96,22 +105,27 @@ try {
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
-      const r=await send(url.pathname+url.search);
+      const r=await send(url.pathname+url.search,token,{accept:route.request().headers().accept??'*/*'});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
     await page.goto(origin+'/');
     for(const name of ['Overview','Compute','Machines','Projects','Network','FinOps','Activity','Policies']){
       await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
       await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
-      await expect(page.getByText('Cloudflare inventory · Stale')).toBeVisible();
+      await expect(page.getByText('Provider inventory · Stale')).toBeVisible();
       await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
       if(name==='Overview'){
         await expect(page.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
         await expect(page.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
       }
+      if(name==='Projects') await expect(page.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
+      if(name==='FinOps') await expect(page.getByRole('row',{name:/Cloudflare credits Access denied/})).toBeVisible();
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
     }
     await page.setViewportSize({width:390,height:844});
+    await page.goto(origin+'/');
+    await expect(page.getByRole('region',{name:'Provider summary'})).toContainText('13');
+    await expect(page.getByRole('row',{name:/GitHub repositories 13/})).toBeVisible();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Workerd with Chromium passed all eight routes');

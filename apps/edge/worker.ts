@@ -105,17 +105,21 @@ interface Rust {
   memory: WebAssembly.Memory;
   session(): bigint;
   dashboard(...numbers:number[]): bigint;
+  inventory(...numbers:number[]): bigint;
 }
-function readApi(path:string,env:Env) {
+function readApi(path:string,env:Env,expanded:boolean) {
   const wasm=new WebAssembly.Instance(api).exports as unknown as Rust;
   let result:bigint;
   if (path==='/api/v1/session') result=wasm.session();
   else {
     const values:unknown=JSON.parse(env.INVENTORY);
-    if (!Array.isArray(values) || values.length!==8 || !Number.isInteger(values[0]) ||
+    if (!Array.isArray(values) || ![8,19].includes(values.length) || !Number.isInteger(values[0]) ||
         values[0]<1_700_000_000 || values[0]>0xffffffff ||
         !values.slice(1).every(n=>Number.isInteger(n) && n>=-1 && n<=1_000_000)) return deny(503);
-    result=wasm.dashboard(values[0],Math.floor(Date.now()/1000),...values.slice(1));
+    const now=Math.floor(Date.now()/1000);
+    result=expanded && values.length===19
+      ? wasm.inventory(values[0],now,...values.slice(1))
+      : wasm.dashboard(values[0],now,...values.slice(1,8));
   }
   const start=Number(result>>32n), size=Number(result&0xffffffffn);
   if (!size || size>32768) return deny(503);
@@ -132,7 +136,7 @@ export default {
       if (request.method!=='GET') return deny(405);
       if (url.search || request.body || request.headers.has('transfer-encoding') ||
           (request.headers.get('content-length')??'0')!=='0') return deny(400);
-      if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return readApi(url.pathname,env);
+      if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return readApi(url.pathname,env,request.headers.get('accept')==='application/vnd.infra.inventory.v3+json');
       if (!Object.hasOwn(assets,url.pathname)) return deny(404);
       const [mime,body]=assets[url.pathname];
       return new Response(body,{headers:{...common, 'content-type':mime,

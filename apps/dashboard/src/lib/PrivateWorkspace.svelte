@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import MetricTable from './MetricTable.svelte';
-  import {loadSnapshot,type Snapshot,type Inventory} from './private-api';
+  import {loadSnapshot,type Snapshot,type Inventory,type Providers} from './private-api';
   let {title}:{title:string}=$props();
   let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
   let snapshot=$state<Snapshot|null>(null);
@@ -15,22 +15,41 @@
     finally{clearTimeout(timer);}
   }
   onMount(()=>{void refresh();return()=>{const previous=request;request=undefined;previous?.abort();};});
-  function inventoryRows(name:string,c:Inventory['counts'],observed:string) {
+  function inventoryRows(name:string,data:Inventory|Providers,observed:string) {
+    const c=data.counts;
     const row=(metric:string,value:string,evidence:string)=>({metric,value,evidence});
     const count=(metric:string,key:keyof Inventory['counts'])=>row(metric,c[key]?.toLocaleString('en-US')??'Unknown','Cloudflare API');
     const workers=count('Worker scripts','workers'),pages=count('Pages projects','pages');
     const network=[count('DNS zones','zones'),count('Access applications','access'),count('Tunnels','tunnels')];
     const invoice=row('Actual invoice','Unknown','Billing data unavailable');
     const jobs=row('New jobs','Blocked','Quota baseline incomplete');
+    const projects=[],overview=[],finops=[],activity=[];
+    if(data.schema_version===3){
+      const {github:g,vercel:v,billing:b}=data;
+      const repo=row('GitHub repositories',String(g.total),'Owned repositories visible to the connector');
+      const sites=row('Vercel projects',String(v.projects),'Connected team');
+      const ready=row('Latest production builds ready',v.ready+' / '+v.projects,'Vercel · one latest build per project');
+      const failed=row('Production build errors',String(v.failed),'Latest attempt per project · uptime unknown');
+      overview.push(repo,sites,ready,failed);
+      projects.push(repo,row('Public repositories',String(g.public),'GitHub'),row('Private repositories',String(g.private),'GitHub'),
+        row('Archived repositories',String(g.archived),'Included in repository total'),sites,ready,failed,
+        row('No production deployment',String(v.missing),'Vercel'),row('Other build states',String(v.other),'Includes queued or canceled builds'));
+      const labels={denied:'Access denied',not_found:'No report',unknown:'Unknown',readable:'Readable'};
+      finops.push(row('Cloudflare subscriptions',b.subscriptions===null?'Unknown':String(b.subscriptions),'Subscription count only'),
+        row('Cloudflare usage',labels[b.usage],'Usage API access'),row('Cloudflare credits',labels[b.credits],'Credits API access'),
+        row('Vercel charges',labels[b.costs],'Current month at collection time'),
+        row('GitHub Actions balance','Unknown','Billing access unavailable'));
+      activity.push(ready,failed);
+    }
     switch (name) {
       case 'Compute':return [workers,row('Worker requests','Unknown','Usage unavailable'),row('GitHub Actions quota','Unknown','No verified balance'),jobs];
       case 'Machines':return ['VPS','ThinkPad','Mac'].map(n=>row(n,'Unknown','No private telemetry'));
-      case 'Projects':return [pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
+      case 'Projects':return [...projects,pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
       case 'Network':return network;
-      case 'FinOps':return [invoice,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
-      case 'Activity':return [row('Inventory collected',observed,'Cloudflare API'),row('Event stream','Disconnected','No live feed')];
+      case 'FinOps':return [invoice,...finops,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
+      case 'Activity':return [row('Inventory collected',observed,data.schema_version===3?'Three providers':'Cloudflare API'),...activity,row('Event stream','Disconnected','No live feed')];
       case 'Policies':return [row('Dashboard access','Read only','Owner session'),jobs,row('Paid overage','Blocked','Cost policy')];
-      default:return [workers,pages,count('D1 databases','d1'),count('R2 buckets','r2'),...network,invoice];
+      default:return [...overview,workers,pages,count('D1 databases','d1'),count('R2 buckets','r2'),...network,invoice];
     }
   }
   let section=$derived(snapshot?.schema_version===1 && snapshot.sections.find(s=>s.id===title.toLowerCase()));
@@ -43,14 +62,20 @@
   <div class="notice" role="alert"><strong>Access denied</strong><span>Reload through your authorized Cloudflare Access session. No private evidence loaded.</span></div>
 {:else if status==='error'}
   <div class="notice" role="alert"><strong>API unavailable</strong><span>No private evidence loaded. Unknown is not zero.</span></div>
-{:else if snapshot?.schema_version===2}
-  {@const c=snapshot.counts}
+{:else if snapshot && snapshot.schema_version!==1}
   {@const observed=new Date(snapshot.observed_unix*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')}
-  {@const rows=inventoryRows(title,c,observed)}
+  {@const rows=inventoryRows(title,snapshot,observed)}
   <div class="notice" role="status">
-    <strong>Cloudflare inventory · {snapshot.stale?'Stale':'Snapshot'}</strong>
-    <span>Collected {observed}. Refresh reloads the saved snapshot.</span>
+    <strong>{snapshot.schema_version===3?'Provider inventory':'Cloudflare inventory'} · {snapshot.stale?'Stale':'Snapshot'}</strong>
+    <span>Collected {observed}. Refresh reads the stored snapshot.</span>
   </div>
+  {#if snapshot.schema_version===3 && title==='Overview'}
+    <section class="totals" aria-label="Provider summary">
+      <a href="/projects/"><span>GitHub</span><strong>{snapshot.github.total}</strong><small>Repositories · {snapshot.github.private} private</small></a>
+      <a href="/compute/"><span>Cloudflare</span><strong>{snapshot.counts.workers??'Unknown'}</strong><small>Worker scripts</small></a>
+      <a href="/projects/"><span>Vercel</span><strong>{snapshot.vercel.ready} / {snapshot.vercel.projects}</strong><small>Latest production builds ready</small></a>
+    </section>
+  {/if}
   <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
     <MetricTable label={title+' evidence'} {rows}/>
   </section>
@@ -68,3 +93,12 @@
   ]}/></section>
   <section><h2>Records</h2><div class="empty"><strong>No provider records loaded</strong><p class="muted">This does not mean there are no resources, jobs or costs.</p></div></section>
 {/if}
+
+<style>
+  .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+  .totals a{display:grid;gap:5px;padding:12px 14px;text-decoration:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-bottom:3px solid var(--edge);border-radius:7px}
+  .totals a:hover{border-color:var(--focus)}
+  .totals strong{font-size:24px;font-variant-numeric:tabular-nums}
+  .totals span{font-weight:600}.totals small{color:var(--muted)}
+  @media(max-width:720px){.totals{grid-template-columns:1fr;gap:7px}.totals a{grid-template-columns:1fr auto;gap:2px;padding:9px 12px}.totals strong{grid-row:1/3;grid-column:2;align-self:center;font-size:20px}}
+</style>

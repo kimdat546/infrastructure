@@ -6,7 +6,29 @@ export type Inventory={
   schema_version:2; source:'cloudflare_inventory'; observed_unix:number; stale:boolean;
   counts:Record<typeof metrics[number],number|null>; policy:Offline['policy'];
 };
-export type Snapshot=Offline|Inventory;
+export type Providers=Omit<Inventory,'schema_version'|'source'>&{
+  schema_version:3;source:'provider_inventory';
+  github:{public:number;private:number;archived:number;total:number};
+  vercel:{projects:number;ready:number;failed:number;missing:number;other:number};
+  billing:{subscriptions:number|null;usage:'readable'|'denied'|'unknown';credits:'readable'|'denied'|'unknown';costs:'readable'|'not_found'|'unknown'};
+};
+export type Snapshot=Offline|Inventory|Providers;
+function count(n:unknown):n is number {
+  return typeof n==='number' && Number.isInteger(n) && n>=0 && n<=1000000;
+}
+function validateProviders(v:Record<string,unknown>){
+  const g=v.github,b=v.billing,d=v.vercel;
+  if (!exact(g,['public','private','archived','total']) || !count(g.public) || !count(g.private) ||
+      !count(g.archived) || !count(g.total) || g.public+g.private!==g.total || g.archived>g.total)
+    throw Error('Invalid repository totals');
+  if (!exact(d,['projects','ready','failed','missing','other']) || !count(d.projects) || !count(d.ready) ||
+      !count(d.failed) || !count(d.missing) || !count(d.other) || d.ready+d.failed+d.missing+d.other!==d.projects)
+    throw Error('Invalid deployment totals');
+  const probe=(n:unknown,reason:string)=>n==='readable'||n==='unknown'||n===reason;
+  if (!exact(b,['subscriptions','usage','credits','costs']) || !(b.subscriptions===null || count(b.subscriptions)) ||
+      !probe(b.usage,'denied') || !probe(b.credits,'denied') || !probe(b.costs,'not_found'))
+    throw Error('Invalid billing evidence');
+}
 function exact(v:unknown,keys:readonly string[]):v is Record<string,unknown>{
   return typeof v==='object'&&v!==null&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
 }
@@ -15,12 +37,16 @@ export function decode(input:unknown):Snapshot{
   const v=input as Record<string,unknown>;
   const p=v.policy;
   if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
-  if(exact(v,['schema_version','source','observed_unix','stale','counts','policy']) && v.schema_version===2){
-    if(v.source!=='cloudflare_inventory' || typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
+  if(v.schema_version===2 || v.schema_version===3){
+    const expanded=v.schema_version===3;
+    const fields=['schema_version','source','observed_unix','stale','counts','policy'];
+    if(expanded) fields.push('github','vercel','billing');
+    if(!exact(v,fields) || v.source!==(expanded?'provider_inventory':'cloudflare_inventory') ||
+       typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
        !Number.isSafeInteger(v.observed_unix) || v.observed_unix<1700000000 || v.observed_unix>4294967295 ||
-       !exact(v.counts, metrics) || !Object.values(v.counts).every(n=>n===null ||
-         (typeof n==='number' && Number.isInteger(n) && n>=0 && n<=1000000))) throw Error('Invalid inventory');
-    return v as Inventory;
+       !exact(v.counts,metrics) || !Object.values(v.counts).every(n=>n===null || count(n))) throw Error('Invalid inventory');
+    if(expanded) validateProviders(v);
+    return v as Inventory|Providers;
   }
   if(!exact(v,['schema_version','source','observed_at_utc','sections','policy'])||v.schema_version!==1||v.source!=='unconnected'||v.observed_at_utc!==null||!Array.isArray(v.sections)||v.sections.length!==ids.length)throw Error('Invalid API evidence');
   const seen=new Set<string>();
@@ -31,7 +57,7 @@ export function decode(input:unknown):Snapshot{
   return v as Snapshot;
 }
 export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{
-  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/json'},signal});
+  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v3+json'},signal});
   if(r.status===401||r.status===403)throw Error('Access denied');
   if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('API unavailable');
   const text=await r.text();
