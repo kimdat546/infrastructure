@@ -303,3 +303,6 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
   Existing primary detail totals and permission gates remain unchanged.
 - No live comparison, CI, sync, upload, deployment or change of schedule.
   Rust was not available on this host; see the billing runbook for the gates.
+- Prepared the private FinOps panel with explicit Unknown, account/month/session checks
+  and per-unit display. Eight Node tests passed; captured browser checks were added
+  but not executed. The deployed API remains unchanged.
