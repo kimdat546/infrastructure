@@ -1,4 +1,5 @@
 //! Native loopback-only read-only dashboard API candidate. No provider calls.
+mod static_assets;
 use axum::{
     Json, Router,
     extract::{Request, State},
@@ -7,6 +8,7 @@ use axum::{
 };
 use infra_finops_json::mcp_auth::{self, Config, Mode};
 use serde_json::{Value, json};
+use static_assets::StaticAssets;
 use std::{
     io::Read,
     sync::Arc,
@@ -22,6 +24,7 @@ struct Settings {
     owner: String,
     jwks: Value,
     key_expiry: u64,
+    assets: StaticAssets,
 }
 
 fn now() -> Option<u64> {
@@ -97,7 +100,10 @@ fn handle(s: &Settings, req: &Request, clock: u64) -> Response {
             json!({"schema_version":1,"authenticated":true,"role":"owner","read_only":true}),
         ),
         "/api/v1/dashboard" => response(StatusCode::OK, snapshot()),
-        _ => error(StatusCode::NOT_FOUND, "not_found"),
+        path => s
+            .assets
+            .get(path)
+            .unwrap_or_else(|| error(StatusCode::NOT_FOUND, "not_found")),
     }
 }
 async fn route(State(s): State<Arc<Settings>>, req: Request) -> Response {
@@ -147,12 +153,17 @@ fn load() -> Option<Settings> {
             body: bytes,
         })
     })?;
+    let assets = match std::env::var_os("INFRA_PRIVATE_ASSETS_DIR") {
+        Some(path) => StaticAssets::load(std::path::Path::new(&path))?,
+        None => StaticAssets::default(),
+    };
     Some(Settings {
         issuer,
         audience,
         owner,
         jwks,
         key_expiry,
+        assets,
     })
 }
 fn main() -> std::process::ExitCode {
@@ -200,6 +211,7 @@ mod tests {
                 owner: "fixture@example.test".into(),
                 jwks: json!({"keys":[f["jwk"]]}),
                 key_expiry: 100100,
+                assets: StaticAssets::default(),
             },
             f["access"].as_str().unwrap().into(),
         )
@@ -269,6 +281,34 @@ mod tests {
         r.headers_mut()
             .insert("host", HeaderValue::from_static("wrong.example"));
         assert_eq!(handle(&s, &r, 100000).status(), 403);
+    }
+    #[test]
+    fn static_and_api_share_authentication_gate() {
+        let (mut s, t) = fixture();
+        s.assets = static_assets::fixture_assets();
+        for path in ["/", "/_app/immutable/entry/start.js"] {
+            assert_eq!(handle(&s, &req("GET", path, None), 100000).status(), 401);
+            assert_eq!(
+                handle(&s, &req("GET", path, Some("spoofed")), 100000).status(),
+                401
+            );
+            assert_eq!(
+                handle(&s, &req("GET", path, Some(&t)), 100000).status(),
+                200
+            );
+            assert_eq!(
+                handle(&s, &req("POST", path, Some(&t)), 100000).status(),
+                405
+            );
+            assert_eq!(
+                handle(&s, &req("GET", path, Some(&t)), 100100).status(),
+                503
+            );
+        }
+        assert_eq!(
+            handle(&s, &req("GET", "/%2e%2e/", Some(&t)), 100000).status(),
+            404
+        );
     }
     #[test]
     fn snapshot_never_invents_live_data() {

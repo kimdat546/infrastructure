@@ -26,6 +26,9 @@
   function shortcut(e:KeyboardEvent){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!palette.open)openPalette();}}
   function select(href:string){palette.close();void goto(href);}
 </script>
+<svelte:head>
+  {#if privateBuild}<meta name="infra-build" content="private-read-only" />{/if}
+</svelte:head>
 <svelte:window onkeydown={shortcut}/>
 <a class="skip" href="#main">Skip to content</a>
 <div class:collapsed class="shell">

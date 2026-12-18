@@ -1,4 +1,5 @@
 /* DESIGN.md: warm surfaces, compact desktop tools, tactile controls. */
+.app-root{display:contents}
 :root{color-scheme:light;--canvas:#E2E4D8;--surface:#F7F6EE;--border:#77796b;--text:#242720;--muted:#505449;--primary:#EBA332;--focus:#235BA7;--edge:#676957;--good:#28623e;--warn:#79501a}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--canvas:#1D201D;--surface:#292C27;--border:#858a7d;--text:#EAEADE;--muted:#BFC5B6;--focus:#82A9ED;--edge:#838678;--good:#91c99e;--warn:#eeb66b}}
 :root[data-theme=dark]{color-scheme:dark;--canvas:#1D201D;--surface:#292C27;--border:#858a7d;--text:#EAEADE;--muted:#BFC5B6;--focus:#82A9ED;--edge:#838678;--good:#91c99e;--warn:#eeb66b}
