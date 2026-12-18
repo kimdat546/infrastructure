@@ -12,7 +12,23 @@ export type Providers=Omit<Inventory,'schema_version'|'source'>&{
   vercel:{projects:number;ready:number;failed:number;missing:number;other:number};
   billing:{subscriptions:number|null;usage:'readable'|'denied'|'unknown';credits:'readable'|'denied'|'unknown';costs:'readable'|'not_found'|'unknown'};
 };
-export type Snapshot=Offline|Inventory|Providers;
+type Totals={requests:number;errors:number;subrequests:number};
+export type Measured=Omit<Providers,'schema_version'>&{
+  schema_version:4;traffic:{start:number;end:number;account:Totals;dashboard:Totals};
+};
+export type Snapshot=Offline|Inventory|Providers|Measured;
+function totals(v:unknown):v is Totals {
+  return exact(v,['requests','errors','subrequests']) &&
+    Object.values(v).every(x=>typeof x==='number' && Number.isInteger(x) && x>=0 && x<=2147483647) &&
+    Number(v.errors)<=Number(v.requests);
+}
+function validateTraffic(t:unknown,observed:number) {
+  if (!exact(t,['start','end','account','dashboard']) ||
+      t.start!==observed-observed%86400 || t.end!==observed-observed%60 || t.start>=t.end ||
+      !totals(t.account) || !totals(t.dashboard) || t.dashboard.requests>t.account.requests ||
+      t.dashboard.errors>t.account.errors || t.dashboard.subrequests>t.account.subrequests)
+    throw Error('Invalid traffic window');
+}
 function count(n:unknown):n is number {
   return typeof n==='number' && Number.isInteger(n) && n>=0 && n<=1000000;
 }
@@ -37,16 +53,18 @@ export function decode(input:unknown):Snapshot{
   const v=input as Record<string,unknown>;
   const p=v.policy;
   if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
-  if(v.schema_version===2 || v.schema_version===3){
-    const expanded=v.schema_version===3;
+  if(v.schema_version===2 || v.schema_version===3 || v.schema_version===4){
+    const expanded=v.schema_version!==2;
     const fields=['schema_version','source','observed_unix','stale','counts','policy'];
     if(expanded) fields.push('github','vercel','billing');
+    if(v.schema_version===4) fields.push('traffic');
     if(!exact(v,fields) || v.source!==(expanded?'provider_inventory':'cloudflare_inventory') ||
        typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
        !Number.isSafeInteger(v.observed_unix) || v.observed_unix<1700000000 || v.observed_unix>4294967295 ||
        !exact(v.counts,metrics) || !Object.values(v.counts).every(n=>n===null || count(n))) throw Error('Invalid inventory');
     if(expanded) validateProviders(v);
-    return v as Inventory|Providers;
+    if(v.schema_version===4) validateTraffic(v.traffic,v.observed_unix);
+    return v as Inventory|Providers|Measured;
   }
   if(!exact(v,['schema_version','source','observed_at_utc','sections','policy'])||v.schema_version!==1||v.source!=='unconnected'||v.observed_at_utc!==null||!Array.isArray(v.sections)||v.sections.length!==ids.length)throw Error('Invalid API evidence');
   const seen=new Set<string>();
@@ -57,7 +75,7 @@ export function decode(input:unknown):Snapshot{
   return v as Snapshot;
 }
 export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{
-  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v3+json'},signal});
+  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v4+json'},signal});
   if(r.status===401||r.status===403)throw Error('Access denied');
   if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('API unavailable');
   const text=await r.text();

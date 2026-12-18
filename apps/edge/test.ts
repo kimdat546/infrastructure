@@ -34,7 +34,7 @@ const mf=new Miniflare({
   host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
-  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([now-86405,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0])},
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2])},
   outboundService:(req:Request)=>{
     calls++;
     assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
@@ -86,6 +86,14 @@ try {
   assert.deepEqual(expanded.billing,{subscriptions:7,usage:'denied',credits:'denied',costs:'not_found'});
   assert.equal(expanded.policy.new_jobs_allowed,false);
   assert.equal((await send('/api/v1/dashboard','',{accept})).status,401);
+  const latest=await (await send('/api/v1/dashboard',token,{accept:'application/vnd.infra.inventory.v4+json'})).json();
+  assert.equal(latest.schema_version,4);
+  assert.equal(latest.traffic.end-latest.traffic.start,43200);
+  assert.equal(latest.traffic.account.requests,1234);
+  assert.equal(latest.traffic.dashboard.errors,0);
+  assert.equal(latest.policy.actual_invoice_usd,null);
+  assert.equal(latest.policy.new_jobs_allowed,false);
+  assert.equal('traffic' in expanded,false);
   const files=JSON.parse(readFileSync(root+'/assets.js','utf8').slice('export default '.length,-2));
   for(const path of Object.keys(files)){
     assert.equal((await send(path,'')).status,401);
@@ -117,6 +125,11 @@ try {
       if(name==='Overview'){
         await expect(page.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
         await expect(page.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
+      }
+      if(name==='Compute'){
+        await expect(page.getByRole('row',{name:/Worker requests 1,234/})).toBeVisible();
+        await expect(page.getByRole('row',{name:/Dashboard errors 0/})).toBeVisible();
+        await expect(page.getByText(/00:00–12:00 UTC/)).toBeVisible();
       }
       if(name==='Projects') await expect(page.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Cloudflare credits Access denied/})).toBeVisible();

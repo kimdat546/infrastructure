@@ -67,6 +67,29 @@ pub fn providers(
     Some(v)
 }
 
+/// UTC midnight through the last complete minute. Adaptive analytics are
+/// operational estimates only and never authorize spending or job execution.
+pub fn traffic(observed: u32, counts: [i32; 6]) -> Option<Value> {
+    let start = observed - observed % 86400;
+    let end = observed - observed % 60;
+    let [all, errors, sub, dash, dash_errors, dash_sub] = counts;
+    if end == start
+        || counts.iter().any(|&n| n < 0)
+        || errors > all
+        || dash_errors > dash
+        || dash > all
+        || dash_errors > errors
+        || dash_sub > sub
+    {
+        return None;
+    }
+    Some(json!({
+        "start":start, "end":end,
+        "account":{"requests":all,"errors":errors,"subrequests":sub},
+        "dashboard":{"requests":dash,"errors":dash_errors,"subrequests":dash_sub}
+    }))
+}
+
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub extern "C" fn inventory(
@@ -90,6 +113,13 @@ pub extern "C" fn inventory(
     usage: i32,
     credits: i32,
     costs: i32,
+    include_traffic: u32,
+    requests: i32,
+    errors: i32,
+    subrequests: i32,
+    dash_requests: i32,
+    dash_errors: i32,
+    dash_subrequests: i32,
 ) -> u64 {
     providers(
         observed,
@@ -99,6 +129,23 @@ pub extern "C" fn inventory(
         [projects, ready, failed, missing],
         [subscriptions, usage, credits, costs],
     )
+    .and_then(|mut report| {
+        if include_traffic == 1 {
+            report["traffic"] = traffic(
+                observed,
+                [
+                    requests,
+                    errors,
+                    subrequests,
+                    dash_requests,
+                    dash_errors,
+                    dash_subrequests,
+                ],
+            )?;
+            report["schema_version"] = json!(4);
+        }
+        Some(report)
+    })
     .map_or(0, output)
 }
 
@@ -182,5 +229,30 @@ mod tests {
         assert_eq!(v["stale"], true);
         assert!(v["billing"]["subscriptions"].is_null());
         assert!(v["policy"]["actual_invoice_usd"].is_null());
+    }
+
+    #[test]
+    fn analytics_counts_only_completed_utc_minutes() {
+        let day = T - T % 86400;
+        let v = traffic(day + 185, [20, 1, 35, 8, 0, 10]).unwrap();
+        assert_eq!(v["start"], day);
+        assert_eq!(v["end"], day + 180);
+        assert_eq!(v["dashboard"]["requests"], 8);
+        assert_eq!(v["account"]["subrequests"], 35);
+        assert!(traffic(day + 59, [0; 6]).is_none());
+    }
+    #[test]
+    fn missing_or_inconsistent_analytics_are_not_zero() {
+        assert!(traffic(T, [-1; 6]).is_none());
+        for bad in [
+            [1, 2, 0, 0, 0, 0],
+            [2, 1, 0, 3, 1, 0],
+            [2, 0, 0, 1, 1, 0],
+            [2, 0, 0, 1, 0, 1],
+            [2, 2, 1, 1, 2, 0],
+        ] {
+            assert!(traffic(T, bad).is_none());
+        }
+        assert!(traffic(T, [0; 6]).is_some());
     }
 }
