@@ -1,5 +1,7 @@
 # Machine telemetry
 
+See the [ThinkPad pilot](THINKPAD_PILOT.md) for the separate updater, signed audit intake, installer and acceptance gates.
+
 ## What is available
 
 [Machines](https://infra.hypercoding.dev/machines/) accepts a local JSON sample in a signed-in browser session. Import runs in memory. A local file takes precedence over the remote reading for that device until removed. Reload or navigate away to discard it. Local input has no authenticated provenance. After 15 minutes a sample is labeled stale. Missing measurements remain unknown.

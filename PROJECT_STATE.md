@@ -1,6 +1,10 @@
 # Infrastructure — current state
 **2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
+## ThinkPad pilot · 2026-12-18 ICT
+[Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Signed standalone intake, D1 agent audit and private Activity viewer, Rust updater, separate offline signer, staged installer and disabled timer tested offline. Rust workspace and Clippy passed, as did private workerd, D1, Chromium, static package, signature and rollback checks. No live pilot, DNS, server, schedule or database changes. No incremental paid resource requested. No live billing claim. Current dashboard remains on fddf1f4.
+Next, verify an ordinary-user sample on ThinkPad. Production changes require specific approval before provisioning dedicated D1, attaching the exact telemetry hostname or updating the owner dashboard. Separate approval for host install and periodic service. Protect the wildcard and never send to it. Device credentials and host inventory stay outside Git. No job execution or AI caller attribution yet.
+
 ## 2026-12-18 ICT — Private dashboard
 
 [infra.hypercoding.dev](https://infra.hypercoding.dev) runs the private dashboard from [fddf1f4](https://github.com/kimdat546/infrastructure/commit/fddf1f4fe5827572101cea4c2497326dd6cc03d4) at 100% traffic. The existing Rust Wasm v6 API is byte-identical. The TypeScript bridge serves three additional owner-only GET paths. All three downloaded module hashes matched and all 15 anonymous HTTPS checks redirected to Access. The email form returned 200. Owner sign-in was confirmed on the original release. Authenticated tests for this revision used local signed fixtures.

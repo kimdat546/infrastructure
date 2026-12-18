@@ -12,3 +12,5 @@
 - Owner requests faster independent workstreams and sub-agents where available. Use existing execution tools and scoped parallel batches; no new agent framework solely for development. Do not claim actual delegation unless a callable agent tool is available and used.
 - Source migration accepted offline on 2026-12-18: 44/44 JS retired, zero tracked legacy JS/Python. Keep guard enabled; generated frontend/dependencies excluded. Private MVP is in progress. MCP runtime remains paused and unchanged.
 - 2026-12-18 owner direction favors running both frontend and Rust backend on Cloudflare. Dedicated infra.hypercoding.dev uses Workers, Rust Wasm, TypeScript and owner-only OTP Access. Tunnel is reserved for potential private integrations. Preserve apex, wildcard and unrelated services. See runbooks/PRIVATE_DASHBOARD.md.
+
+- 2026-12-18 owner direction: prioritize Audit Log and signed automatic Agent updates with rollback before permanent ThinkPad installation. Keep broader multi-AI features deferred. Keep VPS separate pending pilot evidence.

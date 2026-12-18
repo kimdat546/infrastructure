@@ -1,6 +1,10 @@
 # Active session handoff — Infrastructure
 **2026-12-18 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## ThinkPad pilot · 2026-12-18 ICT
+[Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Signed standalone intake, D1 agent audit and private Activity viewer, Rust updater, separate offline signer, staged installer and disabled timer tested offline. Rust workspace and Clippy passed, as did private workerd, D1, Chromium, static package, signature and rollback checks. No live pilot, DNS, server, schedule or database changes. No incremental paid resource requested. No live billing claim. Current dashboard remains on fddf1f4.
+Next, verify an ordinary-user sample on ThinkPad. Production changes require specific approval before provisioning dedicated D1, attaching the exact telemetry hostname or updating the owner dashboard. Separate approval for host install and periodic service. Protect the wildcard and never send to it. Device credentials and host inventory stay outside Git. No job execution or AI caller attribution yet.
+
 ## Mission and owner decisions
 - Build a usable personal Infrastructure Control Center for AI-assisted development, build/test/deploy and cost visibility. USD 0 incremental cash target; unknown is not zero.
 - Owner delegates routine development, isolated testing, reviewable commits; no repetitive small-step approvals. No paid upgrade/overage, production/DNS/ACL changes, secret disclosure or existing resource mutation outside scope.
