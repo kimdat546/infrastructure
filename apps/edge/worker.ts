@@ -2,7 +2,7 @@
 import api from './api.wasm';
 import assets from './assets.js';
 
-interface Env { ISSUER: string; AUDIENCE: string; OWNER: string; INVENTORY: string }
+interface Env { ISSUER: string; AUDIENCE: string; OWNER: string; HISTORY: {prepare(sql:string):{first():Promise<{observed:number; inventory:string; days:string}|null>}} }
 type KeyMap = Map<string, CryptoKey>;
 const origin = 'https://infra.hypercoding.dev';
 const decoder = new TextDecoder('utf-8', {fatal:true});
@@ -105,24 +105,39 @@ interface Rust {
   memory: WebAssembly.Memory;
   session(): bigint;
   dashboard(...numbers:number[]): bigint;
+  push_day(...numbers:number[]):number;
   inventory(...numbers:number[]): bigint;
 }
-function readApi(path:string,env:Env,accept:string|null) {
+async function readApi(path:string,env:Env,accept:string|null) {
   const wasm=new WebAssembly.Instance(api).exports as unknown as Rust;
   let result:bigint;
   if (path==='/api/v1/session') result=wasm.session();
   else {
-    const values:unknown=JSON.parse(env.INVENTORY);
-    if (!Array.isArray(values) || ![8,19,25].includes(values.length) || !Number.isInteger(values[0]) ||
+    const row=await env.HISTORY.prepare(
+      'SELECT observed, inventory, days FROM observations ORDER BY observed DESC LIMIT 1'
+    ).first();
+    if(!row || typeof row.inventory!=='string' || row.inventory.length>1024 ||
+       typeof row.days!=='string' || row.days.length>4096) return deny(503);
+    const values:unknown=JSON.parse(row.inventory);
+    if (!Array.isArray(values) || values.length!==25 || values[0]!==row.observed || !Number.isInteger(values[0]) ||
         values[0]<1_700_000_000 || values[0]>0xffffffff ||
         !values.slice(1,19).every(n=>Number.isInteger(n) && n>=-1 && n<=1_000_000) ||
         !values.slice(19).every(n=>Number.isInteger(n) && n>=0 && n<=2_147_483_647)) return deny(503);
     const now=Math.floor(Date.now()/1000);
-    const newest=accept==='application/vnd.infra.inventory.v4+json';
-    const expanded=newest || accept==='application/vnd.infra.inventory.v3+json';
-    const traffic=newest && values.length===25;
-    result=expanded && values.length>=19
-      ? wasm.inventory(values[0],now,...values.slice(1,19),Number(traffic),...values.slice(19))
+    const history=accept==='application/vnd.infra.inventory.v5+json';
+    const traffic=history || accept==='application/vnd.infra.inventory.v4+json';
+    const expanded=traffic || accept==='application/vnd.infra.inventory.v3+json';
+    if(history) {
+      const days:unknown=JSON.parse(row.days);
+      if(!Array.isArray(days) || days.length!==30) return deny(503);
+      for(const day of days) {
+        if(!Array.isArray(day) || day.length!==4 ||
+           !day.every((n,i)=>Number.isSafeInteger(n) && n>=0 && n<=(i===0?0xffffffff:0x7fffffff)) ||
+           wasm.push_day(row.observed,...day)!==1) return deny(503);
+      }
+    }
+    result=expanded
+      ? wasm.inventory(values[0],now,...values.slice(1,19),history?2:Number(traffic),...values.slice(19))
       : wasm.dashboard(values[0],now,...values.slice(1,8));
   }
   const start=Number(result>>32n), size=Number(result&0xffffffffn);
@@ -140,7 +155,7 @@ export default {
       if (request.method!=='GET') return deny(405);
       if (url.search || request.body || request.headers.has('transfer-encoding') ||
           (request.headers.get('content-length')??'0')!=='0') return deny(400);
-      if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return readApi(url.pathname,env,request.headers.get('accept'));
+      if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return await readApi(url.pathname,env,request.headers.get('accept'));
       if (!Object.hasOwn(assets,url.pathname)) return deny(404);
       const [mime,body]=assets[url.pathname];
       return new Response(body,{headers:{...common, 'content-type':mime,

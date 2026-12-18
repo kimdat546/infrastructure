@@ -34,7 +34,8 @@ const mf=new Miniflare({
   host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
-  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2])},
+  d1Databases:['HISTORY'],
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud},
   outboundService:(req:Request)=>{
     calls++;
     assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
@@ -69,6 +70,32 @@ try {
   const session=await send('/api/v1/session');
   assert.equal(session.status,200);
   assert.equal((await session.json()).read_only,true);
+  const db=await mf.getD1Database('HISTORY');
+  const five={accept:'application/vnd.infra.inventory.v5+json'};
+  assert.equal((await send('/api/v1/dashboard','',five)).status,401);
+  await db.prepare(readFileSync('apps/edge/history.sql','utf8')).run();
+  assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
+  const inventory=[Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
+  const midnight=inventory[0]-inventory[0]%86400;
+  const days=Array.from({length:30},(_,i)=>[midnight-(30-i)*86400,100+i,0,i]);
+  const append=(t:number)=>db.prepare(readFileSync('apps/edge/append.sql','utf8'))
+    .bind(t,JSON.stringify([t,...inventory.slice(1)]),JSON.stringify(days)).run();
+  assert.equal((await append(inventory[0])).meta.changes,1);
+  assert.equal((await append(inventory[0])).meta.changes,0);
+  assert.equal((await append(inventory[0]-1)).meta.changes,0);
+  const daily=await send('/api/v1/dashboard',token,five);
+  assert.equal(daily.status,200);
+  assert.match(daily.headers.get('cache-control'),/no-store/);
+  const report=await daily.json();
+  assert.equal(report.schema_version,5);
+  assert.deepEqual(report.days,days);
+  assert.equal(report.policy.new_jobs_allowed,false);
+  const replace=(rows:number[][])=>db.prepare('UPDATE observations SET days=?').bind(JSON.stringify(rows)).run();
+  for(const bad of [days[1],[days[0][0],1,2,0],[days[0][0],4294967296,0,0]]){
+    await replace([bad,...days.slice(1)]);
+    assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
+  }
+  await replace(days);
   const result=await send('/api/v1/dashboard');
   const data=await result.json();
   assert.equal(data.counts.workers,11);
@@ -135,10 +162,25 @@ try {
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Cloudflare credits Access denied/})).toBeVisible();
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
     }
+    if(process.env.INFRA_TEST_CAPTURE){
+      await page.goto(origin+'/');
+      await expect(page.getByRole('region',{name:'Workers history'})).toBeVisible();
+      await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-wide.png'});
+    }
     await page.setViewportSize({width:390,height:844});
     await page.goto(origin+'/');
     await expect(page.getByRole('region',{name:'Provider summary'})).toContainText('13');
     await expect(page.getByRole('row',{name:/GitHub repositories 13/})).toBeVisible();
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const graph=page.getByRole('region',{name:'Workers history'});
+    await expect(graph).toContainText('3,435');
+    if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-small.png',fullPage:true});
+    await graph.getByRole('button',{name:'7d',exact:true}).click();
+    await expect(graph).toContainText('882');
+    await graph.getByLabel('Traffic metric').selectOption({label:'Errors'});
+    await expect(graph).toContainText('0 errors');
+    await graph.getByText('Daily breakdown',{exact:false}).click();
+    await expect(graph.getByRole('row')).toHaveCount(8);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Workerd with Chromium passed all eight routes');

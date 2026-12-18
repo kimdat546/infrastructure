@@ -16,7 +16,16 @@ type Totals={requests:number;errors:number;subrequests:number};
 export type Measured=Omit<Providers,'schema_version'>&{
   schema_version:4;traffic:{start:number;end:number;account:Totals;dashboard:Totals};
 };
-export type Snapshot=Offline|Inventory|Providers|Measured;
+export type Day=[number,number,number,number];
+export type Historical=Omit<Measured,'schema_version'>&{schema_version:5;days:Day[]};
+export type Snapshot=Offline|Inventory|Providers|Measured|Historical;
+function validateDays(input:unknown,observed:number) {
+  const midnight=observed-observed%86400;
+  if(!Array.isArray(input) || input.length!==30 || !input.every((day,i)=>
+    Array.isArray(day) && day.length===4 && day[0]===midnight-(30-i)*86400 &&
+    day.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=2147483647) && day[2]<=day[1]))
+    throw Error('Invalid daily totals');
+}
 function totals(v:unknown):v is Totals {
   return exact(v,['requests','errors','subrequests']) &&
     Object.values(v).every(x=>typeof x==='number' && Number.isInteger(x) && x>=0 && x<=2147483647) &&
@@ -53,18 +62,20 @@ export function decode(input:unknown):Snapshot{
   const v=input as Record<string,unknown>;
   const p=v.policy;
   if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
-  if(v.schema_version===2 || v.schema_version===3 || v.schema_version===4){
+  if(v.schema_version===2 || v.schema_version===3 || v.schema_version===4 || v.schema_version===5){
     const expanded=v.schema_version!==2;
     const fields=['schema_version','source','observed_unix','stale','counts','policy'];
     if(expanded) fields.push('github','vercel','billing');
-    if(v.schema_version===4) fields.push('traffic');
+    if(v.schema_version>=4) fields.push('traffic');
+    if(v.schema_version===5) fields.push('days');
     if(!exact(v,fields) || v.source!==(expanded?'provider_inventory':'cloudflare_inventory') ||
        typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
        !Number.isSafeInteger(v.observed_unix) || v.observed_unix<1700000000 || v.observed_unix>4294967295 ||
        !exact(v.counts,metrics) || !Object.values(v.counts).every(n=>n===null || count(n))) throw Error('Invalid inventory');
     if(expanded) validateProviders(v);
-    if(v.schema_version===4) validateTraffic(v.traffic,v.observed_unix);
-    return v as Inventory|Providers|Measured;
+    if(v.schema_version===5) validateDays(v.days,v.observed_unix);
+    if(v.schema_version>=4) validateTraffic(v.traffic,v.observed_unix);
+    return v as Inventory|Providers|Measured|Historical;
   }
   if(!exact(v,['schema_version','source','observed_at_utc','sections','policy'])||v.schema_version!==1||v.source!=='unconnected'||v.observed_at_utc!==null||!Array.isArray(v.sections)||v.sections.length!==ids.length)throw Error('Invalid API evidence');
   const seen=new Set<string>();
@@ -75,7 +86,7 @@ export function decode(input:unknown):Snapshot{
   return v as Snapshot;
 }
 export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{
-  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v4+json'},signal});
+  const r=await fetch('/api/v1/dashboard',{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{accept:'application/vnd.infra.inventory.v5+json'},signal});
   if(r.status===401||r.status===403)throw Error('Access denied');
   if(!r.ok||r.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')throw Error('API unavailable');
   const text=await r.text();

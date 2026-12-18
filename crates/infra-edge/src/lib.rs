@@ -1,4 +1,5 @@
 //! Read-only Workers API. Accept only timestamped counts, never raw account responses.
+pub mod history;
 use serde_json::{Value, json};
 
 pub fn snapshot(observed: u32, now: u32, counts: [i32; 7]) -> Option<Value> {
@@ -130,7 +131,7 @@ pub extern "C" fn inventory(
         [subscriptions, usage, credits, costs],
     )
     .and_then(|mut report| {
-        if include_traffic == 1 {
+        if include_traffic == 1 || include_traffic == 2 {
             report["traffic"] = traffic(
                 observed,
                 [
@@ -143,6 +144,10 @@ pub extern "C" fn inventory(
                 ],
             )?;
             report["schema_version"] = json!(4);
+            if include_traffic == 2 {
+                report["days"] = json!(history::finish(observed)?);
+                report["schema_version"] = json!(5);
+            }
         }
         Some(report)
     })
