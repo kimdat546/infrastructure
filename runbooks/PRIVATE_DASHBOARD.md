@@ -1,0 +1,7 @@
+# Private Dashboard deployment target (owner-approved 2026-12-18)
+
+Target: https://infra.hypercoding.dev; API same origin /api/v1/. Never change apex or wildcard DNS or other apps. Read-only Cloudflare check: no exact DNS, custom Worker domain, or matching Access application was found; wildcard A exists. Recheck before any mutation. No DNS, Access or Tunnel change made.
+
+Use dedicated Cloudflare Access application covering the entire hostname (including static assets and API), owner email OTP, 15-minute application session, no bypass/service token initially. Separate application AUD. Cloudflare Tunnel to a dedicated loopback origin only; enable Protect with Access and independently validate JWT at Rust API. Never commit owner email, audience/config, private inventory, or token. Confirm existing host capacity and private origin before deployment.
+
+Native API candidate: Axum 0.8.9, Tokio 1.54.2, existing ring verifier. Explicit --local-read-only, loopback 127.0.0.1:8787, exact Host and Origin, no cross-origin access, no mutation routes. GET /api/v1/session and /api/v1/dashboard, latter contains eight unconnected sections and unknown invoice; no real provider calls. Static trusted public JWKS file with explicit expiry <=1 hour is an interim offline configuration, NOT production rotation support. No deploy until automated bounded JWKS retrieval/rotation, full asset protection and same-origin UI integration, signed real Access acceptance, dependency/advisory/license audit and deployment target are validated. No new billable resource. Candidate CI pending.
