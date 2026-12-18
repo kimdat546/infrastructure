@@ -55,3 +55,21 @@ A healthy day would generate approximately 288 samples, 24 update checks and 24 
 After reviewing the changes, use a trusted owner terminal with GitHub CLI logged into github.com, Bash and OpenSSL 3. Run `bash scripts/setup_agent_release.sh` once. Requires admin access. It creates a main-only agent-release environment if absent, refuses conflicting branch policies and existing secret, stores the public hex in AGENT_RELEASE_PUBLIC and uploads a fresh PKCS8 Ed25519 key via stdin to AGENT_RELEASE_KEY. The temporary key is removed. No backup is retained. Loss of the environment requires a new key and supervised host trust-root replacement. Retain only the public hex for the installer. Do not generate a second key on the ThinkPad. Protect changes to main and review the workflow before publishing.
 
 After the reviewed workflow and source reach main, the owner can dispatch ThinkPad agent release with the next positive build number. No push, PR or timer trigger. A read-only build produces the static binary. The separate signer checks its digest, tag sequence and public key, then publishes the asset and manifest.txt. Re-run all jobs after failure. Inspect any partial release before retrying. Verify the release with the trusted updater before separately promoting the signed manifest to THINKPAD_RELEASE. No automatic Cloudflare promotion or VPS target. The Mac is not needed for releases.
+
+
+### Offline workflow inventory pin
+
+The local inventory gate accepts only the reviewed bytes of the regular,
+top-level `.github/workflows/agent-release.yml` from `535d86f` (SHA-256
+`cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b`).
+Renames, symlinks, extra workflow YAML and changed bytes are rejected. A passed
+inventory check does not authorize dispatch or certify GitHub environment
+configuration. No trigger, permission, secret or deployment state is changed.
+
+If the release workflow needs to change, review the exact committed diff and
+verify that manual owner/main dispatch, isolated signing, pinned actions,
+least-privilege permissions, and the protected environment remain intact.
+Obtain renewed owner approval before updating the digest in
+`crates/infra-finops-json/src/inventory.rs` from the reviewed Git blob. Re-run
+the local inventory CLI and its rejection tests; do not bypass the check by
+changing the digest of unreviewed work.

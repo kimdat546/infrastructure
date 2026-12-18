@@ -322,7 +322,10 @@ fn exact_fixture_cli_prints_only_monthly_evidence_without_credentials() {
     assert!(out.status.success());
     assert!(out.stderr.is_empty());
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(v, infra_finops_json::dashboard::github_monthly_fixture().unwrap());
+    assert_eq!(
+        v,
+        infra_finops_json::dashboard::github_monthly_fixture().unwrap()
+    );
     assert_eq!(v.as_object().unwrap().len(), 11);
     assert!(!v.to_string().contains("fixture-token"));
 }

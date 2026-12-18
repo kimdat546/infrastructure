@@ -7,6 +7,13 @@ Based on `535d86f`, this review-only patch adds a scope-checked monthly projecti
 - Next: run the [offline Rust checks](runbooks/GITHUB_BILLING_403.md#monthly-account-summary-offline-acceptance) and [dashboard checks](apps/dashboard/README.md#github-monthly-usage-offline-private-view-candidate) on a prepared machine. Use only synthetic input. Live comparison and server delivery require separate review.
 - No provider request, sync, deployment, schedule change or trial backfill.
 
+Mac validation on the original patch passed 12 adapter cases and the synthetic
+CLI, but the full crate check hit the pre-existing manual release YAML and
+formatting found a long assertion. The follow-up adds a byte-pinned inventory
+exception for that one reviewed file, not a broader workflow permission.
+Re-run the crate tests, formatter and local inventory CLI before closing this
+offline checkpoint.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.

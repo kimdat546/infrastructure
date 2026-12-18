@@ -306,3 +306,10 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
 - Prepared the private FinOps panel with explicit Unknown, account/month/session checks
   and per-unit display. Eight Node tests passed; captured browser checks were added
   but not executed. The deployed API remains unchanged.
+
+### 2026-12-18 · offline FinOps follow-up
+- Accept only the hash-pinned, owner-dispatched ThinkPad release workflow in
+  local inventory validation. Keep rejecting all other workflow YAML and links.
+  No workflow file or trigger was changed.
+- Apply the reported formatter fix. The original patch passed 12 adapter cases
+  and the fixture CLI on the owner's Mac; the follow-up Rust gates are pending.

@@ -3,7 +3,12 @@
 
 ## FinOps monthly summary · offline development
 The review-only patch based on `535d86f` adds scoped personal calendar-month evidence without changing the v1 detail totals or preview diagnostics. The private dashboard can display the optional projection and declines wrong-account, wrong-month and expired-session evidence. The deployed bridge remains unchanged and does not supply this projection. Currency, quotas and invoices are not inferred.
-Verified locally: synthetic decimal arithmetic, unchanged frozen v1 wire fixtures, 8 Node decoder tests, clean diff. Rust compilation/tests/formatting, Svelte build/check, browser/mobile and production remain unverified for this patch.
+Verified locally: synthetic decimal arithmetic, unchanged frozen v1 wire fixtures, 8 Node decoder tests, clean diff. On the owner's Mac, the original patch passed all 12 adapter cases and the
+synthetic CLI; the full crate run flagged the pre-existing release workflow
+and rustfmt flagged an assertion. The offline follow-up narrows the workflow
+exception to one exact reviewed file and fixes that assertion. Follow-up Rust
+results are pending; Svelte build/check, browser/mobile and production remain
+unverified for this patch.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
