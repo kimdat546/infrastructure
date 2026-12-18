@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
-import {trialSlot,readRelease,operate,releasePart} from './operator.ts';
+import {trialSlot,readRelease,operate,releasePart,readUsage} from './operator.ts';
 import {syncOnce,appendVerified} from './refresh.ts';
 
 const t=21000*86400+3600;
@@ -89,4 +89,19 @@ test('a public alternate route stops the run before downloading modules',async()
     throw Error('Unexpected download');
   };
   await assert.rejects(releasePart(request,'account',dbId,0),/access configuration changed/);
+});
+
+test('D1 report checks account, UTC day and nesting, missing groups remain unknown',async()=>{
+  const date=new Date(t*1000).toISOString().slice(0,10);
+  const group={dimensions:{date},sum:{rowsRead:10,rowsWritten:0,readQueries:1,writeQueries:0}};
+  const load=(fields:any)=>readUsage(async()=>({data:{viewer:{accounts:[
+    {accountTag:'a',all:[group],history:[],...fields}
+  ]}}}),'a',dbId,'query',t);
+  assert.deepEqual(await load({}),{day:date,all:{read:10,written:0},history:null});
+  assert.deepEqual(await load({all:[]}),{day:date,all:null,history:null});
+  for(const fields of [
+    {accountTag:'b'},{all:[group,group]},{all:[{...group,dimensions:{date:'2000-01-01'}}]},
+    {history:[{...group,sum:{...group.sum,rowsRead:11}}]},
+    {all:[{...group,sum:{...group.sum,rowsWritten:-1}}]}
+  ])await assert.rejects(load(fields));
 });

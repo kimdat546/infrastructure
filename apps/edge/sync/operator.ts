@@ -90,7 +90,7 @@ type Operator={
   call:(name:string,args:ObjectData)=>Promise<ObjectData>;
   execute:(source:string)=>Promise<ObjectData>;
   validate:(input:{compressed:string;sample:unknown})=>Promise<{inventory:number[];days:number[][]}>;
-  queries:{today:string;history:string};
+  queries:{today:string;history:string;d1:string};
   trial?:{start:number;intervalHours:number};
 };
 export async function operate(host:Operator,sync:typeof import('./refresh').syncOnce){
@@ -109,5 +109,33 @@ export async function operate(host:Operator,sync:typeof import('./refresh').sync
       return normalized;
     }
   });
-  return {...result,requests:total,errors};
+  // This optional read must never turn a confirmed insert into a retry.
+  let d1=null;
+  try{
+    const args=[host.database,host.queries.d1,result.observed];
+    const code='async()=>('+readUsage.toString()+')(arg=>cloudflare.request(arg),accountId,...'+JSON.stringify(args)+')';
+    d1=await host.execute(code);
+  }catch{ /* unavailable telemetry remains unknown */ }
+  return {...result,requests:total,errors,d1};
+}
+
+// Per-day operational analytics. Return only aggregate row counts, with explicit
+// absence when a dataset contains no group. Never project a bill or quota balance.
+export async function readUsage(request:RequestFn,account:string,id:string,query:string,observed:number){
+  const day=new Date(observed*1000).toISOString().slice(0,10);
+  const res=await request({method:'POST',path:'/graphql',body:{query,variables:{accountTag:account,day,id}}});
+  const a=res.data?.viewer?.accounts;
+  if(res.errors?.length || a?.length!==1 || a[0].accountTag!==account) throw Error('D1 scope');
+  const group=(rows:ObjectData[])=>{
+    if(!Array.isArray(rows) || rows.length>1) throw Error('Unexpected D1 groups');
+    if(rows.length===0) return null;
+    const {dimensions,sum}=rows[0];
+    if(dimensions?.date!==day || ![sum.rowsRead,sum.rowsWritten,sum.readQueries,sum.writeQueries]
+       .every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('Invalid D1 aggregate');
+    return {read:sum.rowsRead,written:sum.rowsWritten};
+  };
+  const all=group(a[0].all),history=group(a[0].history);
+  if(history && (!all || history.read>all.read || history.written>all.written))
+    throw Error('D1 totals inconsistent');
+  return {day,all,history};
 }
