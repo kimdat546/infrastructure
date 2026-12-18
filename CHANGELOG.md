@@ -338,5 +338,9 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
   prepared external Miniflare 3/workerd npm lock; install nothing in the runner.
 - macOS receiver acceptance uses an invented signed sample and labels native
   Linux VPS sampling/signing not run. Linux still requires real Rust sampling.
-- Three runner/fixture Node units passed locally. Full Workerd, native, Wasm and
-  browser reruns need the prepared toolchain. No live, sync, CI or deploy change.
+- Keep inventory decoding independent of browser transport so the local
+  Node refresh checker imports it and emits only a sanitized rejection on
+  malformed input.
+- Local Node: 32 passed, with one Rust/Wasm adapter test filtered for missing
+  build artifacts. Full Workerd, native, Wasm and browser reruns need a prepared
+  toolchain. No live, sync, CI or deploy change.

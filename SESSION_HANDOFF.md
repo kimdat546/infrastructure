@@ -47,9 +47,11 @@ the loopback. The [runner instructions](runbooks/PRIVATE_DASHBOARD.md#reproduce-
 show `INFRA_EDGE_QA_RUNNER` and the local commands. There is no lock generated
 in this repository. macOS receiver/denial/replay tests use a signed synthetic
 VPS sample and state **NOT RUN** for the Linux-native gate; Linux requires
-`/proc` plus real Rust signing. New runner/fixture Node units passed locally.
-The complete Miniflare, Wasm, native and Chromium rerun is pending on a
-prepared machine. No sync, credentials, deployments or provider requests.
+`/proc` plus real Rust signing. The shared inventory decoder remains transport-
+independent for the native Node refresh checker; no sync logic or schedule
+changed. Local Node: 32 passed with one artifact-dependent Rust/Wasm test
+explicitly excluded; the full edge/native/Workerd/Chromium run remains pending
+on a prepared machine. No sync, credentials, deployments or provider requests.
 
 ### Next checkpoint · bridge/live comparison review only
 
