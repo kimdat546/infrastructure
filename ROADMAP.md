@@ -26,13 +26,84 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | Milestone | Deliverable | Exit evidence |
 |---|---|---|
 | M1 | Read-only dashboard and migration foundation | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
-| M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, private staging, auth/deny tests, no leaked data, safe unknown states; security and dependency review |
+| M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, private staging, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
 | M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell |
 | M4 | Private machines/network | Least-privilege read-only connection, capacity and service health; protect existing services |
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized |
 | M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass |
 
 M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
+
+## M2 acceptance checklist
+
+**2026-12-19 ICT · Offline evidence recorded; M2 is not yet accepted live.**
+The [PR #3 source](https://github.com/kimdat546/infrastructure/pull/3) at
+[04e9e72](https://github.com/kimdat546/infrastructure/commit/04e9e727cc3d30d125dfafa04abe11d01af88178)
+is the reviewed local-smoke baseline. The owner reported his Mac
+`bash scripts/validate_edge.sh` run exited 0 on that baseline, including native
+private origin, eight default Worker routes, the new private FinOps browser
+smoke and sync **tests** (15/15); the Rust formatting check also passed.
+These are local results, not provider verification or a release.
+
+- [x] **Versioned contract and Rust-to-browser data path, offline.** The
+  [browser smoke](https://github.com/kimdat546/infrastructure/blob/04e9e727cc3d30d125dfafa04abe11d01af88178/apps/edge/finops-browser.ts)
+  takes the actual Rust CLI's synthetic monthly projection through a separate
+  signed local Workerd harness with inventory Wasm and the private Chromium
+  panel. It checks the shown account scope, month, source observation time,
+  stale label, unit separation, explicit unknown currency, and exact zero
+  versus positive fractional net. No quota, invoice or repository cost is
+  inferred.
+- [x] **Owner/session and safe fallback, offline.** Exact FinOps opt-in is
+  required for the wrapped v6 payload. Anonymous access and signed assertions
+  for the wrong owner or an expired session are denied; a denied refresh
+  removes previously rendered evidence.
+  The versioned inventory-only response remains compatible. The smoke
+  checks no-store, no unexpected harness egress, and absence of tested
+  fixture markers in the generated release modules. This does not certify
+  an actual Access session or data isolation on a remote target.
+- [ ] **Real read-only FinOps evidence.** GitHub monthly billing from the
+  allowed source has not been revalidated for this M2 integration. A missing
+  or mismatched binding must leave billing Unknown, not fall back to
+  synthetic data, estimate a bill, or declare quota/spending guard verified.
+- [ ] **Private staging, dependency/security review and release acceptance.**
+  The end-to-end smoke was local. Before real-data delivery, review the exact
+  source/artifacts, locked dependencies and advisory/compatibility findings;
+  verify owner-only Access and no-store against the separately approved
+  staging target. Resolve findings before acceptance. The existing
+  inventory-only production dashboard is separate evidence.
+
+### Separate approval gates (not authorization)
+
+1. **Real Billing read.** Obtain explicit approval for one personal GitHub
+   usage **summary** GET for the exact account and UTC month on a trusted
+   owner workstation, using only available read-only scoped credentials.
+   One attempt, 10-second deadline and 1 MiB response cap; no retry, permission
+   expansion, writes, or provider sync. The combined detail/summary collector
+   does not meet this one-request scope. Compare the response scope, source,
+   UTC month, collection time, per-SKU units, provider gross/discount/net and
+   zero versus missing with the narrow Rust projection. Stop on denial,
+   wrong scope, malformed or stale/ambiguous evidence, or unclear cost.
+   Keep raw response and credentials private; record only sanitized status.
+2. **Private staging.** Obtain separate approval for the exact immutable
+   revision, staging target, Access policy, data source, retention, expected
+   zero incremental spend, and rollback. Use synthetic input first. Keep
+   it private and isolated from production and the trial; no public preview,
+   secret disclosure, provider-side write or build-embedded sample. Verify
+   independent owner/account/month binding, lease expiry, cache isolation,
+   denied/unknown clearing, and unaffected legacy v6 responses. Stop and
+   restore the staging inventory-only response if a gate fails. Real data
+   is not authorized by staging approval alone.
+3. **Deploy.** A successful local smoke, Billing read or staging result is
+   not deployment approval. Ask separately with the exact source, artifact
+   hashes, target, tested scope, cost, baseline and rollback. If explicitly
+   approved, preserve Access, the current inventory path and existing
+   storage; verify only the agreed user flow. For drift, failed health or
+   any data/auth mismatch, stop and restore the last known-good
+   inventory-only release with Access intact, without changing DNS, access
+   policy, history data or scheduled jobs.
+
+This checklist does not authorize touching the existing seven-day trial:
+no rerun, receipt check for this work, backfill, extension or replacement.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.
@@ -48,8 +119,8 @@ Use categorical evidence (planned / implemented offline / tested / live verified
 
 [Activity](https://infra.hypercoding.dev/activity/) shows up to 20 agent events including issues and eight separate provider observations. Only successful provider writes appear in the latter. [FinOps](https://infra.hypercoding.dev/finops/) adds a fixed snapshot of D1 row counts and R2 operations across seven full UTC days. The private STORAGE binding is separate from the trial and must be refreshed independently. No monetary values or quota balances are inferred. Keep private observations outside Git.
 
-The approved external trial is limited to seven daily slots, pinned to [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570). After release the pinned operator validated the live Rust module and provider aggregates in read-only mode. The first scheduled write was still pending at this checkpoint. Verify its receipt separately. Do not backfill or renew automatically.
+The approved external trial is limited to seven daily slots, pinned to [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570). After release the pinned operator validated the live Rust module and provider aggregates in read-only mode. The first-write status recorded at that earlier checkpoint is historical; the M2 acceptance checklist does not require rechecking or changing that trial.
 
-Next, verify the trial receipt and billing scope. Before remote enrollment, confirm approved private access to a pilot host, validate counters there and review separate ingress and key provisioning. Keep Docker and MCP execution paused. No paid resources or general job dispatch. Target USD 0 incremental spend.
+Use the M2 approval gates above for billing. Before any separately authorized remote enrollment, confirm approved private access to a pilot host, validate counters there and review separate ingress and key provisioning. Keep Docker and MCP execution paused. No paid resources or general job dispatch. Target USD 0 incremental spend.
 
 See the [release runbook](runbooks/PRIVATE_DASHBOARD.md).
