@@ -1,6 +1,6 @@
 # M4 private machine health: read-only fixture review
 
-**2026-12-19 ICT · Offline checkpoint only.** This exercise covers a data
+**2026-12-19 ICT · Offline accepted; live remains open.** This exercise covers a data
 contract and refusal behavior, not live connectivity or deployment. It uses
 no private observations and does not consult or install an agent. Existing
 receivers, services and routes are unchanged.
@@ -73,14 +73,45 @@ Fixture checks do not certify multi-host collection, live authentication,
 availability or a dashboard integration. Record the actual test result
 separately from the acceptance cases above.
 
+## Accepted offline evidence
+
+The owner reported a clean apply and Mac PASS at PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a)
+for infra-core 57/57, infra-finops-json 54/54 (including private_health_cli),
+`machines health --fixture`, inventory validation, and Rust formatting.
+The earlier authoring host's missing dependency cache did not block this
+owner run. This does not establish real connectivity, provenance, service
+health, or production readiness.
+
 ## Later approval gates (not authorization)
 
-A real connection would first require a separate owner decision for the exact
-source, subject, allowed fields, authenticated read-only transport, recipient,
-freshness/rate/retention limits, cost and evidence redaction. Prove consent,
-provenance, refusal/expiry, isolation and withdrawal of the new read capability
-in a narrowly approved pilot before broadening it. On authorization or scope
-drift, keep evidence Unknown; stop rather than widen access or change services.
-Any install, grant, network/Tailscale/firewall change, live probe or deployment
-requires its own scope and approval. No actual topology is specified here.
-This checkpoint does not reopen M2 or M3 gates or the separate seven-day trial.
+1. **One non-disruptive read, if approved.** Scope it in advance to one
+   owner-approved machine and an existing, already-authorized normalized
+   evidence source. Specify the reviewed source revision, subject,
+   authentication/provenance, exact fields, recipient, freshness window,
+   number of reads (one), duration, retention/redaction and zero
+   incremental cash cost. Do not directly probe Dify, AdGuard, telemetry
+   endpoints or other hosts; only use the already-approved evidence path.
+   No shell, restart, secret access, raw logs or persistent collection
+   are part of the proposed read.
+2. **Review evidence and stop safely.** Verify the authenticated source
+   and independent subject scope, observation time, bounded fields and
+   sanitized output. Check missing, denied, expired or mismatched inputs
+   in local review without live probes outside the approved scope. On
+   failure or uncertainty, stop at Unknown; do not retry, expand access,
+   relabel denied as unhealthy, or use old nearby data. Preserve existing
+   Dify/AdGuard availability and record when the pilot permission closes.
+   Verify closure before broader use without modifying shared access.
+   Record only sanitized acceptance evidence.
+3. **Any enabling change is a separate decision.** New accounts, grants
+   or credentials, network/Tailscale/firewall changes, agent installation,
+   deployment and spending are outside the read-only approval. If any is
+   necessary, stop for its own scope and approval. No telemetry secrets
+   or private topology belong in the repository or this review.
+4. **Final production rollout is separate.** Only after acceptable
+   pilot evidence and closure, review the immutable revision, target,
+   private access, retention, cost, checks and rollback/disable path.
+   Obtain separate owner approval of production and recovery actions;
+   offline tests or a passing pilot cannot approve either.
+
+This checklist is not a command to run a pilot. M2/M3 gates and the separate
+seven-day trial are unchanged.

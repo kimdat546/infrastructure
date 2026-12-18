@@ -1,21 +1,24 @@
 # Active session handoff — Infrastructure
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
-## M4 · first offline machine-health checkpoint
+## M4 · machine-health offline acceptance
 
-The owner reports the M3 checklist applied cleanly and inventory validation
-passed on PR #3 `a32edbc`. M2 and M3 are closed for offline review only;
-their live gates remain open.
+The owner reports PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a) applied cleanly (two commits).
+On Mac, infra-core passed 57/57 and infra-finops-json 54/54 (including
+`private_health_cli`); `machines health --fixture`, inventory validation and
+Rust formatting also passed. This closes M4's scoped fixture checkpoint,
+not live machine availability or a dashboard release.
 
-M4 now has a [least-privilege read-only evidence model](runbooks/M4_PRIVATE_READ_ONLY.md)
-and a companion synthetic Rust capacity/Dify/AdGuard evaluator. The reviewed
-entry point is `infra machines health --fixture`. Rust 1.100.1 direct tests
-(54 unit, including 7 M4, and 3 parity) and workspace formatting passed.
-Run the locked offline CLI and process tests in the runbook on the prepared
-Mac; the authoring cache lacks `ring`, so they could not start locally.
-No actual machine, agent, service, Tailscale route or firewall was contacted,
-tested or changed. Keep Dify and AdGuard outside the execution surface.
-The seven-day trial is unchanged; no live action follows from this checkpoint.
+Use the [M4 acceptance checklist](ROADMAP.md#m4-acceptance-checklist).
+Any real check still needs a decision naming one machine and an existing
+non-disruptive, normalized read-only evidence path and the exact scope.
+Do not directly contact Dify or AdGuard, inspect telemetry credentials,
+or substitute another machine, source or metric for missing evidence.
+Separate approvals are required for new accounts, credentials or access,
+network/Tailscale/firewall changes, installation, spend and production rollout.
+Keep Unknown on missing/denied data. Continue independent offline milestones
+while M4 live gates remain open. M2/M3 gates, the ops branch and the seven-day
+trial are unchanged.
 
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 

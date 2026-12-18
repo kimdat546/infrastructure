@@ -202,25 +202,40 @@ deployment, schedule change or spend is authorized by this text.
 
 ## M4 acceptance checklist
 
-**2026-12-19 ICT · First offline slice; no real connection.** See the
-[fixture and trust model](runbooks/M4_PRIVATE_READ_ONLY.md). The separate
-historical telemetry evidence does not authorize this milestone's live work.
+**2026-12-19 ICT · Offline accepted; live M4 remains open.** The owner
+reports PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a) applied cleanly and passed on Mac:
+infra-core 57/57, infra-finops-json 54/54 (including `private_health_cli`),
+`machines health --fixture`, inventory validation and Rust formatting.
+See the [fixture and trust model](runbooks/M4_PRIVATE_READ_ONLY.md).
+Historical telemetry evidence does not authorize this milestone's live work.
 
-- [x] **Reviewable least-privilege model.** Independently bind a source and
-  subject to a bounded capacity/service projection. The read-only model is
-  not a connection, a grant, service discovery or a control interface.
-- [ ] **Fixture acceptance.** Verify fresh in-scope evidence, true zero
-  versus missing counters, isolated Dify/AdGuard health, unavailable versus
-  unhealthy, and fail-closed outcomes for duplicates, wrong or missing
-  scope, malformed, stale or future records. Do not infer green health
-  from no sample, transport denial, capacity, or another service. The
-  Rust core cases passed locally; the CLI/process checks still need the
-  prepared offline dependency cache.
-- [ ] **Separately approved real evidence and recovery.** Require scoped
-  owner approval, verified provenance/access, loss-of-access behavior and
-  retention/cost limits before a live connection. Protect Dify and AdGuard;
-  no agent install, route grant, Tailscale/firewall change, deployment or
-  other enablement follows from the offline work.
+- [x] **Reviewable least-privilege model.** Bind each synthetic evidence slot
+  to its own expected source and subject. Model a bounded read-only capacity
+  and service projection, not a connection, grant, discovery or control.
+- [x] **Scoped fixture acceptance.** The offline evaluator and CLI cover
+  fresh in-scope evidence, measured zero vs missing, independent
+  Dify/AdGuard health, unavailable vs unhealthy, and rejection of malformed,
+  duplicate, mismatched, stale or future evidence. Missing and denied remain
+  Unknown. The fixture does not prove authenticated live provenance, machine
+  reachability, capacity, service health or recovery.
+- [ ] **Non-disruptive live evidence.** Obtain approval for one exact
+  owner-approved machine, existing read-only evidence source, fields, recipient,
+  time and cost bound. Demonstrate provenance, scope, freshness, safe denial
+  and expiry without accessing other machines or contacting Dify or AdGuard.
+- [ ] **Production acceptance and recovery.** After reviewed pilot evidence,
+  separately approve the exact immutable candidate and rollout/rollback.
+  Verify least privilege, security, evidence retention and controlled
+  withdrawal first. No production release follows from a passing pilot.
+
+### Separate M4 approvals (not authorization)
+
+One read on an existing authorized evidence path is not authority to create
+accounts, read or change credentials, open routes, alter Tailscale/firewall
+or other access, install an agent, deploy or spend. Each needed change must
+be scoped and approved separately. If the approved path is unavailable or
+uncertain, stop at Unknown without probing or expanding access. The
+[runbook](runbooks/M4_PRIVATE_READ_ONLY.md#later-approval-gates-not-authorization)
+defines the evidence, limits and acceptance record for a future review.
 
 M2 Billing and release gates, M3 execution gates and the seven-day trial
 remain unchanged.
