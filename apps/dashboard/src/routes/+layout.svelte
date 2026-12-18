@@ -1,5 +1,7 @@
 <script lang="ts">
   import '../app.css';
+  import PrivateWorkspace from '../lib/PrivateWorkspace.svelte';
+  const privateBuild = import.meta.env.VITE_INFRA_PRIVATE === '1';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
@@ -40,8 +42,8 @@
   </aside>
   <div class="workspace">
     <header class="toolbar"><span class="breadcrumb">Workspace / {currentLabel}</span><div class="toolbar-actions"><button type="button" bind:this={opener} onclick={openPalette}>Find page <kbd>⌘ K</kbd></button><label>Theme <select bind:value={theme}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label></div></header>
-    <main id="main">{@render children()}</main>
-    <footer>Infrastructure · Contract v1 · Synthetic preview only</footer>
+    <main id="main">{#if privateBuild}{#key currentLabel}<PrivateWorkspace title={currentLabel}/>{/key}{:else}{@render children()}{/if}</main>
+    <footer>Infrastructure · Contract v1 · {privateBuild ? "Private API read-only" : "Synthetic preview only"}</footer>
   </div>
 </div>
 <dialog bind:this={palette} onclose={()=>opener?.focus()} aria-labelledby="palette-title">
