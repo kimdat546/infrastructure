@@ -2,7 +2,7 @@
 
 ## Local evidence, 2026-12-18 ICT
 
-The Rust origin passed local signed integration checks. Production access and deployment are pending. Set `INFRA_PRIVATE_ASSETS_DIR` to an operator-owned private build. Keep the artifact and ancestors immutable during startup. The server loads eight pages and allowed assets into memory once. A private-build marker and CSP meta guard against packaging errors. Neither authenticates a build. Only deploy a reviewed immutable artifact.
+The Rust origin passed local signed integration checks. This document describes the optional native origin. The deployed [Workers release](PRIVATE_DASHBOARD.md) has a separate acceptance path. Set `INFRA_PRIVATE_ASSETS_DIR` to an operator-owned private build. Keep the artifact and ancestors immutable during startup. The server loads eight pages and allowed assets into memory once. A private-build marker and CSP meta guard against packaging errors. Neither authenticates a build. Only deploy a reviewed immutable artifact.
 
 Limits are 4 MiB per file, 32 MiB total, 512 files, 512 entries scanned under `_app` and depth 8. The tested build contained 8 HTML pages and 24 assets, about 175 KiB total, with a largest file below 49 KiB. No symlinks, source maps or unknown file types under `_app`. Requests never select a filesystem path. Only exact GET routes without queries are served. Responses disable caching. HTML, assets and API use the same Host, Origin, key expiry and signed identity checks. The app root uses external CSS. The only style attribute hash matches Kit 3.5.3's hidden navigation announcer.
 
@@ -33,7 +33,10 @@ node acceptance/private-origin.ts
 
 The last command generates a temporary RSA keypair in memory and writes only the public key set to a temporary directory. It spawns the real Rust binary with synthetic identity settings. HTTP probes compare all emitted assets and pages byte-for-byte and check both endpoints. They also test forged, missing, expired, duplicate and wrong identity assertions, wrong host/origin, traversal, unknown paths, query rejection and POST denial. Playwright intercepts requests before network delivery, supplies the assertion and forwards to loopback. It checks a direct FinOps link, keyboard, theme, route navigation, mobile reload, CSP errors and loss of authorization. This does not exercise public TLS, a real Access session, Tunnel or live providers. No private credentials are required.
 
-## Before deployment
+## Only if a native origin is needed later
+
+The following is the historical Tunnel design. Do not create a second Access app or change the active Worker domain. Re-evaluate this plan before any native cutover.
+
 - Review existing signed-token verifier against real Cloudflare Access claims. Implement bounded TLS JWKS retrieval/rotation and fail closed on expired/unavailable keys; never derive issuer or network destination from a token. Separate trusted config from repository. Dependency/advisory/license review and threat model required.
 - Verify candidate origin CPU/RAM/disk, available loopback port, cloudflared and service user; choose existing capacity, no exposed admin/SSH/Docker sockets, no additional spend. No origin host shell connector currently available.
 - Once accepted, create dedicated owner-only OTP Access app for entire infra.hypercoding.dev (15m), no bypass. Validate exact hostname and distinct AUD. Create dedicated Tunnel with Protect with Access (required=true, correct teamName/AUD), origin http://127.0.0.1:8787, exact Host header, final catch-all 404. Use private secret storage, not repo, transcript or logs. Verify Access application before publishing only the exact hostname; leave apex/wildcard/other apps untouched.

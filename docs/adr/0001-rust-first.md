@@ -23,3 +23,7 @@ Current migration acceptance and batches: [runbook](../../runbooks/RUST_MIGRATIO
 2026-12-18: final MCP legacy source retirement candidate after native offline signature/protocol parity; no legacy JS/Python intended in maintained tree. Historical deployed Worker remains unchanged, runtime adapter and security acceptance separate. See migration runbook and CI evidence.
 
 Final source-retirement [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) accepted on daf782a3e9427074f72477bfcf976a9b7e7ef4c2: zero tracked legacy JS/Python, 77 Rust, 7 TS and 4 Chromium tests. Native MCP protocol/auth are offline only, no Worker rollout. Runtime/security acceptance remains separate.
+
+## Workers implementation, 2026-12-18
+
+[infra.hypercoding.dev](https://infra.hypercoding.dev) is deployed on Cloudflare Workers from [b7d4327](https://github.com/kimdat546/infrastructure/commit/b7d432744babed1b8df446f616cefdb31fea3b71). Rust WebAssembly generates the read-only API. TypeScript handles HTTP, Web Crypto and private static files. The Linux origin is optional. No VPS or Tunnel was used. The small scalar Wasm interface uses existing serde_json with no additional registry crates. Workers Web Crypto validates Access signatures. Native network and process code stays out of the Wasm module. See [deployment boundaries](../../runbooks/PRIVATE_DASHBOARD.md).

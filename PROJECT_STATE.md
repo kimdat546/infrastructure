@@ -1,16 +1,21 @@
 # Infrastructure — current state
 **2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
-## Verified development checkpoint
-Private static origin [fc79176](https://github.com/kimdat546/infrastructure/commit/fc79176aa5c49e088a0d3ac6726818dba6cd6971) passed local testing on 2026-12-18 ICT. The signed integration test used a temporary RSA key and a simulated Access edge with the real loopback Rust binary. All eight pages, 24 assets and both endpoints passed. Navigation, mobile reload, CSS policy, authorization loss and HTTP denial checks passed. See the [reproduction steps](runbooks/PRIVATE_STATIC_ACCEPTANCE.md).
+## 2026-12-18 ICT — Private dashboard
 
-Local Rust 1.100.1, Node 24.24.0 and Chromium 158.0.8127.0. Passed 87 Rust tests, fmt, Clippy, core/JSON Wasm, inventory validation, zero tracked legacy JS/Python, 7 TypeScript tests, Svelte check with no warnings or errors, both builds, 4 demo and 2 mocked private browser tests plus the signed loopback checks. The Playwright browser CDN returned 403, so the isolated test used Chromium 158 from @sparticuz/chromium 158.0.1 outside the project. No changes to project dependencies. No new GitHub Actions run.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) is deployed on Cloudflare Workers from [b7d4327](https://github.com/kimdat546/infrastructure/commit/b7d432744babed1b8df446f616cefdb31fea3b71). Rust WebAssembly generates the read-only API. TypeScript handles HTTP, Web Crypto and private static files. The Linux origin is optional. No VPS or Tunnel was used.
 
-Read-only Cloudflare preflight on 2026-12-18 found the active zone, wildcard A, an OTP identity provider, no matching dedicated DNS, Worker route/custom domain or Access application and zero active or inactive non-deleted tunnels. The wildcard may resolve the hostname elsewhere. No DNS, Access, Tunnel, Worker or production changes. Infrastructure MCP status returned read-only with execution disabled and credit unknown.
+Verified the exact custom domain, dedicated owner-only OTP Access app, 15-minute session, disabled workers.dev and previews, and matching digests of the three deployed modules. All 12 unauthenticated probes redirected to Access. The login form returned 200. An actual owner OTP and authenticated HTTPS session have not been verified.
 
-Next, implement bounded TLS refresh of the public signing keys from the configured issuer with expiry and rotation tests. Review Access claims, dependencies and origin security, verify private host capacity, then stage owner-only OTP Access for 15 minutes before dedicated Tunnel and exact DNS. Test genuine OTP, signed HTTPS and rollback. Connect reviewed read-only inventory and FinOps evidence. Keep jobs blocked and invoice unknown.
+The private dashboard uses a dated Cloudflare inventory snapshot with seven aggregate counts stored outside Git. It marks data stale at 24 hours. Refresh reloads the saved sample. No live billing, continuous sync, private machine access or job execution. Invoice and quota remain unknown.
 
-Private API + FE candidate accepted offline: [CI 50209325931](https://github.com/kimdat546/infrastructure/actions/runs/50209325931) on eb30416ca38b159d852edebcee2e72c70d8557fd, 80 Rust / 7 TS / 6 Chromium tests. Dedicated infra.hypercoding.dev planned; not deployed. See runbooks/PRIVATE_DASHBOARD.md.
+Local validation passed 92 Rust tests, fmt, Clippy, Wasm, 7 TypeScript tests, both SvelteKit builds, Svelte check, 4 demo and 2 mocked private Chromium tests, signed loopback and workerd suites across all 8 routes. No new CI run. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
+
+npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
+
+Next, verify the genuine signed-in session without collecting credentials, then add reviewed read-only snapshot refresh, billing evidence and private telemetry. Maintain the USD 0 incremental cash target. Do not enable scheduled jobs, billable actions, Docker or MCP execution.
+
+## Prior milestones
 
 Native Rust MCP auth/protocol parity green before final source retirement: [CI 50150771909](https://github.com/kimdat546/infrastructure/actions/runs/50150771909), 77 Rust, 79 old MCP tests, 32 signed and 74 protocol cases. Last 16 JS removed; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) green on daf782a3e9427074f72477bfcf976a9b7e7ef4c2, 77 Rust, 7 TS and 4 Chromium tests, zero legacy sources and no active references. Native-only signature/protocol; no runtime or deployed Worker change. See migration runbook for gates.
 
@@ -29,8 +34,8 @@ Previous FinOps retirement: [CI 50138967428](https://github.com/kimdat546/infras
 | Private hosts/network | Dated inventory only | Verify safe read-only connectivity and capacity, no public admin exposure |
 | Rust core | Native/Wasm tested | Live transport and security review; durable ledger/coordinator integration |
 | Rust CLI | Demo, inventory validator, explicit read-only FinOps and Docker metadata (mock-tested) | Live read-only acceptance and transport security |
-| SvelteKit | Eight demo and eight signed private routes tested locally | Real Access login, real evidence views and full accessibility |
-| Deployment/observability | Private origin tested on loopback | Authenticated staging, telemetry, health/rollback and retention |
+| SvelteKit | Eight private routes deployed behind Access | Owner OTP, full accessibility and evidence refresh |
+| Deployment/observability | Workers release verified for unauthenticated denial | Owner session, telemetry, rollback and retention |
 | MCP | Status verified read-only, execution off | Do not reconnect or alter runtime unless concrete need and approved gates |
 
 ## Evidence and cost
