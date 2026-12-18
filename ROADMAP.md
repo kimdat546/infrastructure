@@ -40,10 +40,10 @@ Use categorical evidence (planned / implemented offline / tested / live verified
 
 [infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [dc70e26](https://github.com/kimdat546/infrastructure/commit/dc70e2613ca0709c8a036943e8604f9ba5115521). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto, one D1 read per authenticated dashboard API request and the private SvelteKit build. No VPS or Tunnel is required.
 
-One operator invocation collects scoped GitHub, Vercel and Cloudflare aggregates, validates them with Rust and the Wasm client preflight and can append one new D1 observation. A live validation and one insert with exact read-back succeeded. Refresh in the UI only reloads D1. No recurring job or Worker provider credentials. Stored observations are marked stale at 24 hours.
-
 Overview, Compute and FinOps show the owner-reported Workers Free daily reference with 70%, 90% and 100% thresholds. A closed UTC window is marked separately. Daily estimates and the 7/30-day charts cannot establish remaining quota or authorize jobs. Billing, eligible credit and exact spend remain unknown.
 
-Next for M2, verify billing access, account and period before reporting costs. Keep recurring sync paused until a scoped runner and bounded schedule are approved. Complete access-denial and accessibility reviews. Keep private machines disconnected and Docker, MCP and job execution paused. Target USD 0 incremental spend.
+Operator release [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570) adds a Node 24 option that verifies the deployed Rust Wasm SHA-256 before validation. A clean checkout with nine source files and no build artifacts validated live read-only aggregates from all three providers. Results matched the native Rust validator. The private receipt separately reports D1 rows read and written for the account and the dashboard database. These figures are not billed amounts. The dashboard and D1 schema are unchanged.
+
+Next for M2, resolve owner preference for recurring operations before scheduling. Verify account, period and billing scope before reporting monetary totals. No paid work or job dispatch. Keep Docker, MCP and private machines paused. Target USD 0 incremental spend.
 
 See the [release runbook](runbooks/PRIVATE_DASHBOARD.md).
