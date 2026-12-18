@@ -3,17 +3,17 @@
 
 ## 2026-12-18 ICT — Private dashboard
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) is deployed on Cloudflare Workers from [b7d4327](https://github.com/kimdat546/infrastructure/commit/b7d432744babed1b8df446f616cefdb31fea3b71). Rust WebAssembly generates the read-only API. TypeScript handles HTTP, Web Crypto and private static files. The Linux origin is optional. No VPS or Tunnel was used.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [54b881c](https://github.com/kimdat546/infrastructure/commit/54b881c75b343520ae4550b752d3fef433ec8bd6). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto and the private SvelteKit build. No VPS or Tunnel is required.
 
-Verified the exact custom domain, dedicated owner-only OTP Access app, 15-minute session, disabled workers.dev and previews, and matching digests of the three deployed modules. All 12 unauthenticated probes redirected to Access. The login form returned 200. An actual owner OTP and authenticated HTTPS session have not been verified.
+The owner confirmed sign-in on the original release. After the update we verified the dedicated one-owner OTP policy, 15-minute sessions, disabled workers.dev and previews, all three deployed module hashes, 12 of 12 redirects to Access and HTTP 200 for its login form. Signed local tests used fixtures. No owner session was replayed against this revision.
 
-The private dashboard uses a dated Cloudflare inventory snapshot with seven aggregate counts stored outside Git. It marks data stale at 24 hours. Refresh reloads the saved sample. No live billing, continuous sync, private machine access or job execution. Invoice and quota remain unknown.
+[fa47647](https://github.com/kimdat546/infrastructure/commit/fa47647a322bb4b5cd68d2160e6e82899bdd64b8) added GitHub repository totals, Vercel production deployment outcomes and billing API availability. The current version adds estimated UTC-day Workers traffic for the account and dashboard. All figures come from a dated private snapshot. Refresh reloads the same sample until an operator replaces it. Data becomes stale at 24 hours. Invoices, eligible credit and remaining quota are unknown.
 
-Local validation passed 92 Rust tests, fmt, Clippy, Wasm, 7 TypeScript tests, both SvelteKit builds, Svelte check, 4 demo and 2 mocked private Chromium tests, signed loopback and workerd suites across all 8 routes. No new CI run. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
+Local checks passed for 96 Rust tests, 7 TypeScript tests, both SvelteKit builds, Svelte check, 4 demo and 3 mocked private Chromium cases, signed loopback and workerd tests across all eight routes. Snapshot preflight accepted two valid fixtures and the private sample, and rejected seven invalid cases. No new CI run. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
+
+Next for M2, make the read-only refresh reproducible with reviewed Rust adapters and verify account and billing period before reporting costs. Complete access-denial, accessibility and dependency reviews. Keep private machines disconnected and job execution, schedules, Docker and MCP changes paused. Target USD 0 incremental spend.
 
 npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
-
-Next, verify the genuine signed-in session without collecting credentials, then add reviewed read-only snapshot refresh, billing evidence and private telemetry. Maintain the USD 0 incremental cash target. Do not enable scheduled jobs, billable actions, Docker or MCP execution.
 
 ## Prior milestones
 
@@ -39,11 +39,11 @@ Previous FinOps retirement: [CI 50138967428](https://github.com/kimdat546/infras
 | MCP | Status verified read-only, execution off | Do not reconnect or alter runtime unless concrete need and approved gates |
 
 ## Evidence and cost
-Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-baseline.json) is the source for inventory and billing gaps. Do not treat historical screenshots or returned subscription prices as current quota or invoices. Latest recorded provider billing probes include GitHub 403, Cloudflare incomplete usage/403 and Vercel 404. Current invoice, cash spend, quota and Docker eligible credit remain unknown. Public standard CI compute expected zero; actual account bill not independently verified. No new private data in public preview. Git history exposure is not reversed by making repository private later.
+Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-baseline.json) provides historical context for inventory and billing gaps. The private Worker carries newer aggregate evidence. Do not treat historical screenshots or returned subscription prices as current quota or invoices. Latest recorded provider billing probes include GitHub 403, Cloudflare incomplete usage/403 and Vercel 404. Current invoice, cash spend, quota and Docker eligible credit remain unknown. Public standard CI compute expected zero; actual account bill not independently verified. No new private data in public preview. Git history exposure is not reversed by making repository private later.
 
 ## Open gates
 - Maintain zero legacy JS/Python and independent parity fixtures; runtime/security acceptance separate; [migration plan](runbooks/RUST_MIGRATION.md).
-- Frontend: live Access acceptance, comprehensive visual/a11y and dependency audit. All eight routes implemented; mobile scroll hint added.
+- Frontend: cross-account denial and session-expiry review, comprehensive visual/a11y and dependency audit. All eight routes implemented; mobile scroll hint added.
 - Live Rust HTTP/TLS/timeout/streaming validation and expanded boundary/security parity; authenticated API, secret handling, account/window checks.
 - Quota/spending, deployment, private-network and job authorization gates remain enforced; no execution permission from demo or passing tests.
 - Public-repository history and previous token revocation review; no new private reports while public.
