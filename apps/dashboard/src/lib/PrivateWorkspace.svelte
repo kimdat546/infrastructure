@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte';
   import MetricTable from './MetricTable.svelte';
-  import {loadSnapshot,type Snapshot} from './private-api';
+  import {loadSnapshot,type Snapshot,type Inventory} from './private-api';
   let {title}:{title:string}=$props();
   let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
   let snapshot=$state<Snapshot|null>(null);
@@ -15,7 +15,25 @@
     finally{clearTimeout(timer);}
   }
   onMount(()=>{void refresh();return()=>{const previous=request;request=undefined;previous?.abort();};});
-  let section=$derived(snapshot?.sections.find(s=>s.id===title.toLowerCase()));
+  function inventoryRows(name:string,c:Inventory['counts'],observed:string) {
+    const row=(metric:string,value:string,evidence:string)=>({metric,value,evidence});
+    const count=(metric:string,key:keyof Inventory['counts'])=>row(metric,c[key]?.toLocaleString('en-US')??'Unknown','Cloudflare API');
+    const workers=count('Worker scripts','workers'),pages=count('Pages projects','pages');
+    const network=[count('DNS zones','zones'),count('Access applications','access'),count('Tunnels','tunnels')];
+    const invoice=row('Actual invoice','Unknown','Billing data unavailable');
+    const jobs=row('New jobs','Blocked','Quota baseline incomplete');
+    switch (name) {
+      case 'Compute':return [workers,row('Worker requests','Unknown','Usage unavailable'),row('GitHub Actions quota','Unknown','No verified balance'),jobs];
+      case 'Machines':return ['VPS','ThinkPad','Mac'].map(n=>row(n,'Unknown','No private telemetry'));
+      case 'Projects':return [pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
+      case 'Network':return network;
+      case 'FinOps':return [invoice,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
+      case 'Activity':return [row('Inventory collected',observed,'Cloudflare API'),row('Event stream','Disconnected','No live feed')];
+      case 'Policies':return [row('Dashboard access','Read only','Owner session'),jobs,row('Paid overage','Blocked','Cost policy')];
+      default:return [workers,pages,count('D1 databases','d1'),count('R2 buckets','r2'),...network,invoice];
+    }
+  }
+  let section=$derived(snapshot?.schema_version===1 && snapshot.sections.find(s=>s.id===title.toLowerCase()));
 </script>
 <svelte:head><title>{title} · Infrastructure</title></svelte:head>
 <div class="page-title"><div><p class="eyebrow">PRIVATE WORKSPACE</p><h1>{title}</h1><p class="muted">Read-only evidence · No synthetic fallback</p></div><button onclick={refresh} disabled={status==='loading'}>Refresh evidence</button></div>
@@ -25,6 +43,20 @@
   <div class="notice" role="alert"><strong>Access denied</strong><span>Reload through your authorized Cloudflare Access session. No private evidence loaded.</span></div>
 {:else if status==='error'}
   <div class="notice" role="alert"><strong>API unavailable</strong><span>No private evidence loaded. Unknown is not zero.</span></div>
+{:else if snapshot?.schema_version===2}
+  {@const c=snapshot.counts}
+  {@const observed=new Date(snapshot.observed_unix*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')}
+  {@const rows=inventoryRows(title,c,observed)}
+  <div class="notice" role="status">
+    <strong>Cloudflare inventory · {snapshot.stale?'Stale':'Snapshot'}</strong>
+    <span>Collected {observed}. Refresh reloads the saved snapshot.</span>
+  </div>
+  <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
+    <MetricTable label={title+' evidence'} {rows}/>
+  </section>
+  <section><h2>Execution policy</h2>
+    <div class="empty"><strong>New jobs blocked</strong><p class="muted">Quota and actual spend have not been verified. Resource counts do not establish cost.</p></div>
+  </section>
 {:else if snapshot && section}
   <div class="notice" role="status"><strong>Authenticated read-only API</strong><span>Provider integration not connected. Execution blocked.</span></div>
   <section><h2>Evidence</h2><MetricTable label="Private evidence" rows={[

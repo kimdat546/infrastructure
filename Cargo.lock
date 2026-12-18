@@ -267,6 +267,13 @@ name = "infra-core"
 version = "0.1.0"
 
 [[package]]
+name = "infra-edge"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "infra-finops-json"
 version = "0.1.0"
 dependencies = [

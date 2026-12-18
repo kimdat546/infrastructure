@@ -1,18 +1,33 @@
-// Private evidence contract v1: unconnected only, never a synthetic fallback.
+// Strict native and Workers responses. Do not substitute demo data.
 export const ids=['overview','compute','machines','projects','network','finops','activity','policies'] as const;
-export type Snapshot={schema_version:1;source:'unconnected';observed_at_utc:null;sections:{id:typeof ids[number];status:'not_connected';records:null}[];policy:{incremental_cash_target_usd:0;actual_invoice_usd:null;quota_baseline_complete:false;new_jobs_allowed:false}};
+type Offline={schema_version:1;source:'unconnected';observed_at_utc:null;sections:{id:typeof ids[number];status:'not_connected';records:null}[];policy:{incremental_cash_target_usd:0;actual_invoice_usd:null;quota_baseline_complete:false;new_jobs_allowed:false}};
+const metrics=['workers','pages','d1','r2','zones','access','tunnels'] as const;
+export type Inventory={
+  schema_version:2; source:'cloudflare_inventory'; observed_unix:number; stale:boolean;
+  counts:Record<typeof metrics[number],number|null>; policy:Offline['policy'];
+};
+export type Snapshot=Offline|Inventory;
 function exact(v:unknown,keys:readonly string[]):v is Record<string,unknown>{
   return typeof v==='object'&&v!==null&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
 }
-export function decode(v:unknown):Snapshot{
+export function decode(input:unknown):Snapshot{
+  if(!input || typeof input!=='object' || Array.isArray(input))throw Error('Invalid evidence');
+  const v=input as Record<string,unknown>;
+  const p=v.policy;
+  if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
+  if(exact(v,['schema_version','source','observed_unix','stale','counts','policy']) && v.schema_version===2){
+    if(v.source!=='cloudflare_inventory' || typeof v.stale!=='boolean' || typeof v.observed_unix!=='number' ||
+       !Number.isSafeInteger(v.observed_unix) || v.observed_unix<1700000000 || v.observed_unix>4294967295 ||
+       !exact(v.counts, metrics) || !Object.values(v.counts).every(n=>n===null ||
+         (typeof n==='number' && Number.isInteger(n) && n>=0 && n<=1000000))) throw Error('Invalid inventory');
+    return v as Inventory;
+  }
   if(!exact(v,['schema_version','source','observed_at_utc','sections','policy'])||v.schema_version!==1||v.source!=='unconnected'||v.observed_at_utc!==null||!Array.isArray(v.sections)||v.sections.length!==ids.length)throw Error('Invalid API evidence');
   const seen=new Set<string>();
   for(const s of v.sections){
     if(!exact(s,['id','status','records'])||typeof s.id!=='string'||!ids.some(id=>id===s.id)||seen.has(s.id)||s.status!=='not_connected'||s.records!==null)throw Error('Invalid API section');
     seen.add(s.id);
   }
-  const p=v.policy;
-  if(!exact(p,['incremental_cash_target_usd','actual_invoice_usd','quota_baseline_complete','new_jobs_allowed'])||p.incremental_cash_target_usd!==0||p.actual_invoice_usd!==null||p.quota_baseline_complete!==false||p.new_jobs_allowed!==false)throw Error('Invalid API policy');
   return v as Snapshot;
 }
 export async function loadSnapshot(signal:AbortSignal):Promise<Snapshot>{

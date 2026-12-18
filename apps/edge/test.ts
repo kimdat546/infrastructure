@@ -1,0 +1,119 @@
+// Run with Node 24 and an isolated Miniflare installation. No Cloudflare account required.
+import { createRequire } from 'node:module';
+import {resolve} from 'node:path';
+import {generateKeyPairSync, sign} from 'node:crypto';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const { Miniflare } = createRequire(import.meta.url)('miniflare');
+const {chromium,expect} = createRequire(resolve('apps/dashboard/package.json'))('@playwright/test');
+const root=resolve('target/edge');
+const origin='https://infra.hypercoding.dev';
+const issuer='https://fixture.cloudflareaccess.com';
+const owner='owner@example.test';
+const aud='a'.repeat(64);
+const now=Math.floor(Date.now()/1000);
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const jwk={...publicKey.export({format:'jwk'}),kid:'test',alg:'RS256',use:'sig'};
+const to64=(x:object)=>Buffer.from(JSON.stringify(x)).toString('base64url');
+function issue(overrides={},header={}) {
+  const data=to64({alg:'RS256',typ:'JWT',kid:'test',...header})+'.'+to64({iss:issuer,aud:[aud],type:'app',sub:'user',email:owner,iat:now,nbf:now,exp:now+750,...overrides});
+  return data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url');
+}
+declare const worker: {fetch(request:Request,env:unknown):Promise<Response>};
+let calls=0;
+let response='oversize';
+// Miniflare forwards the local socket as Host. Restore the simulated edge Host
+// in a test-only entrypoint while executing the actual release modules unchanged.
+async function ingress(request:Request,env:unknown) {
+  const r=new Request(request);
+  r.headers.set('host',r.headers.get('x-test-host')??new URL(r.url).host);
+  r.headers.delete('x-test-host');
+  return worker.fetch(r,env);
+}
+const mf=new Miniflare({
+  host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
+  modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
+    {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,INVENTORY:JSON.stringify([now-86405,11,2,-1,3,4,5,0])},
+  outboundService:(req:Request)=>{
+    calls++;
+    assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
+    assert(!req.headers.has('cf-access-jwt-assertion') && !req.headers.has('cookie'));
+    if(response==='oversize') return new Response('x'.repeat(65537));
+    if(response==='redirect') return new Response(null,{status:302,headers:{location:'https://example.invalid'}});
+    return Response.json({keys:response==='duplicate'?[jwk,jwk]:[jwk]});
+  }
+});
+const token=issue();
+const service=await mf.getWorker();
+const send=(path:string,jwt=token,headers={},method='GET')=>service.fetch(origin+path,{method,headers:{host:new URL(origin).host,...(jwt?{'cf-access-jwt-assertion':jwt}:{}),...headers}});
+try {
+  await mf.ready;
+  assert.equal((await send('/','')).status,401);
+  assert.equal((await send('/',token,{origin:'https://wrong.test'})).status,403);
+  assert.equal((await send('/',token,{'x-test-host':'wrong.test'})).status,403);
+  assert.equal(calls,0);
+  for(const mode of ['oversize','redirect','duplicate']) {
+    response=mode;
+    assert.equal((await send('/')).status,503);
+  }
+  response='ok';
+  for (const bad of [issue({email:'wrong@example.test'}),issue({aud:['b'.repeat(64)]}),issue({iss:'https://other.test'}),
+    issue({exp:now-1}),issue({nbf:now+120}),issue({exp:now+3600}),issue({type:'org'}),issue({common_name:'service'}),
+    issue({},{alg:'none'}),issue({},{kid:'other'}),issue({},{jku:'https://other.test'}),token+','+token,token.slice(0,-2)+(token.endsWith('AA')?'BA':'AA')]) {
+    assert.equal((await send('/',bad)).status,401);
+  }
+  assert.equal((await send('/',token,{},'POST')).status,405);
+  assert.equal((await send('/?q=test')).status,400);
+  assert.equal((await send('/api/v1/unknown')).status,404);
+  const session=await send('/api/v1/session');
+  assert.equal(session.status,200);
+  assert.equal((await session.json()).read_only,true);
+  const result=await send('/api/v1/dashboard');
+  const data=await result.json();
+  assert.equal(data.counts.workers,11);
+  assert.equal(data.counts.d1,null);
+  assert.equal(data.counts.tunnels,0);
+  assert.equal(data.stale,true);
+  assert.equal(data.policy.actual_invoice_usd,null);
+  assert.equal(data.policy.new_jobs_allowed,false);
+  const files=JSON.parse(readFileSync(root+'/assets.js','utf8').slice('export default '.length,-2));
+  for(const path of Object.keys(files)){
+    assert.equal((await send(path,'')).status,401);
+    const r=await send(path);
+    assert.equal(r.status,200);
+    assert.match(r.headers.get('cache-control'),/no-store/);
+    assert.equal(await r.text(),files[path][1]);
+  }
+  assert.equal(calls,4);
+  console.log('Workerd signed API, JWKS errors, denial and asset checks passed');
+  const browser=await chromium.launch();
+  try {
+    const page=await browser.newPage({serviceWorkers:'block'});
+    const errors:string[]=[];
+    page.on('pageerror',(e:Error)=>errors.push(e.message));
+    page.on('console',(m:any)=>{if(m.type()==='error')errors.push(m.text())});
+    await page.route('**/*',async (route:any)=>{
+      const url=new URL(route.request().url());
+      assert.equal(url.origin,origin);
+      const r=await send(url.pathname+url.search);
+      await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+    });
+    await page.goto(origin+'/');
+    for(const name of ['Overview','Compute','Machines','Projects','Network','FinOps','Activity','Policies']){
+      await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
+      await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
+      await expect(page.getByText('Cloudflare inventory · Stale')).toBeVisible();
+      await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
+      if(name==='Overview'){
+        await expect(page.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
+        await expect(page.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
+      }
+      if(name==='FinOps') await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
+    }
+    await page.setViewportSize({width:390,height:844});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('Workerd with Chromium passed all eight routes');
+  } finally {await browser.close();}
+} finally {await mf.dispose();}
