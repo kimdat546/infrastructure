@@ -119,6 +119,11 @@ try {
   assert.equal((await send('/api/v1/dashboard','',six)).status,401);
   const compare=await (await send('/api/v1/dashboard',token,six)).json();
   assert.equal(compare.schema_version,6);
+  // The deployable entry point has no test injection, even with exact opt-in.
+  const absent=await send('/api/v1/dashboard',token,{...six,'x-infra-view':'finops-v1'});
+  assert.equal(absent.status,200);
+  assert.match(absent.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await absent.json(),compare);
   assert.equal(compare.policy.new_jobs_allowed,false);
   assert.deepEqual(compare.reference,{basis:'owner_reported_workers_free',daily_requests:100000,
     reset_unix:midnight+86400,threshold_pct:null,verified_remaining:null,window_closed:true});
@@ -180,7 +185,9 @@ try {
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
-      const r=await send(url.pathname+url.search,token,{accept:route.request().headers().accept??'*/*'});
+      const headers=route.request().headers();
+      const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*',
+        ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
     await page.goto(origin+'/');
@@ -212,6 +219,7 @@ try {
       }
       if(name==='Activity')await expect(page.getByRole('table',{name:'Stored observations'})).toContainText('1,234');
       if(name==='FinOps'){
+        await expect(page.getByText('Private monthly billing feed not connected.',{exact:false})).toBeVisible();
         const storage=page.getByRole('region',{name:'Storage analytics'});
         await expect(storage).toContainText('721');
         await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});

@@ -323,3 +323,12 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
 - Record a review-only plan for the private bridge and an optional, separately
   approved read-only comparison. No code, configuration, CI, production billing
   request, deployment or trial schedule change in this documentation update.
+
+### 2026-12-18 · M2 private FinOps synthetic bridge
+- Exercise optional monthly billing through the existing signed owner-only
+  dashboard request handler, with exact v6 negotiation, lease/scoping checks
+  and private/no-store responses. The default Worker still serves plain
+  inventory; no fixture or provider binding is packaged into it.
+- Node 24 local coverage: 7 bridge and 8 dashboard tests passed. The expanded
+  Workerd/Chromium check for inventory-only default behavior was not run
+  here. No live reads, CI changes, rollout, sync or trial change.

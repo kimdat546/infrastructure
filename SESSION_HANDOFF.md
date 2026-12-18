@@ -10,6 +10,34 @@ Owner-reported Mac evidence (local commits, not a production release):
 
 The offline collector and dashboard candidate are accepted at this checkpoint. The deployed bridge is unchanged: it does not serve GitHub monthly billing, so the private view remains Unknown without the optional projection. No provider request, hosted CI, deployment, write, sync or change to the seven-day trial is part of this checkpoint.
 
+### M2 · synthetic bridge acceptance in local Node
+
+Local branch based on PR #2 head `74d0d1b`. The existing signed Access request
+handler now has an optional, in-process test injection for the finite
+`github_billing_view` envelope. Only exact FinOps opt-in on the same owner-only
+`GET /api/v1/dashboard` with inventory v6 can wrap a valid response. The signed
+assertion limits the lease; independent server-test binding determines owner,
+account and UTC month. Missing or mismatched binding stays inventory-only; no
+fixture, binding, config flag or provider source in the deployable entry. No
+production rollout is implied.
+
+Local Node 24: 15/15 passed (7 signed bridge tests with synthetic inventory and
+mocked certs; 8 dashboard boundary tests). This exercises the production request
+handler and the same strict v6 and billing decoders, not the generated Wasm,
+Workerd or browser in this checkout. The Workerd suite adds a check that the
+default Worker still sends plain v6 on opt-in and that the UI stays unconnected.
+Run the existing local validation on the prepared Mac before accepting the
+whole bridge milestone:
+
+```sh
+node --test apps/edge/worker-finops.test.ts apps/dashboard/tests/github-billing.test.ts
+bash scripts/validate_edge.sh
+```
+
+The second command needs the already provisioned Rust/Wasm, locked frontend
+dependencies, Miniflare and Chromium. It was not run here. No hosted CI,
+provider request, app binding, write, deployment or trial change occurred.
+
 ### Next checkpoint · bridge/live comparison review only
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).

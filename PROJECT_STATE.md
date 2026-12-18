@@ -7,6 +7,14 @@ The scope-checked monthly projection and private FinOps panel are accepted offli
 
 The current deployed bridge still has no optional GitHub monthly evidence; an unconnected view shows Unknown. Existing inventory and detail totals are unchanged, and currency, invoices, quota and repository costs are not inferred. Next: review the owner-bound, no-store bridge contract and synthetic verification plan. Any bounded live comparison or deployment needs separate approval. See the [review-only handoff](SESSION_HANDOFF.md#next-checkpoint--bridgelive-comparison-review-only). No live comparison, remote write or trial change follows from local acceptance.
 
+M2 synthetic bridge: local Node 24 passed 7 signed HTTP/Access cases and 8
+dashboard decoder cases from PR #2 base `74d0d1b`. The exact owner/FinOps v6
+request may receive an allowlisted, no-store projection from an in-process
+test injection; wrong or missing scope withholds billing. The repository's
+default Worker passes no injection, and the deployed bridge remains unchanged.
+Generated Wasm/Workerd/Chromium checks remain pending on a prepared Mac.
+No actual billing or hosted changes were made.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.
