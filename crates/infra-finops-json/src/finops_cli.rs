@@ -1,7 +1,7 @@
 //! Explicit native FinOps command dispatch. Environment and clock injected for tests.
 use crate::adapter::{self, Date, Error, Transport};
 use crate::wire::{self, CloudflareContext, GitHubContext};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Clone, Copy)]
@@ -120,6 +120,71 @@ fn github(
         collected_at: &now.stamp,
     };
     adapter::collect_github(t, &c, now.today)
+}
+
+fn canonical_summary_month(value: &str) -> Result<(u16, u8), Error> {
+    let b = value.as_bytes();
+    if b.len() != 7 || b[4] != b'-' || !b[..4].iter().chain(&b[5..]).all(u8::is_ascii_digit) {
+        return Err(Error::InvalidConfig);
+    }
+    let year = value[..4].parse().map_err(|_| Error::InvalidConfig)?;
+    let month = value[5..].parse().map_err(|_| Error::InvalidConfig)?;
+    Date::new(year, month, 1)?;
+    Ok((year, month))
+}
+
+/// Explicit, sanitized CI verification of a single personal summary. The
+/// workflow approval, owner identity and reviewed branch revision are external gates.
+pub fn check_github_summary_in_actions(period: &str) -> Value {
+    let checked_month = if period == "2026-12" {
+        canonical_summary_month(period)
+    } else {
+        Err(Error::InvalidConfig)
+    };
+    let result = (|| -> Result<Value, Error> {
+        let (year, month) = checked_month?;
+        // These checks prevent accidental use in another job. Workflow-level
+        // checks remain authoritative for the hosted run and token envelope.
+        for (key, expected) in [
+            ("GITHUB_ACTIONS", "true"),
+            ("GITHUB_EVENT_NAME", "push"),
+            ("GITHUB_REPOSITORY", "kimdat546/infrastructure"),
+            ("GITHUB_REPOSITORY_OWNER", "kimdat546"),
+            ("GITHUB_ACTOR", "kimdat546"),
+            ("GITHUB_TRIGGERING_ACTOR", "kimdat546"),
+            ("GITHUB_REF", "refs/heads/ops/billing-read-once"),
+            ("GITHUB_RUN_ATTEMPT", "1"),
+            (
+                "GITHUB_WORKFLOW_REF",
+                "kimdat546/infrastructure/.github/workflows/billing-read-once.yml@refs/heads/ops/billing-read-once",
+            ),
+        ] {
+            if std::env::var(key).ok().as_deref() != Some(expected) {
+                return Err(Error::InvalidConfig);
+            }
+        }
+        if std::env::var("RUNNER_DEBUG").ok().as_deref() == Some("1") {
+            return Err(Error::InvalidConfig);
+        }
+        let now = Clock::current()?;
+        let token = std::env::var("GH_BILLING_TOKEN").map_err(|_| Error::InvalidConfig)?;
+        let context = GitHubContext {
+            username: "kimdat546",
+            secret: &token,
+            year,
+            month,
+            collected_at: &now.stamp,
+        };
+        adapter::check_github_summary_once(
+            &mut crate::curl_transport::SummaryOnceCurl::new()?,
+            &context,
+            now.today,
+        )
+    })();
+    result.unwrap_or_else(|_| {
+        json!({"status":"malformed","scope":null,"month":checked_month.ok().map(|_|period),
+            "sku_count":null,"zero_net_present":null})
+    })
 }
 
 fn cloudflare(

@@ -355,3 +355,106 @@ fn exact_fixture_cli_prints_only_monthly_evidence_without_credentials() {
     assert_eq!(v.as_object().unwrap().len(), 11);
     assert!(!v.to_string().contains("fixture-token"));
 }
+
+fn summary_check_with(response: Result<Reply, Error>) -> serde_json::Value {
+    let mut t = mock(vec![response]);
+    let c = infra_finops_json::wire::GitHubContext {
+        username: "fixture-user",
+        secret: "fixture-token",
+        year: 2024,
+        month: 4,
+        collected_at: "2024-04-16T10:20:30.000Z",
+    };
+    let r = check_github_summary_once(&mut t, &c, Date::new(2024, 4, 16).unwrap()).unwrap();
+    assert_eq!(
+        t.seen,
+        [(
+            Route::GithubSummary,
+            "https://api.github.com/users/fixture-user/settings/billing/usage/summary?year=2024&month=4"
+                .to_owned()
+        )]
+    );
+    assert!(t.replies.is_empty());
+    r
+}
+
+#[test]
+fn one_summary_request_returns_only_sanitized_verified_metadata() {
+    use serde_json::{Value, json};
+    let mut data: Value = serde_json::from_str(MONTHLY_FIXTURE).unwrap();
+    let mut group = data["usageItems"][0].clone();
+    group["unitType"] = json!("fixture-other-unit");
+    data["usageItems"].as_array_mut().unwrap().push(group);
+    let checked = summary_check_with(reply(200, &data.to_string()));
+    assert_eq!(
+        checked,
+        json!({"status":"ok","scope":"personal_account","month":"2024-04","sku_count":2,"zero_net_present":true})
+    );
+    let tiny_group = data["usageItems"][1].clone();
+    data["usageItems"] = json!([tiny_group]);
+    let tiny = summary_check_with(reply(200, &data.to_string()));
+    assert_eq!(tiny["status"], "ok");
+    assert_eq!(tiny["sku_count"], 1);
+    assert_eq!(tiny["zero_net_present"], false);
+}
+
+#[test]
+fn one_summary_request_denies_or_withholds_unverified_evidence_without_retry() {
+    use serde_json::json;
+    let mut paged = reply(200, MONTHLY_FIXTURE).unwrap();
+    paged.link = Some("<https://example.invalid/no-follow>; rel=\"next\"".into());
+    for (status, outcome) in [
+        ("denied", reply(401, "fixture-do-not-print")),
+        ("denied", reply(403, "fixture-do-not-print")),
+        ("malformed", reply(302, MONTHLY_FIXTURE)),
+        ("malformed", reply(429, MONTHLY_FIXTURE)),
+        ("malformed", reply(206, MONTHLY_FIXTURE)),
+        ("malformed", Err(Error::Timeout)),
+        ("malformed", Err(Error::Oversize)),
+        ("malformed", Ok(paged)),
+        (
+            "malformed",
+            reply(200, &MONTHLY_FIXTURE.replace("fixture-user", "outside-scope")),
+        ),
+        (
+            "malformed",
+            reply(200, &MONTHLY_FIXTURE.replace(r#""month": 4"#, r#""month": 5"#)),
+        ),
+    ] {
+        assert_eq!(
+            summary_check_with(outcome),
+            json!({"status":status,"scope":null,"month":"2024-04","sku_count":null,"zero_net_present":null})
+        );
+    }
+}
+
+#[test]
+fn summary_check_fixture_cli_is_offline_and_restricted_actions_entry_fails_closed() {
+    use serde_json::{Value, json};
+    use std::process::Command;
+    let out = Command::new(env!("CARGO_BIN_EXE_infra"))
+        .args(["finops", "github", "--summary-check-fixture"])
+        .env_clear()
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert!(out.stderr.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+        json!({"status":"ok","scope":"personal_account","month":"2024-04","sku_count":2,"zero_net_present":true})
+    );
+    #[cfg(unix)]
+    for (period, month) in [("2026-12", json!("2026-12")), ("unexpected", Value::Null)] {
+        let out = Command::new(env!("CARGO_BIN_EXE_infra"))
+            .args(["finops", "github", "--summary-check-once", period])
+            .env_clear()
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        assert!(out.stderr.is_empty());
+        assert_eq!(
+            serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+            json!({"status":"malformed","scope":null,"month":month,"sku_count":null,"zero_net_present":null})
+        );
+    }
+}

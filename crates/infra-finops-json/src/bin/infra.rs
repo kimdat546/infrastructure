@@ -30,6 +30,31 @@ fn main() -> ExitCode {
             Ok(view) => print_report(&view, false),
             Err(_) => ExitCode::FAILURE,
         }
+    } else if args.len() == 3
+        && args[0] == "finops"
+        && args[1] == "github"
+        && args[2] == "--summary-check-fixture"
+    {
+        match infra_finops_json::dashboard::github_summary_check_fixture() {
+            Ok(report) => print_report(&report, report["status"] != "ok"),
+            Err(_) => ExitCode::FAILURE,
+        }
+    } else if args.len() == 4
+        && args[0] == "finops"
+        && args[1] == "github"
+        && args[2] == "--summary-check-once"
+    {
+        #[cfg(unix)]
+        {
+            let report = infra_finops_json::finops_cli::check_github_summary_in_actions(
+                args[3].to_str().unwrap_or_default(),
+            );
+            print_report(&report, report["status"] != "ok")
+        }
+        #[cfg(not(unix))]
+        {
+            ExitCode::FAILURE
+        }
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {

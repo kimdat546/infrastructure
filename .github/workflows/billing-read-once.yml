@@ -1,0 +1,52 @@
+name: GitHub personal billing read once
+
+on:
+  push:
+    branches: [ops/billing-read-once]
+
+concurrency:
+  group: billing-read-once
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify-summary:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'kimdat546/infrastructure' &&
+      github.ref == 'refs/heads/ops/billing-read-once' &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.sha == github.workflow_sha &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Build only the reviewed Rust entry point
+        shell: bash
+        run: |
+          set +x
+          [[ "${RUNNER_DEBUG:-}" != 1 &&
+             "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ &&
+             "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          cargo build --locked -p infra-finops-json --bin infra
+      - name: Check one personal billing summary
+        if: ${{ runner.debug != '1' }}
+        shell: bash
+        env:
+          GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
+        run: |
+          set +x
+          target/debug/infra finops github --summary-check-once '2026-12'

@@ -191,6 +191,31 @@ pub(crate) fn valid_login(username: &str) -> bool {
         && !username.contains("--")
 }
 
+fn github_request<'a>(
+    username: &str,
+    token: &'a str,
+    year: u16,
+    month: u8,
+    today: Date,
+    route: Route,
+) -> Result<Request<'a>, Error> {
+    if !valid_login(username) || !token_ok(token) || Date::new(year, month, 1)? > today {
+        return Err(Error::InvalidConfig);
+    }
+    let suffix = match route {
+        Route::GithubUsage => "",
+        Route::GithubSummary => "/summary",
+        _ => return Err(Error::InvalidConfig),
+    };
+    Ok(Request {
+        route,
+        url: format!(
+            "https://api.github.com/users/{username}/settings/billing/usage{suffix}?year={year}&month={month}"
+        ),
+        token,
+    })
+}
+
 fn github_requests(
     transport: &mut impl Transport,
     username: &str,
@@ -199,28 +224,9 @@ fn github_requests(
     month: u8,
     today: Date,
 ) -> Result<[Result<Reply, Error>; 2], Error> {
-    if !valid_login(username) || !token_ok(token) || Date::new(year, month, 1)? > today {
-        return Err(Error::InvalidConfig);
-    }
-    let root = format!("https://api.github.com/users/{username}/settings/billing/usage");
-    let query = format!("?year={year}&month={month}");
-    let primary = get(
-        transport,
-        Request {
-            route: Route::GithubUsage,
-            url: format!("{root}{query}"),
-            token,
-        },
-    );
-    let summary = get(
-        transport,
-        Request {
-            route: Route::GithubSummary,
-            url: format!("{root}/summary{query}"),
-            token,
-        },
-    );
-    Ok([primary, summary])
+    let usage = github_request(username, token, year, month, today, Route::GithubUsage)?;
+    let summary = github_request(username, token, year, month, today, Route::GithubSummary)?;
+    Ok([get(transport, usage), get(transport, summary)])
 }
 
 pub fn github(
@@ -347,6 +353,27 @@ pub fn collect_github(
         c,
         wire_reply(&usage),
         wire_reply(&summary),
+    ))
+}
+
+/// One bounded summary request. Never query detail, paginate, or emit a full
+/// provider report. Tests use an injected transport; the Actions CLI is gated.
+pub fn check_github_summary_once(
+    transport: &mut impl Transport,
+    c: &crate::wire::GitHubContext<'_>,
+    today: Date,
+) -> Result<Value, Error> {
+    let request = github_request(
+        c.username,
+        c.secret,
+        c.year,
+        c.month,
+        today,
+        Route::GithubSummary,
+    )?;
+    Ok(crate::wire::github_summary_check(
+        c,
+        wire_reply(&get(transport, request)),
     ))
 }
 

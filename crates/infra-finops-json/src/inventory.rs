@@ -8,11 +8,15 @@ use std::path::Path;
 
 const MAX_FILE: u64 = 1024 * 1024;
 const RELEASE_WORKFLOW: &str = "agent-release.yml";
-const MAX_RELEASE_WORKFLOW: u64 = 16 * 1024;
+const BILLING_WORKFLOW: &str = "billing-read-once.yml";
+const MAX_REVIEWED_WORKFLOW: u64 = 16 * 1024;
 // Owner-dispatched, main-only release from 535d86f. A digest is an
 // offline inventory exception, never permission to run the workflow.
 const RELEASE_WORKFLOW_SHA256: &str =
     "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
+// Exact owner-created branch billing check. This digest cannot authorize a run.
+const BILLING_WORKFLOW_SHA256: &str =
+    "459dabfb87e0eb40f2770bc05a5fcd6edf7878b02de596790c60470e2e93ea51";
 const FILES: [&str; 9] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -117,15 +121,20 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
     )
 }
 
-fn reviewed_release_workflow(path: &Path) -> Result<bool, &'static str> {
+fn reviewed_workflow(path: &Path) -> Result<bool, &'static str> {
+    let expected = match path.file_name().and_then(|name| name.to_str()) {
+        Some(RELEASE_WORKFLOW) => RELEASE_WORKFLOW_SHA256,
+        Some(BILLING_WORKFLOW) => BILLING_WORKFLOW_SHA256,
+        _ => return Ok(false),
+    };
     let mut bytes = Vec::new();
     fs::File::open(path)
-        .map_err(|_| "cannot read reviewed release workflow")?
-        .take(MAX_RELEASE_WORKFLOW + 1)
+        .map_err(|_| "cannot read reviewed workflow")?
+        .take(MAX_REVIEWED_WORKFLOW + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| "cannot read reviewed release workflow")?;
-    Ok(bytes.len() as u64 <= MAX_RELEASE_WORKFLOW
-        && format!("{:x}", Sha256::digest(&bytes)) == RELEASE_WORKFLOW_SHA256)
+        .map_err(|_| "cannot read reviewed workflow")?;
+    Ok(bytes.len() as u64 <= MAX_REVIEWED_WORKFLOW
+        && format!("{:x}", Sha256::digest(&bytes)) == expected)
 }
 
 fn validate_workflow_entries(path: &Path, top_level: bool) -> Result<(), &'static str> {
@@ -147,8 +156,7 @@ fn validate_workflow_entries(path: &Path, top_level: bool) -> Result<(), &'stati
             .is_some_and(|e| e.eq_ignore_ascii_case("yaml") || e.eq_ignore_ascii_case("yml"))
             && !(top_level
                 && kind.is_file()
-                && entry.file_name() == RELEASE_WORKFLOW
-                && reviewed_release_workflow(&path)?)
+                && reviewed_workflow(&path)?)
         {
             return Err("active workflow present");
         }
@@ -259,6 +267,7 @@ mod tests {
     }
 
     const RELEASE_BYTES: &[u8] = include_bytes!("../../../.github/workflows/agent-release.yml");
+    const BILLING_BYTES: &[u8] = include_bytes!("../../../.github/workflows/billing-read-once.yml");
 
     struct TempCheckout(std::path::PathBuf);
 
@@ -294,10 +303,12 @@ mod tests {
     }
 
     #[test]
-    fn only_exact_reviewed_release_workflow_passes() {
+    fn only_exact_reviewed_workflows_pass() {
         let checkout = TempCheckout::new();
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow(RELEASE_WORKFLOW, RELEASE_BYTES);
+        assert_eq!(validate_workflows(&checkout.0), Ok(()));
+        checkout.workflow(BILLING_WORKFLOW, BILLING_BYTES);
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow("finops-sync.yaml", b"on: [schedule]");
         assert_eq!(
@@ -330,8 +341,34 @@ mod tests {
             validate_workflows(&checkout.0),
             Err("active workflow present")
         );
-        let oversized = vec![b' '; MAX_RELEASE_WORKFLOW as usize + 1];
+        let oversized = vec![b' '; MAX_REVIEWED_WORKFLOW as usize + 1];
         checkout.workflow(RELEASE_WORKFLOW, &oversized);
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("active workflow present")
+        );
+    }
+
+    #[test]
+    fn rejects_changed_relocated_or_swapped_billing_workflow() {
+        for (name, bytes) in [
+            (BILLING_WORKFLOW, RELEASE_BYTES),
+            (RELEASE_WORKFLOW, BILLING_BYTES),
+            ("nested/billing-read-once.yml", BILLING_BYTES),
+            ("billing-read-once.yaml", BILLING_BYTES),
+        ] {
+            let checkout = TempCheckout::new();
+            checkout.workflow(name, bytes);
+            assert_eq!(
+                validate_workflows(&checkout.0),
+                Err("active workflow present"),
+                "{name}"
+            );
+        }
+        let checkout = TempCheckout::new();
+        let mut changed = BILLING_BYTES.to_vec();
+        changed.push(b' ');
+        checkout.workflow(BILLING_WORKFLOW, &changed);
         assert_eq!(
             validate_workflows(&checkout.0),
             Err("active workflow present")
@@ -347,7 +384,8 @@ mod tests {
         fs::create_dir_all(&workflows).unwrap();
         let file = checkout.0.join("known-bytes");
         fs::write(&file, RELEASE_BYTES).unwrap();
-        symlink(file, workflows.join(RELEASE_WORKFLOW)).unwrap();
+        symlink(&file, workflows.join(RELEASE_WORKFLOW)).unwrap();
+        symlink(file, workflows.join(BILLING_WORKFLOW)).unwrap();
         assert_eq!(
             validate_workflows(&checkout.0),
             Err("workflow symlink not allowed")
