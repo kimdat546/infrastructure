@@ -1,6 +1,31 @@
 # Active session handoff — Infrastructure
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## M2 · live Billing check blocked (2026-12-19 ICT)
+
+The owner reports the Billing read-once patch applied cleanly on PR #3.
+Cargo tests, inventory validation and the summary-check fixture passed.
+The first fmt check failed; the owner pushed [9b2f68c](https://github.com/kimdat546/infrastructure/commit/9b2f68c1e6434421e5f1956d47c88f3b32eb6e41)
+(`Apply rustfmt after billing read-once check`) as a formatting follow-up.
+
+The owner created `ops/billing-read-once` and ran [Actions run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) once.
+The Rust build completed, the credential remained masked, and the sanitized
+result and exit code were:
+
+```json
+{"status":"denied","scope":null,"month":"2026-12","sku_count":null,"zero_net_present":null}
+```
+
+Exit 2. The [Rust summary check](https://github.com/kimdat546/infrastructure/blob/9b2f68c1e6434421e5f1956d47c88f3b32eb6e41/crates/infra-finops-json/src/wire.rs#L147-L151) maps HTTP 401 or 403 to this same status;
+the sanitized result does not distinguish them or establish why access was
+denied. **Live Billing is not accepted.** The owner handles credential
+remediation; no verified Billing evidence or runtime source is available
+and the private dashboard stays Unknown. Keep the existing ops branch
+unchanged, overriding the older runbook cleanup instruction for this run.
+No retry, rerun, branch recreation, deletion, secret access, or trial
+action. Continue unrelated offline milestones. M2's staging waiver stays
+in place; source activation and deploy are still separate approval decisions.
+
 ## FinOps · offline checkpoint closed
 
 Owner-reported Mac evidence (local commits, not a production release):
@@ -91,7 +116,11 @@ not real Billing or release acceptance. The seven-day trial is out of scope.
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).
 2. **Require a fixture-only acceptance plan first.** Verify server-side rejection before sending billing bytes for wrong owner, missing binding or wrong month, and for expired sessions. The response must be private/no-store; never put the report in static bundles, browser storage, URLs, logs or public artifacts. Use only synthetic records to verify the optional view, the legacy inventory response, the fresh/stale timestamp label, a genuine zero versus Unknown, minute versus gigabyte-hour quantities, and that denied or invalid evidence never falls back to demo or detail totals.
-3. **Separate authorization for any real read.** The owner chose the [temporary branch GitHub Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md), not a workstation read. When separately approved for an exact reviewed SHA, the owner personally pushes it once to create the absent `ops/billing-read-once` branch (personal account, UTC month `2026-12`), waits for the sanitized result, then removes the branch. It uses the existing read-only secret in the final step only and makes at most one summary GET (10 seconds, streaming 1 MiB). No writes, artifacts, retries, branch recreation, default-branch merge or real request in this preparation. Updates, deletions and reruns do not pass the gates; concurrency only prevents overlap. A missing or denied result remains Unknown.
+3. **Real read blocked after the single approved attempt.** The
+   [GitHub Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md) ran once
+   and returned `denied`. Keep the existing ops branch and do not retry.
+   Wait for owner remediation; any future bounded read requires a new explicit
+   decision and does not automatically authorize a branch change or run.
 4. **Decision and rollback gate.** A passing read is evidence only. Seek separate acceptance for any bridge code/config or deployment, including rollback to the existing inventory-only response with no optional summary. If the evidence or scope fails, hold at Unknown without production changes. Never use this path to rerun, backfill, extend or replace the seven-day trial.
 
 ### M2 direct private release plan (not executed)

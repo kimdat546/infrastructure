@@ -1,6 +1,13 @@
 # One personal GitHub Billing check via a temporary branch
 
-Status: prepared for review on top of PR #3 head `1aa7c5f`. No branch
+**Current status (2026-12-19 ICT): blocked; the single approved run is spent.**
+The owner reports [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506)
+returned `denied`. Keep the existing `ops/billing-read-once` branch unchanged.
+Do not delete, update or recreate it, rerun the job, retry the read, or access
+the secret. The procedure below is historical, not an instruction to run or
+perform its old cleanup step. See the [current handoff](../SESSION_HANDOFF.md).
+
+Historical preparation status: prepared for review on top of PR #3 head `1aa7c5f`. No branch
 creation, Actions run, Billing request, secret read, provider change or
 deployment was performed. This replaces the proposed workstation read,
 not the separate direct private release plan in [ROADMAP](../ROADMAP.md).

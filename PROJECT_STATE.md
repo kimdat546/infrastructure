@@ -1,19 +1,36 @@
 # Infrastructure — current state
-**2026-12-18 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
+**2026-12-19 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
-## FinOps monthly summary · offline acceptance, owner-reported on Mac
+## M2 FinOps · offline accepted; real Billing read blocked
+
+**2026-12-19 ICT, owner-reported.** The Billing read-once patch applied
+cleanly. Cargo tests, inventory validation and the summary-check fixture
+passed. Initial fmt failed; the owner pushed the format-only [9b2f68c](https://github.com/kimdat546/infrastructure/commit/9b2f68c1e6434421e5f1956d47c88f3b32eb6e41)
+follow-up to PR #3. The single owner-triggered [Actions run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) on
+`ops/billing-read-once` built successfully, kept the credential masked
+and exited 2: status `denied`, month `2026-12`, and null scope, SKU count,
+and zero-net presence. Both HTTP 401 and 403 map to that status; the specific
+status and cause are not established by the sanitized result.
+
+**Live Billing is incomplete, blocked on owner credential remediation.**
+Monthly Billing stays Unknown. Keep the ops branch unchanged; do not
+rerun, retry, inspect the secret, or touch the seven-day trial. No separate
+staging for M2; deploying or enabling a real runtime source still requires
+approval. See the [handoff](SESSION_HANDOFF.md#m2--live-billing-check-blocked-2026-12-19-ict).
+
+### Local acceptance evidence
 
 The scope-checked monthly projection and private FinOps panel are accepted offline. On Mac the owner reported the hotfix `616d5d6` applied cleanly, Cargo crate tests and the inventory CLI passed, then a format-only `cargo fmt --all` commit `4f01c08` with Rust tests still passing. Node 8/8, demo preparation, Svelte check (0 errors), both local builds and Playwright demo 4/4 plus private 5/5 passed. This is local evidence, not a production release.
 
-The current deployed bridge still has no optional GitHub monthly evidence; an unconnected view shows Unknown. Existing inventory and detail totals are unchanged, and currency, invoices, quota and repository costs are not inferred. Next: review the owner-bound, no-store bridge contract and synthetic verification plan. Any bounded live comparison or deployment needs separate approval. See the [review-only handoff](SESSION_HANDOFF.md#next-checkpoint--bridgelive-comparison-review-only). No live comparison, remote write or trial change follows from local acceptance.
+The current deployed bridge still has no optional GitHub monthly evidence; an unconnected view shows Unknown. Existing inventory and detail totals are unchanged, and currency, invoices, quota and repository costs are not inferred. The owner-bound, no-store bridge contract has synthetic coverage, not a live data source. Neither a successful local run nor the denied Actions check authorizes runtime wiring, deployment, or trial changes.
 
 M2 synthetic bridge: local Node 24 passed 7 signed HTTP/Access cases and 8
 dashboard decoder cases from PR #2 base `74d0d1b`. The exact owner/FinOps v6
 request may receive an allowlisted, no-store projection from an in-process
 test injection; wrong or missing scope withholds billing. The repository's
 default Worker passes no injection, and the deployed bridge remains unchanged.
-Generated Wasm/Workerd/Chromium checks remain pending on a prepared Mac.
-No actual billing or hosted changes were made.
+This was an early Node-only checkpoint; the subsequent Mac run below
+exercised Wasm/Workerd/Chromium locally.
 
 M2 QA reproducibility follow-up: owner-reported Mac native origin and
 eight Workerd routes passed before this patch with a separately prepared
@@ -23,16 +40,17 @@ receiver checks separate from Linux VPS sampling; the Linux native gate is
 still mandatory on Linux. Node refresh preflight can import the pure
 inventory decoder without the browser transport. Local Node: 32 passed with
 one real Rust/Wasm adapter test excluded for missing artifacts. The changed
-full suite needs rerun; no hosted or production state changed.
+suite was subsequently run on the prepared Mac; no production state
+changed.
 
 M2 positive browser smoke was accepted locally by the owner on Mac at
 `04e9e72`: the Rust fixture, signed Workerd, private Chromium FinOps and denied
 refresh passed; sync fixture tests 15/15 and rustfmt also passed. Subsequent
 defensive changes recheck the session before returning any private read and
 validate HTTPS origins in the external QA lock metadata. Node 24: 19 passed;
-full edge rerun on the prepared Mac is pending for these changes. Static lock
+the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
-deployed bridge is unchanged; no real billing read or staging was performed.
+deployed bridge is unchanged.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

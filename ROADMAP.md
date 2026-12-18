@@ -1,5 +1,5 @@
 # Infrastructure — master roadmap
-**2026-12-18 ICT | Canonical scope, priority and acceptance gates.** See [PROJECT_STATE.md](PROJECT_STATE.md) for evidence and [SESSION_HANDOFF.md](SESSION_HANDOFF.md) for next actions.
+**2026-12-19 ICT | Canonical scope, priority and acceptance gates.** See [PROJECT_STATE.md](PROJECT_STATE.md) for evidence and [SESSION_HANDOFF.md](SESSION_HANDOFF.md) for next actions.
 
 ## Mission
 Personal Infrastructure Control Center for the owner and AI coding agents: discover and monitor existing resources; choose safe, cost-effective compute; build, test, deploy, verify and recover projects; preserve technical context across sessions. Target USD 0 incremental cash spend, never infer actual zero from missing data. Reuse available tools first. Rust-first and TypeScript are required architecture, not substitutes for a working product.
@@ -68,10 +68,13 @@ releases or authorize a Billing read, Billing activation, or deployment.
   checks no-store, no unexpected harness egress, and absence of tested
   fixture markers in the generated release modules. This does not certify
   an actual Access session or data isolation on a remote target.
-- [ ] **Real read-only FinOps evidence.** GitHub monthly billing from the
-  allowed source has not been revalidated for this M2 integration. A missing
-  or mismatched binding must leave billing Unknown, not fall back to
-  synthetic data, estimate a bill, or declare quota/spending guard verified.
+- [ ] **Real read-only FinOps evidence (blocked: credential denied).** The
+  owner reports the one approved GitHub check, [Actions run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506),
+  built successfully but returned `denied` for UTC `2026-12` and exited 2.
+  No account scope, SKU count or zero-net observation was verified. Root cause
+  has not been established; wait for the owner to resolve the credential
+  before reconsidering any separately approved read. Billing stays Unknown;
+  do not substitute synthetic data, estimate a bill, or claim quota verified.
 - [ ] **Direct private release acceptance and recovery.** Pin and verify the
   exact candidate and three release modules; resolve dependency/security and
   compatibility findings and establish the known-good inventory-only Worker
@@ -82,18 +85,17 @@ releases or authorize a Billing read, Billing activation, or deployment.
 
 ### Separate approval gates (not authorization)
 
-1. **Real Billing read.** Approve the exact reviewed commit, personal
-   account, UTC month (currently `2026-12`) and expected no cash spend,
-   separately from any deployment. Per the owner's choice, the owner
-   personally creates the absent `ops/billing-read-once` branch with that
-   commit once, then removes it after the result. The
-   [push-only Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md) uses
-   the existing scoped secret for one summary GET (10 seconds, 1 MiB),
-   never the combined detail/summary collector. Keep raw billing private;
-   only sanitized verification status is emitted. Later pushes, deletion
-   and GitHub reruns do not pass the job guards. Do not recreate the branch;
-   concurrency is not a lifetime guarantee. Stop on denial, invalid scope,
-   ambiguous evidence or unclear cost. No default-branch merge is implied.
+1. **Real Billing read (blocked; original approval consumed).** The owner
+   already used the single approved personal summary GET via the
+   [branch-only Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md).
+   Keep `ops/billing-read-once` as-is, overriding the older runbook cleanup
+   step for this run. Do not update, delete or recreate the branch, dispatch
+   or re-run the workflow, retry the request, or access the secret. A future
+   read would require owner remediation and fresh approval for the exact
+   reviewed revision, personal scope, UTC month and expected zero incremental
+   spend. Preserve one summary GET, 10 seconds, 1 MiB, no retries, and
+   sanitized status only. There is no authorization to activate a runtime
+   Billing source, merge to the default branch or deploy.
 2. **Direct private deployment and recovery.** Obtain explicit approval for
    the immutable candidate, artifact digests, existing private target,
    permitted runtime source (if any), expected cost, checks and stop/rollback
