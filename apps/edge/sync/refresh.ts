@@ -137,7 +137,7 @@ export async function refresh(host:Bridge){
 
 // Runs only inside the authenticated Cloudflare host, after the reviewed preflight.
 // An ambiguous write is never retried. No arbitrary SQL or user-selected resource.
-export async function appendVerified(request:Request,account:string,expectedDatabase:string,record:RecordData){
+export async function appendVerified(request:Request,account:string,expectedDatabase:string,record:RecordData,slot?:{start:number;end:number}){
   if(!/^[a-f0-9-]{36}$/.test(expectedDatabase)) throw Error('Database identity');
   const base='/accounts/'+account;
   const path=base+'/d1/database/'+expectedDatabase;
@@ -160,10 +160,15 @@ export async function appendVerified(request:Request,account:string,expectedData
        row[0]===t-t%86400-(30-i)*86400 && row[1]>=row[2] &&
        row.slice(1).every(v=>Number.isSafeInteger(v)&&v>=0&&v<=2147483647)))
     throw Error('Invalid record');
+  if(slot && (!Number.isSafeInteger(slot.start) || !Number.isSafeInteger(slot.end) ||
+     t<slot.start || now>=slot.end || slot.end-slot.start>3600)) throw Error('Outside the scheduled window');
   const inventory=JSON.stringify(record.inventory);
   const days=JSON.stringify(record.days);
-  const write=await query('INSERT INTO observations (observed, inventory, days) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM observations WHERE observed >= ?1);',
-    [String(t),inventory,days]);
+  const params=[String(t),inventory,days];
+  const insert='INSERT INTO observations (observed, inventory, days) SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM observations WHERE observed >= ';
+  const write=slot
+    ?await query(insert+'?4);',[...params,String(slot.start)])
+    :await query(insert+'?1);',params);
   const row=(await query('SELECT observed, inventory, days FROM observations ORDER BY observed DESC LIMIT 1')).results[0];
   return {inserted:write.meta.changes===1,matched:row?.observed===t && row.inventory===inventory && row.days===days};
 }
@@ -173,11 +178,18 @@ type Host=Pick<Bridge,'owner'|'team'|'call'|'validate'>&{
   // Accept the two reviewed Cloudflare function bodies only, bound to the selected account.
   execute:(source:string)=>Promise<any>;
   database?:string;
+  slot?:{start:number;end:number};
 };
 
 // Compile to ES2022 (no downlevel helpers). Serialize only reviewed local functions.
 // Connector arguments are JSON data. No secrets are read or forwarded between providers.
 export function syncOnce(host:Host){
+  if(host.slot){
+    const {start,end}=host.slot;
+    const now=Math.floor(Date.now()/1000);
+    if(!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+       now<start || now>=end || end-start>3600) throw Error('Outside the scheduled window');
+  }
   const cloudCall=(fn:typeof collectCloud|typeof appendVerified,args:unknown[])=>{
     const source='async()=>('+fn.toString()+')(arg=>cloudflare.request(arg),accountId,...'+JSON.stringify(args)+')';
     return host.execute(source);
@@ -185,6 +197,6 @@ export function syncOnce(host:Host){
   return refresh({
     owner:host.owner,team:host.team,call:host.call,validate:host.validate,
     cloud:t=>cloudCall(collectCloud,[t,host.queries]),
-    append:host.database===undefined?undefined:record=>cloudCall(appendVerified,[host.database,record])
+    append:host.database===undefined?undefined:record=>cloudCall(appendVerified,[host.database,record,...(host.slot?[host.slot]:[])])
   });
 }
