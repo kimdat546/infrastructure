@@ -3,17 +3,17 @@
 
 ## 2026-12-18 ICT — Private dashboard
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [54b881c](https://github.com/kimdat546/infrastructure/commit/54b881c75b343520ae4550b752d3fef433ec8bd6). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto and the private SvelteKit build. No VPS or Tunnel is required.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [bfc7f40](https://github.com/kimdat546/infrastructure/commit/bfc7f402e1bc0a2ed0dd1526396ec858ef9ebbfe). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto, one D1 read per authenticated dashboard API request and the private SvelteKit build. No VPS or Tunnel is required.
 
-The owner confirmed sign-in on the original release. After the update we verified the dedicated one-owner OTP policy, 15-minute sessions, disabled workers.dev and previews, all three deployed module hashes, 12 of 12 redirects to Access and HTTP 200 for its login form. Signed local tests used fixtures. No owner session was replayed against this revision.
+The owner confirmed sign-in on the original release. On this revision, verified the exact hostname, single-owner OTP policy, 15-minute sessions, disabled workers.dev and previews, dedicated D1 binding, one active version at 100% and SHA-256 of all three modules. All 12 anonymous HTTPS probes redirected to Access. The login page returned 200. Authenticated browser checks used local signed fixtures.
 
-[fa47647](https://github.com/kimdat546/infrastructure/commit/fa47647a322bb4b5cd68d2160e6e82899bdd64b8) added GitHub repository totals, Vercel production deployment outcomes and billing API availability. The current version adds estimated UTC-day Workers traffic for the account and dashboard. All figures come from a dated private snapshot. Refresh reloads the same sample until an operator replaces it. Data becomes stale at 24 hours. Invoices, eligible credit and remaining quota are unknown.
+Overview, Compute and FinOps chart 7 or 30 complete UTC days of account Workers estimates, with week-over-week comparison, metric selector and daily table. The current partial day remains separate. A dedicated D1 database holds private aggregate observations. The Rust adapter validates the provider snapshot and daily GraphQL rows. The first observation was inserted and read back exactly. Refresh reloads the latest stored observation without redeploying. No background sync. Stale after 24 hours. Actual spend, quota and eligible credit remain unknown.
 
-Local checks passed for 96 Rust tests, 7 TypeScript tests, both SvelteKit builds, Svelte check, 4 demo and 3 mocked private Chromium cases, signed loopback and workerd tests across all eight routes. Snapshot preflight accepted two valid fixtures and the private sample, and rejected seven invalid cases. No new CI run. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
+Passed 101 Rust tests, fmt, Clippy, Wasm build, 7 TypeScript tests, both SvelteKit builds, Svelte check, 4 demo and 3 private browser cases, signed native and workerd suites across all eight routes. Local D1 tests include empty, duplicate, stale and malformed inputs. Verified the stored aggregate with signed local Chromium on all three chart screens. No new CI workflow. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
 
-Next for M2, make the read-only refresh reproducible with reviewed Rust adapters and verify account and billing period before reporting costs. Complete access-denial, accessibility and dependency reviews. Keep private machines disconnected and job execution, schedules, Docker and MCP changes paused. Target USD 0 incremental spend.
+Next for M2, automate the collection step with scoped read-only credentials only after access and cost checks. Verify account, billing period and quota before reporting amounts or enabling alerts. Complete access-denial and accessibility reviews. Keep scheduled jobs, private machines, Docker and MCP execution paused. Target USD 0 incremental spend.
 
-npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
+At the baseline review, npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
 
 ## Prior milestones
 
