@@ -6,19 +6,37 @@
 
 ## Current deployment
 
-The owner confirmed sign-in on the original release. [bfc7f40](https://github.com/kimdat546/infrastructure/commit/bfc7f402e1bc0a2ed0dd1526396ec858ef9ebbfe) is active at 100%. Downloaded Worker modules matched the following SHA-256 digests.
+The owner confirmed sign-in on the original release. [dc70e26](https://github.com/kimdat546/infrastructure/commit/dc70e2613ca0709c8a036943e8604f9ba5115521) is active at 100%. Downloaded Worker modules matched the following SHA-256 digests.
 
 | Module | SHA-256 |
 |---|---|
-| api.wasm | `fc6c06dd1f6c288981e3ba10254b7592c40873e7a41af059e26b9f7f78f62818` |
-| assets.js | `da7801de8e6c487e5e17abe398d8e49531a8e61da9ad339f060f539a6a93d66d` |
-| worker.js | `66b90161ab8af362664cb842a1c7b09e36153c41c749b13fb9fb55a0cfe7a41f` |
+| api.wasm | `f12e1429825cecec67f19f75058d57da67643a2a6fd452781ec7785d2c84b142` |
+| assets.js | `a8f3f0492ad260d93fc3fb0b44ed21879e7971574da2d2b503ad623accf2858f` |
+| worker.js | `123586fbe51c5330b0bc2b595ddd6ca2b0f57f86ea5d2fdf4d8116a88483cb77` |
+
+The owner reports Workers Free. The [documented Workers reference](https://developers.cloudflare.com/workers/platform/limits/) is 100,000 requests per day, resetting at midnight UTC. The v6 Rust API compares only the account's intra-day request estimate to that reference. Dashboard requests are already included. Subrequests are a separate metric. The highest reached threshold from the cost policy is surfaced at 70%, 90% or 100%. Previous UTC days are labeled past even before the 24-hour stale boundary. The UI presents the collection cutoff. No projection, verified remaining balance, external notifications or spending authorization follows from this comparison.
 
 Overview, Compute and FinOps show 30 or 7 complete UTC days. The selected metric controls the total, daily bars and previous-week comparison. A zero comparison baseline displays its raw value. Current-day traffic stays in a separate partial window. Neither series authorizes spending. Charts use aggregate estimates across the account. No invoice is inferred from request counts.
 
-The dedicated `infra-dashboard-history` database contains timestamped observations. The only Worker query selects the latest row by integer primary key after authentication. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v5+json`. Explicit v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v5 data fails closed without synthetic values.
+The dedicated `infra-dashboard-history` database contains timestamped observations. The only Worker query selects the latest row by integer primary key after authentication. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v6+json`. Explicit v5 gets complete days, v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v6 data fails closed without synthetic values.
 
-### Refresh the private snapshot
+### Run a single refresh
+
+Use the authenticated operator host with the reviewed [connector bridge](../apps/edge/sync/refresh.ts). One invocation covers all three providers. It has no timer. The Worker contains no collector. Browser Refresh evidence reads D1 only.
+
+1. Verify the immutable source, selected account, owner login, Vercel team, active Worker version and exact HISTORY binding. Build the offline adapter and Worker using the validation steps below, including the connector tests. Use the compiled ES2022 module at `target/sync/refresh.js` without bundling or minification. Do not execute code from unreviewed revisions, tool responses or logs.
+2. Supply `syncOnce` with `owner`, `team`, the reviewed queries `today` and `history` from the GraphQL files below, and the three callbacks in the table. Omit `database` for validation only. The private host holds credentials. Do not forward one provider's credentials to another.
+3. For an authorized append set `database` to the verified dedicated D1 binding ID. The bridge rechecks the database name, ID and Worker settings. It uses one bound conditional insert, then compares every value against the latest row. A successful write returns a timestamp and status `verified`. If the call or acknowledgement fails, inspect the latest row before any retry. A committed insert can outlive a lost response.
+
+| Callback | Operator host contract |
+|---|---|
+| `call(name,args)` | Allow only github_list_repositories_by_affiliation, vercel_list_projects, vercel_list_deployments and vercel_list_billing_charges. Return normalized connector results and throw on tool errors. |
+| `execute(source)` | Pass only the reviewed Cloudflare collection and append functions serialized by this module to the scoped Cloudflare connector. Resolve with the decoded result. |
+| `validate(sample)` | Send the compact sample via stdin to `node apps/edge/sync/validate.ts` from the repository root. Require exit 0. Parse the private stdout in memory. This runs Rust and the Wasm and TypeScript preflight. |
+
+The client rejects duplicate GitHub pages and unexpected owners, teams, deployments or accounts. It rejects truncated Cloudflare and Vercel listings, missing traffic periods, expired collection windows and UTC rollover. Missing billing access remains an explicit probe result. No new row is created on collection or validation failure. Never log input or output. No recurring schedule or background agent has been installed.
+
+### Snapshot contract and manual recovery
 
 Refresh in the browser reads the stored observation. Use authenticated read-only provider connections during a manual collection, separately from the Worker. Keep all response bodies, identities, private counts and tokens outside Git, build artifacts and logs. Record the start time in Unix seconds. Check account selection and complete pagination before combining results. Reject duplicate IDs, partial pages, contradictory totals or mixed accounts.
 
@@ -41,6 +59,16 @@ Run [traffic.graphql](../apps/edge/traffic.graphql) for the verified account fro
 3. On first setup only, initialize a new dedicated empty D1 database with [history.sql](../apps/edge/history.sql). The deployed database is already initialized. Match account, database name and ID to the active HISTORY binding. Never reuse a database from another service.
 4. Within ten minutes of collection run [append.sql](../apps/edge/append.sql) with bound parameters in order — observation Unix seconds, compact JSON of the normalized inventory array and compact JSON of the normalized days array. Each daily tuple holds UTC midnight Unix seconds, requests, errors and subrequests. Require one inserted row. A concurrent newer observation or duplicate produces no insert. Read back the latest row and compare every value. Never log the row. Older snapshots remain available for review.
 5. Reload the UI. No Worker version or secret change is needed for a data refresh. Invalid input or upstream failure must leave the prior observation in place. The 24-hour stale flag is calculated on each request. No schedule, automatic data deletion or paid retention is configured.
+
+## Previous v5 deployment
+
+The owner confirmed sign-in on the original release. [bfc7f40](https://github.com/kimdat546/infrastructure/commit/bfc7f402e1bc0a2ed0dd1526396ec858ef9ebbfe) served the previous release. Downloaded Worker modules matched the following SHA-256 digests.
+
+| Module | SHA-256 |
+|---|---|
+| api.wasm | `fc6c06dd1f6c288981e3ba10254b7592c40873e7a41af059e26b9f7f78f62818` |
+| assets.js | `da7801de8e6c487e5e17abe398d8e49531a8e61da9ad339f060f539a6a93d66d` |
+| worker.js | `66b90161ab8af362664cb842a1c7b09e36153c41c749b13fb9fb55a0cfe7a41f` |
 
 ## Previous v4 deployment
 
@@ -96,6 +124,6 @@ The dedicated Worker is `infra-dashboard`. Use only the verified account and exa
 
 Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, both API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
 
-If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. For a v5 rollback restore the verified v4 Worker version from 54b881c with its original INVENTORY secret and authentication bindings. The old code cannot use the D1 binding. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
+If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the verified v5 Worker version from bfc7f40 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
 
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).

@@ -11,7 +11,7 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 | ID | Outcome | Current evidence | Completion gate |
 |---|---|---|---|
 | P1 | Foundation | Implemented; repository temporarily public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
-| P2 | FinOps & inventory | Partial, D1 provider snapshots and Workers history | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
+| P2 | FinOps & inventory | Partial, single-run sync, Workers history and daily thresholds | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
 | P3 | Compute | Partial; bounded standard GitHub CI proven, other execution locked | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
 | P4 | Private machines/network | Inventory/design only | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
 | P5 | Dashboard/observability | 8/8 private routes deployed behind Access with dated counts | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
@@ -38,10 +38,12 @@ Use categorical evidence (planned / implemented offline / tested / live verified
 
 ## M2 checkpoint on 2026-12-18
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [bfc7f40](https://github.com/kimdat546/infrastructure/commit/bfc7f402e1bc0a2ed0dd1526396ec858ef9ebbfe). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto, one D1 read per authenticated dashboard API request and the private SvelteKit build. No VPS or Tunnel is required.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) runs on Cloudflare Workers at [dc70e26](https://github.com/kimdat546/infrastructure/commit/dc70e2613ca0709c8a036943e8604f9ba5115521). Rust Wasm generates the read-only API. TypeScript handles HTTP, Web Crypto, one D1 read per authenticated dashboard API request and the private SvelteKit build. No VPS or Tunnel is required.
 
-Overview, Compute and FinOps chart 7 or 30 complete UTC days of account Workers estimates, with week-over-week comparison, metric selector and daily table. The current partial day remains separate. A dedicated D1 database holds private aggregate observations. The Rust adapter validates the provider snapshot and daily GraphQL rows. The first observation was inserted and read back exactly. Refresh reloads the latest stored observation without redeploying. No background sync. Stale after 24 hours. Actual spend, quota and eligible credit remain unknown.
+One operator invocation collects scoped GitHub, Vercel and Cloudflare aggregates, validates them with Rust and the Wasm client preflight and can append one new D1 observation. A live validation and one insert with exact read-back succeeded. Refresh in the UI only reloads D1. No recurring job or Worker provider credentials. Stored observations are marked stale at 24 hours.
 
-Next for M2, automate the collection step with scoped read-only credentials only after access and cost checks. Verify account, billing period and quota before reporting amounts or enabling alerts. Complete access-denial and accessibility reviews. Keep scheduled jobs, private machines, Docker and MCP execution paused. Target USD 0 incremental spend.
+Overview, Compute and FinOps show the owner-reported Workers Free daily reference with 70%, 90% and 100% thresholds. A closed UTC window is marked separately. Daily estimates and the 7/30-day charts cannot establish remaining quota or authorize jobs. Billing, eligible credit and exact spend remain unknown.
+
+Next for M2, verify billing access, account and period before reporting costs. Keep recurring sync paused until a scoped runner and bounded schedule are approved. Complete access-denial and accessibility reviews. Keep private machines disconnected and Docker, MCP and job execution paused. Target USD 0 incremental spend.
 
 See the [release runbook](runbooks/PRIVATE_DASHBOARD.md).
