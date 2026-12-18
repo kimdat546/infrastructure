@@ -420,3 +420,16 @@ schema, dashboard, policies and seven-day trial are unchanged. Direct Rust
 checks passed (54 core unit, including 7 new, and 3 parity); workspace rustfmt
 passed. The locked offline CLI and its process tests could not start without
 cached `ring`. See the [M4 read-only runbook](runbooks/M4_PRIVATE_READ_ONLY.md).
+
+### 2026-12-19 · M4 offline acceptance and M5 release evidence
+
+The owner reported the prepared Mac M4 fixture and CLI, core 57/57,
+infra-finops-json 54/54, inventory validation and formatting passed at PR #3
+`bb2d9a8`. Record the offline acceptance, not a live connection.
+
+M5 starts with a fixed fixture checking candidate and rollback module roles,
+scope and SHA-256 pins against inert bytes. It confers neither staging nor
+deployment or recovery authority. Direct Rust checks passed (59 core unit,
+including 5 M5, and 3 parity); 6 fixture hashes were independently checked
+and workspace rustfmt passed. Locked offline CLI/process checks could not
+start without cached `ring`. See [M5 release evidence](runbooks/M5_RELEASE_EVIDENCE.md).
