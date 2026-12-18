@@ -53,3 +53,6 @@ Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-basel
 - Live Rust HTTP/TLS/timeout/streaming validation and expanded boundary/security parity; authenticated API, secret handling, account/window checks.
 - Quota/spending, deployment, private-network and job authorization gates remain enforced; no execution permission from demo or passing tests.
 - Public-repository history and previous token revocation review; no new private reports while public.
+
+## Agent release signing · 2026-12-18 ICT
+Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.

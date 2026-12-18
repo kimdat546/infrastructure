@@ -14,3 +14,6 @@
 - 2026-12-18 owner direction favors running both frontend and Rust backend on Cloudflare. Dedicated infra.hypercoding.dev uses Workers, Rust Wasm, TypeScript and owner-only OTP Access. Tunnel is reserved for potential private integrations. Preserve apex, wildcard and unrelated services. See runbooks/PRIVATE_DASHBOARD.md.
 
 - 2026-12-18 owner direction: prioritize Audit Log and signed automatic Agent updates with rollback before permanent ThinkPad installation. Keep broader multi-AI features deferred. Keep VPS separate pending pilot evidence.
+
+## Agent release signing · 2026-12-18 ICT
+Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.
