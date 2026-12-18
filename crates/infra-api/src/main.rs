@@ -1,4 +1,6 @@
-//! Native loopback-only read-only dashboard API candidate. No provider calls.
+//! Native loopback-only read-only dashboard API with optional trusted Access key refresh.
+mod keys;
+use keys::KeyStore;
 mod static_assets;
 use axum::{
     Json, Router,
@@ -10,7 +12,6 @@ use infra_finops_json::mcp_auth::{self, Config, Mode};
 use serde_json::{Value, json};
 use static_assets::StaticAssets;
 use std::{
-    io::Read,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -22,8 +23,7 @@ struct Settings {
     issuer: String,
     audience: String,
     owner: String,
-    jwks: Value,
-    key_expiry: u64,
+    keys: Arc<KeyStore>,
     assets: StaticAssets,
 }
 
@@ -72,15 +72,15 @@ fn handle(s: &Settings, req: &Request, clock: u64) -> Response {
     {
         return error(StatusCode::FORBIDDEN, "forbidden");
     }
-    if s.key_expiry <= clock {
+    let Some(jwks) = s.keys.current(clock) else {
         return error(StatusCode::SERVICE_UNAVAILABLE, "verification_unavailable");
-    }
+    };
     let cfg = Config {
         mode: Mode::Access,
         issuer: &s.issuer,
         audience: &s.audience,
         owner: &s.owner,
-        jwks: &s.jwks,
+        jwks: &jwks,
     };
     if mcp_auth::verify(single(headers, "cf-access-jwt-assertion"), &cfg, clock).is_err() {
         return error(StatusCode::UNAUTHORIZED, "unauthorized");
@@ -127,42 +127,17 @@ fn load() -> Option<Settings> {
     {
         return None;
     }
-    // Operator-supplied trusted public JWKS only. No network or automatic refresh yet.
-    let path = std::env::var_os("INFRA_ACCESS_JWKS_FILE")?;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .ok()?
-        .take(65_537)
-        .read_to_end(&mut bytes)
-        .ok()?;
-    if bytes.len() > 65_536 {
-        return None;
-    }
-    let key_expiry = std::env::var("INFRA_ACCESS_JWKS_EXPIRES_UNIX")
-        .ok()?
-        .parse::<u64>()
-        .ok()?;
-    let clock = now()?;
-    if key_expiry <= clock || key_expiry - clock > 3600 {
-        return None;
-    }
-    let jwks = mcp_auth::load_access_jwks(&issuer, |_| {
-        Some(mcp_auth::JwksReply {
-            status: 200,
-            redirected: false,
-            body: bytes,
-        })
-    })?;
+    let keys = Arc::new(KeyStore::load(&issuer)?);
     let assets = match std::env::var_os("INFRA_PRIVATE_ASSETS_DIR") {
         Some(path) => StaticAssets::load(std::path::Path::new(&path))?,
         None => StaticAssets::default(),
     };
+    keys.start(issuer.clone())?;
     Some(Settings {
         issuer,
         audience,
         owner,
-        jwks,
-        key_expiry,
+        keys,
         assets,
     })
 }
@@ -209,8 +184,7 @@ mod tests {
                 issuer: "https://fixture.cloudflareaccess.com".into(),
                 audience: "a".repeat(64),
                 owner: "fixture@example.test".into(),
-                jwks: json!({"keys":[f["jwk"]]}),
-                key_expiry: 100100,
+                keys: Arc::new(KeyStore::new(json!({"keys":[f["jwk"]]}), 100000, 100).unwrap()),
                 assets: StaticAssets::default(),
             },
             f["access"].as_str().unwrap().into(),

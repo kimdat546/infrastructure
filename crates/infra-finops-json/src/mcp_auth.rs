@@ -283,6 +283,31 @@ pub fn verify<'a>(
     Ok(VerifiedIdentity { owner: c.owner })
 }
 
+/// Screen the whole incoming set before replacing a working key snapshot.
+pub fn valid_access_key_set(jwks: &Value) -> bool {
+    let Some(list) = keys(jwks) else { return false };
+    let mut ids = std::collections::BTreeSet::new();
+    list.iter().all(|k| {
+        safe_value(&k["kid"])
+            && ids.insert(k["kid"].as_str())
+            && k["kty"] == "RSA"
+            && k["e"] == "AQAB"
+            && k.get("alg").is_none_or(|x| x == "RS256")
+            && k.get("use").is_none_or(|x| x == "sig")
+            && k.get("key_ops").is_none_or(|x| {
+                x.as_array()
+                    .is_some_and(|ops| ops.iter().any(|op| op == "verify"))
+            })
+            && k["n"]
+                .as_str()
+                .filter(|s| s.len() <= 1024)
+                .and_then(decode)
+                .is_some_and(|n| {
+                    (256..=768).contains(&n.len()) && n[0] != 0 && n[n.len() - 1] & 1 == 1
+                })
+    })
+}
+
 pub struct JwksReply {
     pub status: u16,
     pub redirected: bool,
