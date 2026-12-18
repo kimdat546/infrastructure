@@ -1,5 +1,5 @@
 # Active session handoff — Infrastructure
-**2026-12-18 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
+**2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## FinOps · offline checkpoint closed
 
@@ -79,16 +79,141 @@ defensive review. The review now rechecks the Access expiry after all private
 reads and requires HTTPS source metadata for the locked offline runner. Local
 Node tests passed (19); the updated full edge suite remains to be run on Mac.
 See the [defensive and dependency review](runbooks/PRIVATE_DASHBOARD.md#m2-defensive-and-dependency-review-offline).
-Static lock review did not establish advisory or installed-file status. Real
-comparison, private staging and deployment require separate owner approval;
-the seven-day trial is not part of this work.
+Static lock review did not establish advisory or installed-file status. At
+[1aa7c5f](https://github.com/kimdat546/infrastructure/commit/1aa7c5f75225188536d7e08c9a403ba3db741ed2)
+the owner later reported Mac runner and rustfmt checks passed and
+`validate_edge.sh` exited 0, including private Playwright 5/5, signed origin
+and session denial, eight default Worker routes, the complete synthetic
+FinOps smoke, and sync tests 15/15. This closes the offline evidence gate,
+not real Billing or release acceptance. The seven-day trial is out of scope.
 
 ### Next checkpoint · bridge/live comparison review only
 
 1. **Review the contract before implementation.** Source: the existing Rust collector's narrow `verified_monthly_summary` DTO, not raw billing rows. Proposed destination: the opt-in FinOps view on the existing authenticated `GET /api/v1/dashboard` bridge, not a new public endpoint. Keep plain inventory v6 and legacy detail totals unchanged. Draw the owner, personal GitHub login and expected UTC billing month from private, independent server configuration and verified Access context, not the request header, client or provider payload. Limit the display lease to the verified session expiry (at most 15 minutes).
 2. **Require a fixture-only acceptance plan first.** Verify server-side rejection before sending billing bytes for wrong owner, missing binding or wrong month, and for expired sessions. The response must be private/no-store; never put the report in static bundles, browser storage, URLs, logs or public artifacts. Use only synthetic records to verify the optional view, the legacy inventory response, the fresh/stale timestamp label, a genuine zero versus Unknown, minute versus gigabyte-hour quantities, and that denied or invalid evidence never falls back to demo or detail totals.
-3. **Separate authorization for any real read.** If fixture and privacy review pass, ask the owner to approve one bounded, read-only personal usage summary GET for the exact account and UTC month on a trusted owner workstation. Use scoped credentials, one attempt, a 10-second deadline and a 1 MiB body cap, with no retries or permission escalation. Compare the account, month, summary source, collection time, grouping and units, and the provider's separate gross, discounts and reported net against the narrow projection. Stop on denial, scope mismatch, stale/invalid/partial evidence or an ambiguous result; inspect the raw response only transiently and in private; report only sanitized status. Do not write to Git, D1, other storage or a production API as part of the comparison.
+3. **Separate authorization for any real read.** The owner chose the [temporary branch GitHub Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md), not a workstation read. When separately approved for an exact reviewed SHA, the owner personally pushes it once to create the absent `ops/billing-read-once` branch (personal account, UTC month `2026-12`), waits for the sanitized result, then removes the branch. It uses the existing read-only secret in the final step only and makes at most one summary GET (10 seconds, streaming 1 MiB). No writes, artifacts, retries, branch recreation, default-branch merge or real request in this preparation. Updates, deletions and reruns do not pass the gates; concurrency only prevents overlap. A missing or denied result remains Unknown.
 4. **Decision and rollback gate.** A passing read is evidence only. Seek separate acceptance for any bridge code/config or deployment, including rollback to the existing inventory-only response with no optional summary. If the evidence or scope fails, hold at Unknown without production changes. Never use this path to rerun, backfill, extend or replace the seven-day trial.
+
+### M2 direct private release plan (not executed)
+
+**2026-12-19 ICT, owner decision:** no separate Private staging gate for M2.
+Use the existing owner-only `infra.hypercoding.dev` dashboard, Worker
+`infra-dashboard`, only after separately approving the deployment and its
+recovery plan. The real Billing comparison remains a separate read-only
+approval. No permission to enable a production Billing source was granted.
+Other staging requirements are unchanged.
+
+1. **Choose the immutable source before asking for release approval.** Use
+   PR #3 `1aa7c5f75225188536d7e08c9a403ba3db741ed2` as the accepted offline
+   evidence baseline, not as a production-ready Billing source. The regular
+   Worker has no monthly Billing runtime source and shows Unknown for it.
+   For a Billing-enabled M2 release, first review and separately authorize
+   the runtime source/binding and bounded live comparison, then pin the full
+   SHA of the reviewed candidate carrying that integration. An explicitly
+   approved inventory-only release is different and does not close M2 live.
+2. **Build and prove the candidate offline.** In a clean detached checkout of
+   that full SHA, with the reviewed locked dependencies, prepared Miniflare 3
+   runner and Chromium, use the existing [local build and validation](runbooks/PRIVATE_DASHBOARD.md#reproduce-locally).
+   Run `bash scripts/validate_rust_offline.sh` and `bash scripts/validate_edge.sh`.
+   The edge script builds the private SvelteKit bundle and Rust/Wasm, then
+   runs `node apps/edge/bundle.ts` and `node apps/edge/build.ts` to emit
+   `target/edge/{worker.js,assets.js,api.wasm}`. Keep the local signed
+   auth/deny, browser, v6, smoke, formatting and fixture-exclusion results.
+   Hash those three files with `shasum -a 256` and pin their digests with the
+   source SHA; do not include a demo build or harness. Review advisories,
+   lock provenance and compatibility for that source. The seven-day trial
+   pins the approved raw v6 Wasm digest; as long as it may still be active,
+   require a byte-identical `api.wasm` against that digest, not just matching v6
+   schemas. Stop on mismatch or uncertainty; do not re-pin, run or change the
+   trial to accommodate a release.
+3. **Preflight the target and rollback before release approval.**
+   Follow the [dashboard runbook](runbooks/PRIVATE_DASHBOARD.md#deployment-acceptance-and-recovery).
+   Confirm the existing Worker/account, exact hostname, owner-only Access
+   and issuer, current compatibility date/flags, binding names/types and
+   resource identities (including HISTORY and MACHINES), without reading or
+   exporting secrets. Check both the live settings and reviewed release config:
+   `workers_dev: false` and `preview_urls: false`. Version URLs are independent
+   of workers.dev. No new bindings or resources in this release step; stop on
+   drift, unknown or incremental cash cost, enabled alternate URLs or failure to preserve
+   settings. Do not change settings to make preflight pass.
+   Record the active inventory-only version from `wrangler deployments status`
+   and confirm it with `wrangler versions list` / `wrangler versions view`
+   for the same Worker. Use the dashboard deployment history if it is not in
+   the recent list. Match the version to known-good release evidence and
+   raw module hashes (the runbook records Git source `b796167` and its module
+   digests; reverify rather than assume it is still active). Capture the
+   actual Cloudflare Worker Version ID as `ROLLBACK_VERSION`, not a Git SHA
+   or deployment ID. Stop if a compatible, verified inventory-only version
+   cannot be identified.
+4. **Validate packaging, then upload and promote only if approved.** No
+   Wrangler config or pin is tracked here. Use the already provisioned,
+   reviewed executable as `WRANGLER`; verify its version and flags with
+   local help. `RELEASE_CONFIG` is an explicit private config for the existing
+   Worker/account, not an auto-generated project. Set main to the built
+   `worker.js` and `base_dir` to the directory with the three reviewed modules.
+   Use `find_additional_modules: true` with narrow module rules for `assets.js`
+   (ESModule) and `api.wasm` (CompiledWasm). Preserve existing routes,
+   compatibility and bindings; `--keep-vars` does not replace checking bindings.
+   Keep config/output private.
+   When the preflight has been authorized, the first three commands below
+   retrieve version metadata; dry-run packages locally without upload. Verify
+   the reviewed CLI/config can dry-run without remote access. Compare raw
+   hashes and module list against step 2; reject altered or extra modules.
+   Use a new, empty private `DRY_RUN_DIR` outside the module directory.
+
+   ```sh
+   "$WRANGLER" deployments status --config "$RELEASE_CONFIG" --name infra-dashboard
+   "$WRANGLER" versions list --config "$RELEASE_CONFIG" --name infra-dashboard
+   "$WRANGLER" versions view "$ROLLBACK_VERSION" --config "$RELEASE_CONFIG" --name infra-dashboard
+   "$WRANGLER" versions upload --config "$RELEASE_CONFIG" --name infra-dashboard \
+     --no-bundle --strict --keep-vars --dry-run --outdir "$DRY_RUN_DIR"
+   ```
+
+   After separate deployment approval, upload creates a version without
+   routing traffic and is not a staging environment. Do not run
+   `triggers deploy`, create a preview/alias or override dates, routes or
+   bindings. Set `NEW_VERSION` to the Worker Version ID returned by the
+   upload, confirm it against the approved source, modules and settings,
+   then promote that one version to 100% on the current private dashboard.
+   Stop on warnings about remote changes; do not bypass prompts or force.
+
+   ```sh
+   "$WRANGLER" versions upload --config "$RELEASE_CONFIG" --name infra-dashboard \
+     --no-bundle --strict --keep-vars
+   # Set NEW_VERSION from the upload and verify before promoting.
+   "$WRANGLER" versions view "$NEW_VERSION" --config "$RELEASE_CONFIG" --name infra-dashboard
+   "$WRANGLER" versions deploy "$NEW_VERSION@100%" --config "$RELEASE_CONFIG" --name infra-dashboard
+   ```
+5. **Immediately post-check.** Confirm the intended version at 100%, matching
+   modules, unchanged exact route/Access and no alternate public origin.
+   Anonymous and non-owner sessions must be redirected or denied without
+   private content. In the owner's genuine session, open the private
+   dashboard; verify `private, no-store` on protected responses, a dated
+   inventory and plain v6 from `GET /api/v1/dashboard` with
+   `Accept: application/vnd.infra.inventory.v6+json` and no opt-in.
+   Compare v6 shape and behavior to the baseline without copying private
+   data. Separately check the exact `X-Infra-View: finops-v1` opt-in.
+   A denied refresh clears shown evidence. With an approved Billing source,
+   also verify that session expiry clears shown Billing values without using
+   browser storage or cache. Without that source, verify Billing stays
+   Unknown; the positive-to-denied Billing case remains the offline fixture
+   test. Never add a production fixture for the check. No credentials,
+   assertions or Billing values in reports.
+6. **On failure, roll back promptly under the approved recovery plan.** Stop
+   the rollout; do not omit the explicit Worker Version ID. Run
+   `"$WRANGLER" rollback "$ROLLBACK_VERSION" --config
+   "$RELEASE_CONFIG" --name infra-dashboard`. Confirm the chosen inventory-only
+   version at 100%, repeat owner/denial, no-store and v6 checks, and confirm
+   FinOps no longer returns the monthly wrapper. If rollback is unavailable
+   or cannot be verified, keep Access intact and escalate. Do not change DNS,
+   Access, D1 data/bindings, secrets, CI, or existing schedules to recover.
+
+See Cloudflare's [Wrangler Workers commands](https://developers.cloudflare.com/workers/wrangler/commands/workers/)
+and [rollbacks](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/),
+[configuration](https://developers.cloudflare.com/workers/wrangler/configuration/),
+and [Version URLs](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/).
+This is a plan only. No live probes, Billing calls, remote uploads, releases,
+rollback, push, merge, purchases, or seven-day trial actions were performed.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
@@ -102,7 +227,7 @@ Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside G
 - Vietnamese communication; repository continuity rather than assuming automatic memory.
 
 ## Resume and evidence
-- Active branch `phase-2/cloudflare-billing`, draft [PR #1](https://github.com/kimdat546/infrastructure/pull/1). Verify its current head. The repository is temporarily public, so keep private observations and credentials out of Git and builds.
+- M2 evidence is on review/m2-synthetic-bridge, PR #3. Earlier phase work used `phase-2/cloudflare-billing`, draft [PR #1](https://github.com/kimdat546/infrastructure/pull/1). Verify its current head. The repository is temporarily public, so keep private observations and credentials out of Git and builds.
 - [infra.hypercoding.dev](https://infra.hypercoding.dev) runs the private dashboard from [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) at 100% traffic. The existing Rust Wasm v6 API is byte-identical. The TypeScript bridge serves four additional owner-only GET paths. All three downloaded module hashes matched and all 16 anonymous HTTPS checks redirected to Access. The email form returned 200. Owner sign-in was confirmed on the original release. Authenticated tests for this revision used local signed fixtures.
 - [Machines](https://infra.hypercoding.dev/machines/) previews local agent JSON in memory. The Rust binary supports bounded CPU, memory, disk, network and uptime samples. The static Linux x86-64 package ran in an isolated Linux environment. macOS parsing has fixture coverage only. A disposable Rust signature passed through the separate receiver to local D1. No device was connected or installed. Dedicated ingress and D1 are live with no device keys or release offer. See [machine telemetry](runbooks/MACHINE_TELEMETRY.md).
 - [Activity](https://infra.hypercoding.dev/activity/) shows up to 20 agent events including issues and eight separate provider observations. Only successful provider writes appear in the latter. [FinOps](https://infra.hypercoding.dev/finops/) adds a fixed snapshot of D1 row counts and R2 operations across seven full UTC days. The private STORAGE binding is separate from the trial and must be refreshed independently. No monetary values or quota balances are inferred. Keep private observations outside Git.

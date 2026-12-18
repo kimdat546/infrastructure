@@ -1,5 +1,5 @@
 # Durable technical decisions — Infrastructure
-**2026-12-18 ICT.** Not an automatic ChatGPT memory or live inventory. Historical technical context remains [here](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/MEMORY.md).
+**2026-12-19 ICT.** Not an automatic ChatGPT memory or live inventory. Historical technical context remains [here](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/MEMORY.md).
 
 - Owner's objective: reliable AI-assisted coding, testing, deployment and cost visibility from existing resources, USD 0 incremental cash target. Use existing connectors/execution before building more infrastructure.
 - Architecture: GitHub source/CI, Cloudflare-first for compatible web workloads, Vercel optional, private VPS for persistent services, ThinkPad private AI/services, Mac/OrbStack/Coolify management, Headscale/Tailscale private network. Owner-reported plans and dated inventory are not fresh evidence.
@@ -14,6 +14,13 @@
 - 2026-12-18 owner direction favors running both frontend and Rust backend on Cloudflare. Dedicated infra.hypercoding.dev uses Workers, Rust Wasm, TypeScript and owner-only OTP Access. Tunnel is reserved for potential private integrations. Preserve apex, wildcard and unrelated services. See runbooks/PRIVATE_DASHBOARD.md.
 
 - 2026-12-18 owner direction: prioritize Audit Log and signed automatic Agent updates with rollback before permanent ThinkPad installation. Keep broader multi-AI features deferred. Keep VPS separate pending pilot evidence.
+
+- 2026-12-19 owner decision: M2 alone does not require a separate private
+  staging release. Direct release to the existing private dashboard requires
+  an immutable reviewed candidate and separate approval, immediate owner-only
+  acceptance checks and rollback to a verified inventory-only Worker version.
+  Neither a real Billing read/source activation nor deployment is authorized
+  by this choice. No change to other staging policies or the seven-day trial.
 
 ## Agent release signing · 2026-12-18 ICT
 Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.

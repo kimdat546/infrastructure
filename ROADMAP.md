@@ -26,7 +26,7 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | Milestone | Deliverable | Exit evidence |
 |---|---|---|
 | M1 | Read-only dashboard and migration foundation | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
-| M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, private staging, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
+| M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
 | M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell |
 | M4 | Private machines/network | Least-privilege read-only connection, capacity and service health; protect existing services |
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized |
@@ -38,12 +38,19 @@ M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked l
 
 **2026-12-19 ICT · Offline evidence recorded; M2 is not yet accepted live.**
 The [PR #3 source](https://github.com/kimdat546/infrastructure/pull/3) at
-[04e9e72](https://github.com/kimdat546/infrastructure/commit/04e9e727cc3d30d125dfafa04abe11d01af88178)
-is the reviewed local-smoke baseline. The owner reported his Mac
-`bash scripts/validate_edge.sh` run exited 0 on that baseline, including native
-private origin, eight default Worker routes, the new private FinOps browser
-smoke and sync **tests** (15/15); the Rust formatting check also passed.
-These are local results, not provider verification or a release.
+[1aa7c5f](https://github.com/kimdat546/infrastructure/commit/1aa7c5f75225188536d7e08c9a403ba3db741ed2)
+is the owner-accepted offline evidence baseline, not a production-ready Billing
+candidate. The owner reported Mac `validate_edge.sh` exit 0 after the defensive
+review (signed native origin and browser denial, private Playwright 5/5, eight
+default Worker routes, Rust-to-FinOps browser smoke and sync **tests** 15/15);
+runner checks and Rust formatting passed. The release entry still has no
+runtime source for GitHub monthly billing. No live Billing evidence follows.
+
+**Owner decision, 2026-12-19 ICT:** remove the separate Private staging gate
+for M2 only. The owner accepts a direct release to the existing owner-only
+dashboard after preflight and explicit approval, with immediate checks and a
+verified rollback ready. This does not change the staging policy for other
+releases or authorize a Billing read, Billing activation, or deployment.
 
 - [x] **Versioned contract and Rust-to-browser data path, offline.** The
   [browser smoke](https://github.com/kimdat546/infrastructure/blob/04e9e727cc3d30d125dfafa04abe11d01af88178/apps/edge/finops-browser.ts)
@@ -65,42 +72,37 @@ These are local results, not provider verification or a release.
   allowed source has not been revalidated for this M2 integration. A missing
   or mismatched binding must leave billing Unknown, not fall back to
   synthetic data, estimate a bill, or declare quota/spending guard verified.
-- [ ] **Private staging, dependency/security review and release acceptance.**
-  The end-to-end smoke was local. Before real-data delivery, review the exact
-  source/artifacts, locked dependencies and advisory/compatibility findings;
-  verify owner-only Access and no-store against the separately approved
-  staging target. Resolve findings before acceptance. The existing
-  inventory-only production dashboard is separate evidence.
+- [ ] **Direct private release acceptance and recovery.** Pin and verify the
+  exact candidate and three release modules; resolve dependency/security and
+  compatibility findings and establish the known-good inventory-only Worker
+  version before approval. After an approved release, verify owner-only Access,
+  no-store, legacy v6 compatibility and evidence clearing on denial. Roll back
+  on failure. An inventory-only release does not close the real Billing gate.
+  Follow the [direct release handoff](SESSION_HANDOFF.md#m2-direct-private-release-plan-not-executed).
 
 ### Separate approval gates (not authorization)
 
-1. **Real Billing read.** Obtain explicit approval for one personal GitHub
-   usage **summary** GET for the exact account and UTC month on a trusted
-   owner workstation, using only available read-only scoped credentials.
-   One attempt, 10-second deadline and 1 MiB response cap; no retry, permission
-   expansion, writes, or provider sync. The combined detail/summary collector
-   does not meet this one-request scope. Compare the response scope, source,
-   UTC month, collection time, per-SKU units, provider gross/discount/net and
-   zero versus missing with the narrow Rust projection. Stop on denial,
-   wrong scope, malformed or stale/ambiguous evidence, or unclear cost.
-   Keep raw response and credentials private; record only sanitized status.
-2. **Private staging.** Obtain separate approval for the exact immutable
-   revision, staging target, Access policy, data source, retention, expected
-   zero incremental spend, and rollback. Use synthetic input first. Keep
-   it private and isolated from production and the trial; no public preview,
-   secret disclosure, provider-side write or build-embedded sample. Verify
-   independent owner/account/month binding, lease expiry, cache isolation,
-   denied/unknown clearing, and unaffected legacy v6 responses. Stop and
-   restore the staging inventory-only response if a gate fails. Real data
-   is not authorized by staging approval alone.
-3. **Deploy.** A successful local smoke, Billing read or staging result is
-   not deployment approval. Ask separately with the exact source, artifact
-   hashes, target, tested scope, cost, baseline and rollback. If explicitly
-   approved, preserve Access, the current inventory path and existing
-   storage; verify only the agreed user flow. For drift, failed health or
-   any data/auth mismatch, stop and restore the last known-good
-   inventory-only release with Access intact, without changing DNS, access
-   policy, history data or scheduled jobs.
+1. **Real Billing read.** Approve the exact reviewed commit, personal
+   account, UTC month (currently `2026-12`) and expected no cash spend,
+   separately from any deployment. Per the owner's choice, the owner
+   personally creates the absent `ops/billing-read-once` branch with that
+   commit once, then removes it after the result. The
+   [push-only Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md) uses
+   the existing scoped secret for one summary GET (10 seconds, 1 MiB),
+   never the combined detail/summary collector. Keep raw billing private;
+   only sanitized verification status is emitted. Later pushes, deletion
+   and GitHub reruns do not pass the job guards. Do not recreate the branch;
+   concurrency is not a lifetime guarantee. Stop on denial, invalid scope,
+   ambiguous evidence or unclear cost. No default-branch merge is implied.
+2. **Direct private deployment and recovery.** Obtain explicit approval for
+   the immutable candidate, artifact digests, existing private target,
+   permitted runtime source (if any), expected cost, checks and stop/rollback
+   triggers. A local smoke or successful Billing read is not approval.
+   Preserve owner-only Access, inventory v6 and the existing data stores.
+   On failed access, no-store, v6, evidence clearing or target/binding checks,
+   restore the verified inventory-only Worker Version ID and repeat checks.
+   No changes to DNS, Access, D1, other services or scheduled jobs; retain the
+   approved Wasm digest while the separate trial may still be active.
 
 This checklist does not authorize touching the existing seven-day trial:
 no rerun, receipt check for this work, backfill, extension or replacement.
