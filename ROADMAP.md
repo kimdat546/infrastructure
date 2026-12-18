@@ -44,6 +44,6 @@ Overview, Compute and FinOps show the owner-reported Workers Free daily referenc
 
 Operator release [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570) adds a Node 24 option that verifies the deployed Rust Wasm SHA-256 before validation. A clean checkout with nine source files and no build artifacts validated live read-only aggregates from all three providers. Results matched the native Rust validator. The private receipt separately reports D1 rows read and written for the account and the dashboard database. These figures are not billed amounts. The dashboard and D1 schema are unchanged.
 
-Next for M2, resolve owner preference for recurring operations before scheduling. Verify account, period and billing scope before reporting monetary totals. No paid work or job dispatch. Keep Docker, MCP and private machines paused. Target USD 0 incremental spend.
+The owner approved a seven-day daily sync trial. The external task was created and read back as active with seven occurrences, pinned to the reviewed operator. Its first execution was still pending at setup. Allow at most one conditional D1 insert per window. Verify the receipt before reporting success. No backfill or automatic renewal. Keep execution of paid jobs, Docker, MCP and private machine connections paused.
 
 See the [release runbook](runbooks/PRIVATE_DASHBOARD.md).

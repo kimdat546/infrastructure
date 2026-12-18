@@ -7,15 +7,15 @@
 
 The owner confirmed sign-in on the original release. At the dashboard release, verified the exact hostname, single-owner OTP policy, 15-minute sessions, disabled workers.dev and previews, dedicated D1 binding, one active version at 100% and SHA-256 of all three modules. All 12 anonymous HTTPS probes redirected to Access. The login page returned 200. Authenticated browser checks used local signed fixtures.
 
-One operator invocation collects scoped GitHub, Vercel and Cloudflare aggregates, validates them with Rust and the Wasm client preflight and can append one new D1 observation. A live validation and one insert with exact read-back succeeded. Refresh in the UI only reloads D1. No recurring job or Worker provider credentials. Stored observations are marked stale at 24 hours.
+One operator invocation collects scoped GitHub, Vercel and Cloudflare aggregates, validates them with Rust and the Wasm client preflight and can append one new D1 observation. A live validation and one insert with exact read-back succeeded. Refresh in the UI only reloads D1. The Worker has no provider API credentials. Stored observations are marked stale at 24 hours.
 
 Overview, Compute and FinOps show the owner-reported Workers Free daily reference with 70%, 90% and 100% thresholds. A closed UTC window is marked separately. Daily estimates and the 7/30-day charts cannot establish remaining quota or authorize jobs. Billing, eligible credit and exact spend remain unknown.
 
 Operator release [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570) adds a Node 24 option that verifies the deployed Rust Wasm SHA-256 before validation. A clean checkout with nine source files and no build artifacts validated live read-only aggregates from all three providers. Results matched the native Rust validator. The private receipt separately reports D1 rows read and written for the account and the dashboard database. These figures are not billed amounts. The dashboard and D1 schema are unchanged.
 
-Passed strict operator compilation and 14 sync tests, including duplicate-window prevention in SQLite, wrong Wasm hash, UTC range, deployment drift and inconsistent D1 totals. No new live write, Worker release, CI run or recurring task for this operator revision. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
+Passed strict operator compilation and 14 sync tests, including duplicate-window prevention in SQLite, wrong Wasm hash, UTC range, deployment drift and inconsistent D1 totals. No Worker release or CI run for this operator revision. See [release and recovery](runbooks/PRIVATE_DASHBOARD.md).
 
-Next for M2, resolve owner preference for recurring operations before scheduling. Verify account, period and billing scope before reporting monetary totals. No paid work or job dispatch. Keep Docker, MCP and private machines paused. Target USD 0 incremental spend.
+The owner approved a seven-day daily sync trial. The external task was created and read back as active with seven occurrences, pinned to the reviewed operator. Its first execution was still pending at setup. Allow at most one conditional D1 insert per window. Verify the receipt before reporting success. No backfill or automatic renewal. Keep execution of paid jobs, Docker, MCP and private machine connections paused.
 
 At the baseline review, npm audit reported zero vulnerabilities. A local comparison of 70 locked registry packages against 41 applicable non-withdrawn advisory records in RustSec database 79da0be found no affected versions. Reviewed declared license identifiers. These checks do not establish complete security or license compliance.
 

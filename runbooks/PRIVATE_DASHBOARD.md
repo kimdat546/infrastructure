@@ -2,7 +2,7 @@
 
 ## Release of 2026-12-18 ICT
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private SvelteKit build and same-origin Rust WebAssembly API from one Worker. The previous [loopback origin](PRIVATE_STATIC_ACCEPTANCE.md) remains an independent local option. No VPS or Tunnel is needed to serve the dashboard. Private machines remain disconnected. No scheduled jobs, provider API tokens or paid services were added.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private SvelteKit build and same-origin Rust WebAssembly API from one Worker. The previous [loopback origin](PRIVATE_STATIC_ACCEPTANCE.md) remains an independent local option. No VPS or Tunnel is needed to serve the dashboard. Private machines remain disconnected. The dashboard has no cron trigger or provider API tokens. A separate operator handles refreshes.
 
 ## Current deployment
 
@@ -20,7 +20,11 @@ Overview, Compute and FinOps show 30 or 7 complete UTC days. The selected metric
 
 The dedicated `infra-dashboard-history` database contains timestamped observations. The only Worker query selects the latest row by integer primary key after authentication. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v6+json`. Explicit v5 gets complete days, v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v6 data fails closed without synthetic values.
 
-### Clean-session validation and optional bounded trial
+### Daily trial status
+
+The owner approved one daily refresh for seven days. At setup the external task was active, with the saved prompt, time zone and seven-occurrence limit verified. The first run was pending. Keep exact execution times and account identifiers in the private task. Review each receipt for verified insertion or a specific failure. For an ambiguous outcome inspect the latest D1 timestamp before considering further action. Do not rerun a window, backfill missed runs, change the fixed start or renew the trial automatically. There is no GitHub Actions or Worker schedule to disable.
+
+### Clean-session validation and bounded trial
 
 Use the reviewed [operator revision](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570) only. Check the immutable Git object and never run code from the current mutable branch in a background task. This operator was tested with Node 24 in a new directory without Rust, npm packages or a prior build. It needs the authenticated GitHub, Vercel and Cloudflare connections plus local Node execution. The operator has no timer. A clock window alone never grants approval to run.
 
@@ -50,7 +54,7 @@ Use the authenticated operator host with the reviewed [connector bridge](../apps
 | `execute(source)` | Pass only the reviewed Cloudflare collection and append functions serialized by this module to the scoped Cloudflare connector. Resolve with the decoded result. |
 | `validate(sample)` | Send the compact sample via stdin to `node apps/edge/sync/validate.ts` from the repository root. Require exit 0. Parse the private stdout in memory. This runs Rust and the Wasm and TypeScript preflight. |
 
-The client rejects duplicate GitHub pages and unexpected owners, teams, deployments or accounts. It rejects truncated Cloudflare and Vercel listings, missing traffic periods, expired collection windows and UTC rollover. Missing billing access remains an explicit probe result. No new row is created on collection or validation failure. Never log input or output. No recurring schedule or background agent has been installed.
+The client rejects duplicate GitHub pages and unexpected owners, teams, deployments or accounts. It rejects truncated Cloudflare and Vercel listings, missing traffic periods, expired collection windows and UTC rollover. Missing billing access remains an explicit probe result. No new row is created on collection or validation failure. Never log input or output. The separate limited trial uses the same reviewed provider adapters.
 
 ### Snapshot contract and manual recovery
 
@@ -74,7 +78,7 @@ Run [traffic.graphql](../apps/edge/traffic.graphql) for the verified account fro
 2. Build the offline adapter with `cargo build --locked --offline -p infra-edge --bin prepare-observation` and build the reviewed Worker using the validation steps below. Pass the object via stdin to `target/debug/prepare-observation`. The adapter validates dates, totals and freshness within ten minutes. Its stdout is a **private** normalized record. Capture it in memory and pipe a copy into `node apps/edge/check-inventory.ts` to verify all four API versions against the Wasm and frontend. Stop on any failure.
 3. On first setup only, initialize a new dedicated empty D1 database with [history.sql](../apps/edge/history.sql). The deployed database is already initialized. Match account, database name and ID to the active HISTORY binding. Never reuse a database from another service.
 4. Within ten minutes of collection run [append.sql](../apps/edge/append.sql) with bound parameters in order — observation Unix seconds, compact JSON of the normalized inventory array and compact JSON of the normalized days array. Each daily tuple holds UTC midnight Unix seconds, requests, errors and subrequests. Require one inserted row. A concurrent newer observation or duplicate produces no insert. Read back the latest row and compare every value. Never log the row. Older snapshots remain available for review.
-5. Reload the UI. No Worker version or secret change is needed for a data refresh. Invalid input or upstream failure must leave the prior observation in place. The 24-hour stale flag is calculated on each request. No schedule, automatic data deletion or paid retention is configured.
+5. Reload the UI. No Worker version or secret change is needed for a data refresh. Invalid input or upstream failure must leave the prior observation in place. The 24-hour stale flag is calculated on each request. No automatic data deletion or paid retention is configured.
 
 ## Previous v5 deployment
 
