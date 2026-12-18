@@ -15,8 +15,11 @@ bash apps/dashboard/prepare-demo.sh
   node acceptance/private-origin.ts
 )
 tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution bundler \
-  --lib ES2022,DOM --outDir target/edge apps/edge/modules.d.ts apps/edge/worker.ts
+  --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/edge/worker.ts apps/telemetry/receiver.ts
+node apps/edge/bundle.ts
 node apps/edge/build.ts
+cargo build --locked --offline -p infra-native --bin infra-agent
+node apps/telemetry/test.ts
 node apps/edge/test.ts
 cargo build --locked --offline -p infra-edge --bin prepare-observation
 tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \

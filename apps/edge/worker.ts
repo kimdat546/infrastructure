@@ -1,8 +1,10 @@
 // Cloudflare HTTP, Access and Web Crypto adapter. Rust/Wasm owns the API payload.
+import {storageDays,observations,devices} from '../dashboard/src/lib/operations';
 import api from './api.wasm';
 import assets from './assets.js';
 
-interface Env { ISSUER: string; AUDIENCE: string; OWNER: string; HISTORY: {prepare(sql:string):{first():Promise<{observed:number; inventory:string; days:string}|null>}} }
+type QueryDB={prepare(sql:string):{first():Promise<{observed:number; inventory:string; days:string}|null>;all():Promise<{results:Record<string,unknown>[]}>}};
+interface Env { STORAGE?:string; MACHINES?:QueryDB; ISSUER: string; AUDIENCE: string; OWNER: string; HISTORY: QueryDB }
 type KeyMap = Map<string, CryptoKey>;
 const origin = 'https://infra.hypercoding.dev';
 const decoder = new TextDecoder('utf-8', {fatal:true});
@@ -145,6 +147,30 @@ async function readApi(path:string,env:Env,accept:string|null) {
   if (!size || size>32768) return deny(503);
   return new Response(wasm.memory.buffer.slice(start,start+size),{headers:{...common,'content-type':'application/json'}});
 }
+function json(value:unknown){
+  return Response.json(value,{headers:common});
+}
+async function supplemental(path:string,env:Env){
+  const now=Math.floor(Date.now()/1000);
+  if(path==='/api/v1/storage'){
+    if(!env.STORAGE||env.STORAGE.length>2048)return deny(503);
+    return json(storageDays(JSON.parse(env.STORAGE),now));
+  }
+  if(path==='/api/v1/machines'){
+    if(!env.MACHINES)return json(null);
+    const rows=await env.MACHINES.prepare('SELECT node, observed, payload FROM latest_samples ORDER BY node LIMIT 4').all();
+    return json(devices(rows.results.map(r=>{
+      if(typeof r.payload!=='string'||r.payload.length>1024)throw Error();
+      const x=JSON.parse(r.payload);
+      if(x.node!==r.node||x.observed!==r.observed)throw Error();
+      return x;
+    }),now));
+  }
+  const rows=await env.HISTORY.prepare(
+    "SELECT observed,json_extract(inventory,'$[19]') AS requests,json_extract(inventory,'$[20]') AS errors FROM observations ORDER BY observed DESC LIMIT 8"
+  ).all();
+  return json(observations(rows.results.map(r=>[r.observed,r.requests,r.errors]),now));
+}
 export default {
   async fetch(request:Request,env:Env):Promise<Response> {
     try {
@@ -157,6 +183,7 @@ export default {
       if (url.search || request.body || request.headers.has('transfer-encoding') ||
           (request.headers.get('content-length')??'0')!=='0') return deny(400);
       if (['/api/v1/session','/api/v1/dashboard'].includes(url.pathname)) return await readApi(url.pathname,env,request.headers.get('accept'));
+      if (['/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname)) return await supplemental(url.pathname,env);
       if (!Object.hasOwn(assets,url.pathname)) return deny(404);
       const [mime,body]=assets[url.pathname];
       return new Response(body,{headers:{...common, 'content-type':mime,

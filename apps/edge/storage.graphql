@@ -1,0 +1,13 @@
+query Storage($account: string!, $from: Time, $to: Time, $first: Date, $last: Date) {
+  viewer { accounts(filter:{accountTag:$account}) {
+    accountTag
+    d1: d1AnalyticsAdaptiveGroups(limit:8, filter:{date_geq:$first, date_leq:$last}) {
+      dimensions { date }
+      sum { rowsRead rowsWritten }
+    }
+    r2: r2OperationsAdaptiveGroups(limit:8, filter:{datetime_geq:$from, datetime_lt:$to}) {
+      dimensions { date }
+      sum { requests }
+    }
+  }}
+}

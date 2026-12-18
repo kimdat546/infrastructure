@@ -1,5 +1,7 @@
 <script lang="ts">
   import {onMount} from 'svelte';
+  import Machines from './Machines.svelte';
+  import StorageActivity from './StorageActivity.svelte';
   import DailyReference from './DailyReference.svelte';
   import TrafficHistory from './TrafficHistory.svelte';
   import MetricTable from './MetricTable.svelte';
@@ -60,7 +62,7 @@
     }
     switch (name) {
       case 'Compute':return [workers,...trafficRows,row('GitHub Actions quota','Unknown','No verified balance'),jobs];
-      case 'Machines':return ['VPS','ThinkPad','Mac'].map(n=>row(n,'Unknown','No private telemetry'));
+      case 'Machines':return [];
       case 'Projects':return [...projects,pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
       case 'Network':return network;
       case 'FinOps':return [invoice,...finops,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
@@ -104,9 +106,16 @@
     {@const windowEnd=new Date(snapshot.traffic.end*1000).toISOString().slice(11,16)}
     <p class="muted">Workers analytics · {windowStart} · 00:00–{windowEnd} UTC · Estimated traffic only. Billed usage is unknown.</p>
   {/if}
-  <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
+  {#if title==='Machines'}
+    <Machines/>
+  {:else}
+    {#if title==='FinOps' || title==='Activity'}
+      {#key title}<StorageActivity activity={title==='Activity'}/>{/key}
+    {/if}
+    <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
     <MetricTable label={title+' evidence'} {rows}/>
   </section>
+  {/if}
   <section><h2>Execution policy</h2>
     <div class="empty"><strong>New jobs blocked</strong><p class="muted">Quota and actual spend have not been verified. Resource counts do not establish cost.</p></div>
   </section>

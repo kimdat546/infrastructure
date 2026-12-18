@@ -34,8 +34,9 @@ const mf=new Miniflare({
   host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
-  d1Databases:['HISTORY'],
-  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud},
+  d1Databases:['HISTORY','MACHINES'],
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,
+    STORAGE:JSON.stringify(Array.from({length:7},(_,i)=>[now-now%86400-(7-i)*86400,100+i,12,i]))},
   outboundService:(req:Request)=>{
     calls++;
     assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
@@ -71,6 +72,23 @@ try {
   assert.equal(session.status,200);
   assert.equal((await session.json()).read_only,true);
   const db=await mf.getD1Database('HISTORY');
+  const machines=await mf.getD1Database('MACHINES');
+  await machines.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();
+  const sample={schema:1,node:'vps',observed:now-60,cpu_bp:4150,memory_bytes:[1073741824,536870912],
+    root_bytes:[2147483648,1073741824],network_bps:[1024,128],uptime_s:7200};
+  await machines.prepare('INSERT INTO latest_samples VALUES(?,?,?)').bind('vps',sample.observed,JSON.stringify(sample)).run();
+  for(const item of ['activity','storage','machines']){
+    const path='/api/v1/'+item;
+    assert.equal((await send(path,'')).status,401);
+    assert.equal((await send(path,issue({email:'wrong@example.test'}))).status,401);
+    assert.equal((await send(path,token,{},'POST')).status,405);
+    assert.equal((await send(path+'?a=1')).status,400);
+  }
+  assert.deepEqual(await (await send('/api/v1/machines')).json(),[sample]);
+  await machines.prepare('UPDATE latest_samples SET payload=?').bind(JSON.stringify({...sample,private:'refused'})).run();
+  assert.equal((await send('/api/v1/machines')).status,503);
+  await machines.prepare('UPDATE latest_samples SET payload=?').bind(JSON.stringify(sample)).run();
+  assert.equal((await (await send('/api/v1/storage')).json()).length,7);
   const five={accept:'application/vnd.infra.inventory.v5+json'};
   assert.equal((await send('/api/v1/dashboard','',five)).status,401);
   await db.prepare(readFileSync('apps/edge/history.sql','utf8')).run();
@@ -83,6 +101,7 @@ try {
   assert.equal((await append(inventory[0])).meta.changes,1);
   assert.equal((await append(inventory[0])).meta.changes,0);
   assert.equal((await append(inventory[0]-1)).meta.changes,0);
+  assert.deepEqual(await (await send('/api/v1/activity')).json(),[[inventory[0],1234,3]]);
   const daily=await send('/api/v1/dashboard',token,five);
   assert.equal(daily.status,200);
   assert.match(daily.headers.get('cache-control'),/no-store/);
@@ -174,6 +193,18 @@ try {
         await expect(page.getByRole('row',{name:/Dashboard errors 0/})).toBeVisible();
         await expect(page.getByText(/00:00–12:00 UTC/)).toBeVisible();
       }
+      if(name==='Machines'){
+        await expect(page.getByText('Signed sample',{exact:true})).toBeVisible();
+        await expect(page.getByText('41.5%')).toBeVisible();
+        if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-machines.png'});
+      }
+      if(name==='Activity')await expect(page.getByRole('table',{name:'Stored observations'})).toContainText('1,234');
+      if(name==='FinOps'){
+        const storage=page.getByRole('region',{name:'Storage analytics'});
+        await expect(storage).toContainText('721');
+        await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});
+        await expect(storage).toContainText('21 R2 operations');
+      }
       if(name==='Projects') await expect(page.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Cloudflare credits Access denied/})).toBeVisible();
       if(name==='FinOps') await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
@@ -200,6 +231,9 @@ try {
     await expect(graph).toContainText('0 errors');
     await graph.getByText('Daily breakdown',{exact:false}).click();
     await expect(graph.getByRole('row')).toHaveCount(8);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(origin+'/machines/');
+    await expect(page.getByText('41.5%')).toBeVisible();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Workerd with Chromium passed all eight routes');

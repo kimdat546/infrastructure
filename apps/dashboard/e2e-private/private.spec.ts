@@ -56,3 +56,32 @@ test('provider counters fail closed on contradictions and clear old results',asy
     await expect(page.getByRole('region',{name:'Provider summary'})).toHaveCount(0);
   }
 });
+
+test('machine file preview stays local, rejects unexpected data and clears on refresh',async({page})=>{
+  const network:string[]=[];
+  const now=Math.floor(Date.now()/1000);
+  await page.route('**/api/v1/dashboard',r=>r.fulfill({json:{
+    schema_version:2,source:'cloudflare_inventory',observed_unix:now,stale:false,policy:snapshot.policy,
+    counts:{workers:1,pages:0,d1:1,r2:1,zones:1,access:1,tunnels:0}
+  }}));
+  await page.route('**/api/v1/machines',r=>r.fulfill({contentType:'application/json',body:'null'}));
+  await page.goto('/machines/');
+  await expect(page.getByText('Remote feed disconnected')).toBeVisible();
+  const file=page.getByLabel('Local JSON');
+  const input={schema:1,node:'lab',observed:now-1800,cpu_bp:5040,memory_bytes:[1024,0],network_bps:null,
+    uptime_s:0,root_bytes:null};
+  const choose=(o:object)=>file.setInputFiles({name:'preview.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(o))});
+  page.on('request',r=>network.push(r.url()));
+  await choose(input);
+  await expect(page.getByText('Local file · Unverified · Stale')).toBeVisible();
+  await expect(page.getByText('50.4%')).toBeVisible();
+  for(const change of [{node:'unknown'},{ip:'not-allowed'},{memory_bytes:[1,2]},{observed:now+1800},{cpu_bp:10001}]){
+    await choose({...input,...change});
+    await expect(page.getByRole('alert')).toContainText('Invalid or oversized sample');
+    await expect(page.getByText('50.4%')).toBeVisible();
+  }
+  expect(network).toEqual([]);
+  await page.getByRole('button',{name:'Refresh evidence'}).click();
+  await expect(page.getByText('Remote feed disconnected')).toBeVisible();
+  await expect(page.getByText('50.4%')).toHaveCount(0);
+});
