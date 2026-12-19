@@ -1,20 +1,43 @@
 {
-  "version": 1,
-  "description": "Reviewed GitHub Actions jobs that `infra job dispatch` may start (M3). Anything not listed here is refused. Editing a workflow requires updating its workflow_sha256.",
+  "version": 2,
+  "description": "Only these main jobs share the reviewed dispatch workflow. Public Actions logs block launch under ROADMAP.",
   "jobs": {
     "m3-probe": {
       "repo": "kimdat546/infrastructure",
       "workflow": ".github/workflows/m3-probe.yml",
-      "workflow_sha256": "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee",
-      "allowed_refs": ["main"],
+      "workflow_sha256": "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14",
+      "allowed_refs": [
+        "main"
+      ],
       "correlation_input": "correlation_id",
       "inputs": {
-        "sleep_seconds": { "kind": "uint", "max": 240 }
+        "sleep_seconds": {
+          "kind": "uint",
+          "max": 240
+        }
       },
-      "expected_jobs": ["probe"],
+      "expected_jobs": [
+        "probe"
+      ],
       "require_public_repo": true,
-      "max_minutes": 8,
-      "discovery_seconds": 120
+      "max_minutes": 5,
+      "task": "probe"
+    },
+    "m3-core-test": {
+      "repo": "kimdat546/infrastructure",
+      "workflow": ".github/workflows/m3-probe.yml",
+      "workflow_sha256": "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14",
+      "allowed_refs": [
+        "main"
+      ],
+      "correlation_input": "correlation_id",
+      "inputs": {},
+      "expected_jobs": [
+        "core-test"
+      ],
+      "require_public_repo": true,
+      "max_minutes": 5,
+      "task": "core-test"
     }
   }
 }

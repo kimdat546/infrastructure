@@ -16,12 +16,13 @@ const RELEASE_WORKFLOW_SHA256: &str =
     "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
-const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
-// Harmless owner-reviewed M3 probe (workflow_dispatch only, permissions {}).
+pub(crate) const CI_WORKFLOW_SHA256: &str =
+    "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
+// Bounded M3 probe and pinned infra-core unit tests (workflow_dispatch only, permissions {}).
 // Must equal workflow_sha256 in policies/jobs.json; editing either needs both.
 const M3_PROBE_WORKFLOW: &str = "m3-probe.yml";
-const M3_PROBE_WORKFLOW_SHA256: &str =
-    "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee";
+pub(crate) const M3_PROBE_WORKFLOW_SHA256: &str =
+    "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14";
 const FILES: [&str; 8] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -425,7 +426,36 @@ mod tests {
             policy["jobs"]["m3-probe"]["workflow_sha256"],
             M3_PROBE_WORKFLOW_SHA256
         );
+        assert_eq!(
+            policy["jobs"]["m3-core-test"]["workflow_sha256"],
+            M3_PROBE_WORKFLOW_SHA256
+        );
         let text = std::str::from_utf8(PROBE_BYTES).unwrap();
+        for guard in [
+            "github.ref == 'refs/heads/main'",
+            "github.run_attempt == '1'",
+            "github.sha == inputs.expected_sha",
+            "github.event.repository.visibility == 'public'",
+            "github.actor_id == '71895607'",
+            "github.repository_id == '1500336467'",
+            "runs-on: ubuntu-24.04",
+            "rustc --edition=2024 --test lib.rs -o core-tests",
+            "timeout 60s env -i ./core-tests --test-threads=1",
+        ] {
+            assert!(text.contains(guard), "{guard}");
+        }
+        for name in ["lib.rs", "discovery.rs", "finops.rs", "finops_report.rs"] {
+            let bytes = fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../infra-core/src")
+                    .join(name),
+            )
+            .unwrap();
+            assert!(
+                text.contains(&format!("{:x}  {name}", Sha256::digest(bytes))),
+                "review source pin for {name}"
+            );
+        }
         for banned in [
             "secrets.",
             "pull_request",

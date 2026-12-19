@@ -1,11 +1,12 @@
 //! M3 bounded GitHub Actions job orchestration (`infra job ...`).
 //! Only jobs reviewed in `policies/jobs.json` can be dispatched; everything
 //! else is refused. No general-purpose remote shell, no automatic retries.
-pub mod engine;
-pub mod journal;
-pub mod policy;
-pub mod time;
-pub mod transport;
+mod engine;
+mod journal;
+mod policy;
+mod preflight;
+mod time;
+mod transport;
 
 #[cfg(test)]
 mod tests;
@@ -14,24 +15,31 @@ use engine::{Engine, JobError, SystemClock};
 use journal::{Journal, Record, State};
 use serde_json::{Value, json};
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-pub const USAGE: &str = "infra job dispatch <job> --ref <branch> [--input k=v]... [--timeout-minutes N] [--no-watch]
+pub const USAGE: &str = "infra job check <job> --ref main
+infra job init
+infra job dispatch <job> --ref main [--input sleep_seconds=N] [--timeout-minutes N] [--no-watch]
 infra job status <correlation-id> [--watch]
 infra job cancel <correlation-id>
-infra job abandon <correlation-id> --confirm-no-run
 infra job list
-Common: [--journal DIR] (default .local/m3-journal). Token: INFRA_GITHUB_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`; never printed.";
+Fixed journal in .local/. GitHub credential from existing environment or gh login.";
 
-/// Exit code derived from a recorded state.
+/// Only a verified terminal success returns zero for a job.
 pub fn exit_code(rec: &Record) -> u8 {
     match rec.state {
-        State::Completed if rec.conclusion.as_deref() == Some("success") => 0,
         State::Completed if rec.timed_out => 4,
+        State::Completed
+            if rec.conclusion.as_deref() == Some("success")
+                && rec.jobs_verified == Some(true)
+                && rec.artifacts_verified
+                && rec.quota["observed_billable_ms"] == 0 =>
+        {
+            0
+        }
         State::Completed | State::Rejected => 1,
-        State::Unresolved | State::Intent => 3,
         State::Running if rec.cancel_requested || rec.timed_out => 4,
-        State::Running | State::Dispatched | State::Abandoned => 0,
+        State::Running | State::Unresolved | State::Intent => 3,
     }
 }
 
@@ -63,8 +71,6 @@ struct Args {
     timeout: Option<u64>,
     no_watch: bool,
     watch: bool,
-    confirm: bool,
-    journal: Option<PathBuf>,
 }
 
 fn parse(args: &[OsString]) -> Result<Args, &'static str> {
@@ -75,26 +81,24 @@ fn parse(args: &[OsString]) -> Result<Args, &'static str> {
         timeout: None,
         no_watch: false,
         watch: false,
-        confirm: false,
-        journal: None,
     };
     let mut it = args.iter().map(|s| s.to_str().ok_or("non-UTF-8 argument"));
     while let Some(arg) = it.next() {
         match arg? {
-            "--ref" => a.refs = Some(it.next().ok_or("missing --ref value")??.into()),
+            "--ref" if a.refs.is_none() => {
+                a.refs = Some(it.next().ok_or("missing --ref value")??.into())
+            }
             "--input" => {
                 let kv = it.next().ok_or("missing --input value")??;
                 let (k, v) = kv.split_once('=').ok_or("input must be key=value")?;
                 a.inputs.push((k.into(), v.into()));
             }
-            "--timeout-minutes" => {
+            "--timeout-minutes" if a.timeout.is_none() => {
                 let v = it.next().ok_or("missing --timeout-minutes value")??;
                 a.timeout = Some(v.parse().map_err(|_| "invalid --timeout-minutes")?);
             }
-            "--journal" => a.journal = Some(it.next().ok_or("missing --journal value")??.into()),
             "--no-watch" => a.no_watch = true,
             "--watch" => a.watch = true,
-            "--confirm-no-run" => a.confirm = true,
             s if s.starts_with("--") => return Err("unknown option"),
             s => a.positional.push(s.into()),
         }
@@ -114,15 +118,26 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
         Ok(a) => a,
         Err(e) => return failure(e),
     };
-    let journal_dir = a
-        .journal
-        .clone()
-        .unwrap_or_else(|| root.join(".local/m3-journal"));
+    let pos: Vec<&str> = a.positional.iter().map(String::as_str).collect();
+    let journal_dir = root.join(".local/m3-journal");
+    let cmd = pos.first().copied().unwrap_or_default();
+    if (cmd != "dispatch" && (!a.inputs.is_empty() || a.timeout.is_some() || a.no_watch))
+        || (cmd != "status" && a.watch)
+        || (!matches!(cmd, "dispatch" | "check") && a.refs.is_some())
+    {
+        return failure("option not supported by this job command");
+    }
+    if pos == ["init"] {
+        return match Journal::init(&journal_dir) {
+            Ok(_) => (json!({"status":"initialized"}), 0),
+            Err(e) => failure(e.code()),
+        };
+    }
     let journal = match Journal::open(&journal_dir) {
         Ok(j) => j,
+        Err(journal::Error::NotInitialized) if cmd == "check" => Journal::read_only(&journal_dir),
         Err(e) => return failure(e.code()),
     };
-    let pos: Vec<&str> = a.positional.iter().map(String::as_str).collect();
     if pos == ["list"] {
         return match journal.list() {
             Ok(records) => (
@@ -140,7 +155,7 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
         _ => return failure("usage: see infra --help"),
     };
     // Resolve the job before touching the network.
-    let job_name = if cmd == "dispatch" {
+    let job_name = if matches!(cmd, "dispatch" | "check") {
         target.to_string()
     } else {
         match journal.load(target) {
@@ -152,13 +167,19 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
         Ok(j) => j,
         Err(e) => return failure(&e),
     };
-    if cmd == "dispatch" {
+    if matches!(cmd, "dispatch" | "check") {
+        if std::fs::read(root.join("policies/costs.json"))
+            .ok()
+            .as_deref()
+            != Some(include_bytes!("../../../../policies/costs.json").as_slice())
+            || crate::inventory::validate_checkout(root).is_err()
+        {
+            return failure("inventory or cost policy differs from review");
+        }
         if let Err(e) = job.check_request(a.refs.as_deref().unwrap_or_default(), &a.inputs) {
             return failure(&format!("denied: {e}"));
         }
-    } else if cmd == "abandon" && !a.confirm {
-        return failure("abandon requires --confirm-no-run");
-    } else if !matches!(cmd, "status" | "cancel" | "abandon") {
+    } else if !matches!(cmd, "status" | "cancel") {
         return failure("unknown job command");
     }
     let Some(token) = transport::Token::discover() else {
@@ -170,8 +191,38 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
         http: &mut http,
         clock: &mut clock,
         journal: &journal,
-        poll_seconds: 10,
     };
+    // This command never opens a writer, creates a journal or sends a POST.
+    if cmd == "check" {
+        let records = journal.list();
+        let evidence = match engine.preflight(&job, records.as_deref().unwrap_or_default()) {
+            Ok(value) => value,
+            Err(e) => return failure(&e.code()),
+        };
+        let mut blockers = vec![];
+        if !evidence.reviewed {
+            blockers.push("workflow_digest_mismatch");
+        }
+        if !evidence.policies_match {
+            blockers.push("main_policy_mismatch");
+        }
+        if !evidence.private_logs {
+            blockers.push("public_actions_logs");
+        }
+        match records {
+            Err(_) => blockers.push("journal_unavailable"),
+            Ok(rows) if rows.iter().any(|r| r.state.active()) => {
+                blockers.push("active_reservation")
+            }
+            _ => {}
+        }
+        let allowed = blockers.is_empty();
+        return (
+            json!({"status":if allowed{"ready"}else{"blocked"},"job":job.name,
+            "main_sha":evidence.commit,"evidence":evidence.quota,"blockers":blockers}),
+            if allowed { 0 } else { 2 },
+        );
+    }
     let result = match cmd {
         "dispatch" => match new_cid() {
             Some(cid) => engine.dispatch(
@@ -186,10 +237,14 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
         },
         "status" => engine.status(&job, target, a.watch),
         "cancel" => engine.cancel(&job, target),
-        _ => engine.abandon(&job, target),
+        _ => return failure("unknown job command"),
     };
     match result {
         Ok(rec) => report(&rec),
+        Err(JobError::Unconfirmed(cid)) => (
+            json!({"status":"unresolved", "cid":cid, "error":"mutation result not confirmed, preserve journal and reconcile"}),
+            3,
+        ),
         Err(JobError::Journal(journal::Error::LockHeld)) if cmd == "status" => {
             // Another process is mutating; show the last durable state read-only.
             match journal.load(target) {

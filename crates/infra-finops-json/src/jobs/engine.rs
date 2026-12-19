@@ -1,14 +1,12 @@
 //! Bounded job lifecycle: preflight → durable intent → single dispatch →
-//! discovery by correlation id → watch to conclusion → cancel own run on
+//! bound run receipt → watch to conclusion → cancel own run on
 //! deadline. Ambiguous outcomes are recorded as `unresolved` and never retried.
 use super::journal::{self, Journal, LockGuard, Record, State, valid_cid};
 use super::policy::Job;
+use super::preflight::{HISTORICAL, OWNER, REPO, WORKFLOW, valid_sha};
 use super::time::rfc3339;
 use super::transport::{Http, Method};
-use base64::Engine as _;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 
 const CANCEL_GRACE_SECONDS: u64 = 180;
 
@@ -39,6 +37,7 @@ pub enum JobError {
     Preflight(&'static str),
     /// Another active record for this job exists (by correlation id).
     Busy(String),
+    Unconfirmed(String),
     Journal(journal::Error),
 }
 
@@ -47,6 +46,7 @@ impl JobError {
         match self {
             Self::Denied(m) => format!("denied: {m}"),
             Self::Preflight(m) => format!("preflight_failed: {m}"),
+            Self::Unconfirmed(cid) => format!("unconfirmed mutation {cid}"),
             Self::Busy(cid) => format!("busy: active record {cid}"),
             Self::Journal(e) => e.code().into(),
         }
@@ -63,7 +63,6 @@ pub struct Engine<'a, H: Http, C: Clock> {
     pub http: &'a mut H,
     pub clock: &'a mut C,
     pub journal: &'a Journal,
-    pub poll_seconds: u64,
 }
 
 fn http_detail(status: u16) -> String {
@@ -71,11 +70,11 @@ fn http_detail(status: u16) -> String {
 }
 
 impl<H: Http, C: Clock> Engine<'_, H, C> {
-    fn stamp(&self) -> String {
+    pub(super) fn stamp(&self) -> String {
         rfc3339(self.clock.now())
     }
 
-    fn get_json(&mut self, path: &str) -> Result<Value, String> {
+    pub(super) fn get_json(&mut self, path: &str) -> Result<Value, String> {
         let r = self
             .http
             .send(Method::Get, path, None)
@@ -86,109 +85,8 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         serde_json::from_slice(&r.body).map_err(|_| "response_malformed".into())
     }
 
-    fn preflight(&mut self, job: &Job, ref_name: &str) -> Result<(String, Value), JobError> {
-        let pf = |_| JobError::Preflight("repository read failed");
-        let repo = self.get_json(&format!("/repos/{}", job.repo)).map_err(pf)?;
-        if repo["full_name"].as_str() != Some(job.repo.as_str()) {
-            return Err(JobError::Preflight("repository identity mismatch"));
-        }
-        let visibility = repo["visibility"].as_str().unwrap_or("unknown").to_string();
-        if job.require_public_repo && (visibility != "public" || repo["private"] != false) {
-            return Err(JobError::Preflight(
-                "repository not public; Actions allowance unverified",
-            ));
-        }
-        if repo["archived"] != false || repo["disabled"] != false {
-            return Err(JobError::Preflight("repository archived or disabled"));
-        }
-        // Account: the credential must belong to the repository owner.
-        let owner = job.repo.split('/').next().unwrap_or_default();
-        let user = self
-            .get_json("/user")
-            .map_err(|_| JobError::Preflight("token account unreadable"))?;
-        if user["login"].as_str() != Some(owner) {
-            return Err(JobError::Preflight(
-                "token account is not the repository owner",
-            ));
-        }
-        let git_ref = self
-            .get_json(&format!("/repos/{}/git/ref/heads/{}", job.repo, ref_name))
-            .map_err(|_| JobError::Preflight("ref not found"))?;
-        let commit = git_ref["object"]["sha"].as_str().unwrap_or_default();
-        if git_ref["ref"].as_str() != Some(format!("refs/heads/{ref_name}").as_str())
-            || git_ref["object"]["type"] != "commit"
-            || commit.len() != 40
-            || !commit.bytes().all(|b| b.is_ascii_hexdigit())
-        {
-            return Err(JobError::Preflight("ref is not a branch commit"));
-        }
-        let commit = commit.to_ascii_lowercase();
-        let contents = self
-            .get_json(&format!(
-                "/repos/{}/contents/{}?ref={commit}",
-                job.repo, job.workflow
-            ))
-            .map_err(|_| JobError::Preflight("workflow not found at commit"))?;
-        let encoded: String = contents["content"]
-            .as_str()
-            .unwrap_or_default()
-            .chars()
-            .filter(|c| !c.is_ascii_whitespace())
-            .collect();
-        let bytes = (contents["encoding"] == "base64")
-            .then(|| {
-                base64::engine::general_purpose::STANDARD
-                    .decode(encoded)
-                    .ok()
-            })
-            .flatten()
-            .ok_or(JobError::Preflight("workflow content unreadable"))?;
-        if format!("{:x}", Sha256::digest(&bytes)) != job.workflow_sha256 {
-            return Err(JobError::Preflight(
-                "workflow digest differs from reviewed digest",
-            ));
-        }
-        let wf = self
-            .get_json(&format!(
-                "/repos/{}/actions/workflows/{}",
-                job.repo,
-                job.workflow_file()
-            ))
-            .map_err(|_| JobError::Preflight("workflow not registered"))?;
-        if wf["path"].as_str() != Some(job.workflow.as_str()) || wf["state"] != "active" {
-            return Err(JobError::Preflight("workflow not active"));
-        }
-        // Ownership: refuse while any run of this workflow is not completed,
-        // whoever started it and whatever revision or attempt it is.
-        let runs = self
-            .get_json(&format!(
-                "/repos/{}/actions/workflows/{}/runs?per_page=50",
-                job.repo,
-                job.workflow_file()
-            ))
-            .map_err(|_| JobError::Preflight("workflow runs unreadable"))?;
-        let list = runs["workflow_runs"]
-            .as_array()
-            .ok_or(JobError::Preflight("workflow runs unreadable"))?;
-        if list.iter().any(|r| r["status"] != "completed") {
-            return Err(JobError::Preflight(
-                "another run of this workflow is active",
-            ));
-        }
-        let quota = json!({
-            "checked_at": self.stamp(),
-            "repository_visibility": visibility,
-            "credential_login": owner,
-            "runner": "GitHub-hosted standard runner pinned by reviewed workflow digest",
-            "basis": "GitHub Actions is free for standard GitHub-hosted runners in public repositories",
-            "paid_overage_possible": false,
-        });
-        Ok((commit, quota))
-    }
-
-    /// Validates and dispatches once. Errors are returned only before intent
-    /// is persisted; afterwards every outcome is a recorded state.
-    #[allow(clippy::too_many_arguments)]
+    /// The lock covers the reservation and the single POST. Release it
+    /// between polls so a second process can cancel a watched run.
     pub fn dispatch(
         &mut self,
         job: &Job,
@@ -198,7 +96,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         cid: &str,
         watch: bool,
     ) -> Result<Record, JobError> {
-        let inputs = job
+        let mut inputs = job
             .check_request(ref_name, inputs)
             .map_err(JobError::Denied)?;
         let minutes = timeout_minutes.unwrap_or(job.max_minutes);
@@ -208,26 +106,24 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         if !valid_cid(cid) {
             return Err(JobError::Denied("invalid correlation id"));
         }
-        let lock = self.journal.lock(cid)?;
+        let lock = self.journal.lock()?;
         let records = self.journal.list()?;
-        if let Some(active) = records
-            .iter()
-            .find(|r| r.job == job.name && r.state.active())
-        {
+        if let Some(active) = records.iter().find(|r| r.state.active()) {
             return Err(JobError::Busy(active.cid.clone()));
         }
         if records.iter().any(|r| r.cid == cid) {
             return Err(JobError::Denied("correlation id already used"));
         }
-        let (commit, quota) = self.preflight(job, ref_name)?;
+        let proof = self.preflight(job, &records)?;
         let now = self.clock.now();
+        proof.admit(now)?;
         let mut rec = Record {
             cid: cid.into(),
             job: job.name.clone(),
             repo: job.repo.clone(),
             workflow: job.workflow.clone(),
             ref_name: ref_name.into(),
-            commit_sha: commit,
+            commit_sha: proof.commit.clone(),
             workflow_sha256: job.workflow_sha256.clone(),
             inputs: inputs.clone(),
             state: State::Intent,
@@ -240,362 +136,371 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
             run_url: None,
             run_status: None,
             conclusion: None,
-            run_started_at: None,
-            run_updated_at: None,
+            cancel_deadline_unix: None,
+            job_id: None,
+            artifacts_verified: false,
             cancel_requested: false,
             timed_out: false,
             jobs_verified: None,
             detail: None,
-            quota,
+            quota: proof.quota.clone(),
             events: vec![],
         };
-        rec.note("intent persisted before dispatch", rfc3339(now));
-        self.journal.save(&lock, &rec)?;
-
-        let mut payload: BTreeMap<String, String> = inputs;
-        payload.insert(job.correlation_input.clone(), cid.into());
-        let body = serde_json::to_vec(&json!({"ref": ref_name, "inputs": payload}))
+        rec.quota["reserved_runner_minutes"] = job.max_minutes.into();
+        inputs.insert(job.correlation_input.clone(), cid.into());
+        inputs.insert("task".into(), job.task.clone());
+        inputs.insert("expected_sha".into(), proof.commit.clone());
+        let body = serde_json::to_vec(&json!({"ref":ref_name,"inputs":inputs}))
             .map_err(|_| JobError::Denied("payload encoding failed"))?;
         let path = format!(
             "/repos/{}/actions/workflows/{}/dispatches",
             job.repo,
             job.workflow_file()
         );
-        let result = self.http.send(Method::Post, &path, Some(&body));
-        let at = self.stamp();
-        match result {
-            Ok(r) if r.status == 204 || r.status == 200 => {
-                rec.transition(State::Dispatched, "dispatch accepted", at);
-            }
-            Ok(r) if (400..500).contains(&r.status) && r.status != 408 && r.status != 429 => {
-                rec.transition(
-                    State::Rejected,
-                    &format!("dispatch refused {}", http_detail(r.status)),
-                    at,
-                );
-                self.journal.save(&lock, &rec)?;
-                return Ok(rec);
-            }
-            Ok(r) => {
-                rec.transition(
+        rec.note("exclusive reservation before dispatch", self.stamp());
+        self.journal.reserve(&lock, &rec)?;
+        self.journal.check_lock(&lock)?;
+        if proof.admit(self.clock.now()).is_err() || self.clock.now() >= rec.deadline_unix {
+            rec.transition(
+                State::Rejected,
+                "evidence expired before POST",
+                self.stamp(),
+            );
+        } else {
+            let result = self.http.send(Method::Post, &path, Some(&body));
+            let at = self.stamp();
+            match result {
+                Ok(r) if r.status == 200 => {
+                    let receipt = serde_json::from_slice::<Value>(&r.body).ok();
+                    let id = receipt
+                        .as_ref()
+                        .and_then(|v| v["workflow_run_id"].as_u64())
+                        .filter(|id| {
+                            *id > 0
+                                && !HISTORICAL.contains(id)
+                                && !records.iter().any(|old| old.run_id == Some(*id))
+                        });
+                    if let Some(id) = id {
+                        rec.run_id = Some(id);
+                        rec.run_url =
+                            Some(format!("https://github.com/{}/actions/runs/{id}", job.repo));
+                        rec.transition(State::Running, "dispatch receipt saved", at);
+                    } else {
+                        rec.transition(State::Unresolved, "missing or reused dispatch receipt", at);
+                    }
+                }
+                Ok(r) if matches!(r.status, 400 | 401 | 403 | 404 | 422) => {
+                    rec.transition(
+                        State::Rejected,
+                        &format!("dispatch refused {}", http_detail(r.status)),
+                        at,
+                    );
+                }
+                Ok(r) => rec.transition(
                     State::Unresolved,
-                    &format!("dispatch ambiguous {}; not retried", http_detail(r.status)),
+                    &format!("dispatch ambiguous {}", http_detail(r.status)),
                     at,
-                );
-                self.journal.save(&lock, &rec)?;
-                return Ok(rec);
-            }
-            Err(e) => {
-                rec.transition(
+                ),
+                Err(e) => rec.transition(
                     State::Unresolved,
-                    &format!("dispatch ambiguous {}; not retried", e.code()),
+                    &format!("dispatch ambiguous {}", e.code()),
                     at,
-                );
-                self.journal.save(&lock, &rec)?;
-                return Ok(rec);
+                ),
             }
         }
-        self.journal.save(&lock, &rec)?;
-        self.discover(job, &lock, &mut rec, job.discovery_seconds)?;
+        self.journal
+            .save(&lock, &rec)
+            .map_err(|_| JobError::Unconfirmed(cid.into()))?;
+        drop(lock);
         if watch && rec.state == State::Running {
-            self.watch(job, &lock, &mut rec)?;
+            return self
+                .status(job, cid, true)
+                .map_err(|_| JobError::Unconfirmed(cid.into()));
         }
         Ok(rec)
     }
 
-    fn find_runs(&mut self, job: &Job, rec: &Record) -> Result<Vec<Value>, String> {
-        let runs = self.get_json(&format!(
-            "/repos/{}/actions/workflows/{}/runs?event=workflow_dispatch&per_page=50",
-            job.repo,
-            job.workflow_file()
-        ))?;
-        let list = runs["workflow_runs"]
-            .as_array()
-            .ok_or("response_malformed")?;
-        Ok(list
-            .iter()
-            .filter(|r| {
-                r["display_title"]
-                    .as_str()
-                    .is_some_and(|t| t.split_whitespace().any(|w| w == rec.cid))
-            })
-            .cloned()
-            .collect())
+    fn owned_run(&mut self, rec: &Record, id: u64) -> Result<Value, &'static str> {
+        let run = self
+            .get_json(&format!("/repos/{}/actions/runs/{id}", rec.repo))
+            .map_err(|_| "run unavailable")?;
+        if run["id"] != id
+            || run["workflow_id"] != WORKFLOW
+            || run["repository"]["id"] != REPO
+            || run["head_repository"]["id"] != REPO
+            || run["actor"]["id"] != OWNER
+            || run["triggering_actor"]["id"] != OWNER
+            || run["head_sha"] != rec.commit_sha
+            || run["head_branch"] != "main"
+            || run["event"] != "workflow_dispatch"
+            || run["path"] != rec.workflow
+            || run["run_attempt"] != 1
+            || run["display_title"] != format!("{} {}", rec.job, rec.cid)
+        {
+            return Err("run identity mismatch");
+        }
+        match (run["status"].as_str(), run["conclusion"].as_str()) {
+            (Some("queued" | "pending" | "requested" | "waiting" | "in_progress"), None)
+                if run.get("conclusion") == Some(&Value::Null) => {}
+            (
+                Some("completed"),
+                Some(
+                    "success" | "failure" | "cancelled" | "timed_out" | "neutral" | "skipped"
+                    | "action_required" | "stale" | "startup_failure",
+                ),
+            ) => {}
+            _ => return Err("invalid provider state"),
+        }
+        Ok(run)
     }
 
-    fn apply_run(rec: &mut Record, run: &Value) {
-        rec.run_id = run["id"].as_u64().or(rec.run_id);
-        rec.run_attempt = run["run_attempt"].as_u64();
-        rec.run_url = run["html_url"].as_str().map(str::to_string);
-        rec.run_status = run["status"].as_str().map(str::to_string);
-        rec.conclusion = run["conclusion"].as_str().map(str::to_string);
-        rec.run_started_at = run["run_started_at"].as_str().map(str::to_string);
-        rec.run_updated_at = run["updated_at"].as_str().map(str::to_string);
-    }
-
-    /// Searches for our run by correlation id for up to `wait_seconds`.
-    fn discover(
+    fn verify_terminal(
         &mut self,
         job: &Job,
-        lock: &LockGuard,
         rec: &mut Record,
-        wait_seconds: u64,
-    ) -> Result<(), JobError> {
-        let deadline = self.clock.now() + wait_seconds;
-        loop {
-            match self.find_runs(job, rec) {
-                Ok(found) if found.len() == 1 => {
-                    let run = &found[0];
-                    Self::apply_run(rec, run);
-                    let provenance_ok = run["head_sha"].as_str() == Some(rec.commit_sha.as_str())
-                        && run["head_branch"].as_str() == Some(rec.ref_name.as_str())
-                        && run["event"] == "workflow_dispatch"
-                        && run["path"].as_str().is_some_and(|p| {
-                            p == job.workflow || p.starts_with(&format!("{}@", job.workflow))
-                        })
-                        && run["run_attempt"] == 1;
-                    let at = self.stamp();
-                    rec.transition(State::Running, "run identified by correlation id", at);
-                    if !provenance_ok {
-                        let at = self.stamp();
-                        rec.note("provenance mismatch; cancelling own run", at);
-                        self.journal.save(lock, rec)?;
-                        self.request_cancel(job, lock, rec)?;
-                    }
-                    self.journal.save(lock, rec)?;
-                    return Ok(());
-                }
-                Ok(found) if found.len() > 1 => {
-                    let at = self.stamp();
-                    rec.transition(
-                        State::Unresolved,
-                        "multiple runs share correlation id; manual review",
-                        at,
-                    );
-                    self.journal.save(lock, rec)?;
-                    return Ok(());
-                }
-                _ => {}
-            }
-            if self.clock.now() >= deadline {
-                let at = self.stamp();
-                rec.transition(
-                    State::Unresolved,
-                    "run not found by correlation id; not retried",
-                    at,
-                );
-                self.journal.save(lock, rec)?;
-                return Ok(());
-            }
-            self.clock.sleep(self.poll_seconds);
+        id: u64,
+    ) -> Result<(), &'static str> {
+        let path = format!("/repos/{}/actions/runs/{id}", job.repo);
+        if rec.quota["observed_billable_ms"]
+            .as_u64()
+            .is_some_and(|ms| ms != 0)
+        {
+            return Err("previous nonzero billable time, stop and review");
         }
+        rec.jobs_verified = Some(false);
+        rec.artifacts_verified = false;
+        rec.quota["observed_billable_ms"] = Value::Null;
+        let jobs = self
+            .get_json(&format!("{path}/attempts/1/jobs?per_page=2"))
+            .map_err(|_| "job evidence unavailable")?;
+        let j = &jobs["jobs"][0];
+        let jid = j["id"]
+            .as_u64()
+            .filter(|id| *id > 0)
+            .ok_or("missing job id")?;
+        if jobs["total_count"] != 1
+            || jobs["jobs"].as_array().map(Vec::len) != Some(1)
+            || j["run_id"] != id
+            || j["run_attempt"] != 1
+            || j["head_sha"] != rec.commit_sha
+            || j["head_branch"] != "main"
+            || j["status"] != "completed"
+            || j["name"] != job.task
+            || j["labels"] != json!(["ubuntu-24.04"])
+            || j["conclusion"].as_str() != rec.conclusion.as_deref()
+            || rec.job_id.is_some_and(|prior| prior != jid)
+        {
+            return Err("job identity or result mismatch");
+        }
+        if j["conclusion"] == "success" {
+            let steps = j["steps"].as_array().ok_or("missing step evidence")?;
+            let expected = if job.task == "core-test" {
+                "Test reviewed infra-core"
+            } else {
+                "Bounded probe"
+            };
+            for name in ["Validate request", expected] {
+                if !steps.iter().any(|s| {
+                    s["name"] == name && s["status"] == "completed" && s["conclusion"] == "success"
+                }) {
+                    return Err("expected step did not succeed");
+                }
+            }
+        }
+        rec.job_id = Some(jid);
+        rec.jobs_verified = Some(true);
+        let artifacts = self
+            .get_json(&format!("{path}/artifacts?per_page=1"))
+            .map_err(|_| "artifact evidence unavailable")?;
+        if artifacts["total_count"] != 0 || artifacts["artifacts"] != json!([]) {
+            return Err("unexpected artifacts");
+        }
+        rec.artifacts_verified = true;
+        let timing = self
+            .get_json(&format!("{path}/timing"))
+            .map_err(|_| "timing unavailable")?;
+        let billable = &timing["billable"];
+        let linux = &billable["UBUNTU"];
+        let ms = linux["total_ms"].as_u64().ok_or("missing timing")?;
+        if billable.as_object().map(|v| v.len()) != Some(1)
+            || linux["jobs"] != 1
+            || linux["job_runs"].as_array().map(Vec::len) != Some(1)
+            || linux["job_runs"][0]["job_id"] != jid
+            || linux["job_runs"][0]["duration_ms"] != ms
+        {
+            return Err("incomplete timing evidence");
+        }
+        rec.quota["observed_billable_ms"] = ms.into();
+        if ms != 0 {
+            return Err("nonzero billable time, stop and review");
+        }
+        // Re-read after collecting evidence to catch reruns during reconciliation.
+        let latest = self.owned_run(rec, id)?;
+        if latest["status"] != "completed"
+            || latest["conclusion"].as_str() != rec.conclusion.as_deref()
+        {
+            return Err("terminal result changed");
+        }
+        Ok(())
     }
 
     fn request_cancel(
         &mut self,
-        job: &Job,
         lock: &LockGuard,
         rec: &mut Record,
-    ) -> Result<bool, JobError> {
-        let Some(id) = rec.run_id else {
-            return Ok(false);
-        };
-        let path = format!("/repos/{}/actions/runs/{id}/cancel", job.repo);
-        let result = self.http.send(Method::Post, &path, Some(b"{}"));
-        let at = self.stamp();
-        let ok = match result {
-            Ok(r) if r.status == 202 => {
-                rec.cancel_requested = true;
-                rec.note("cancel accepted for own run", at);
-                true
-            }
-            Ok(r) if r.status == 409 => {
-                rec.cancel_requested = true;
-                rec.note("cancel conflict http_409 (run already finishing)", at);
-                true
-            }
-            Ok(r) => {
-                rec.note(&format!("cancel failed {}", http_detail(r.status)), at);
-                false
-            }
-            Err(e) => {
-                rec.note(&format!("cancel ambiguous {}", e.code()), at);
-                false
-            }
-        };
+        id: u64,
+    ) -> Result<(), JobError> {
+        rec.cancel_requested = true;
+        rec.cancel_deadline_unix = Some(self.clock.now() + CANCEL_GRACE_SECONDS);
+        rec.note("cancel intent persisted", self.stamp());
         self.journal.save(lock, rec)?;
-        Ok(ok)
+        self.journal.check_lock(lock)?;
+        let path = format!("/repos/{}/actions/runs/{id}/cancel", rec.repo);
+        let detail = match self.http.send(Method::Post, &path, Some(b"{}")) {
+            Ok(r) if r.status == 202 => "cancel accepted, awaiting completion".into(),
+            Ok(r) if r.status == 409 => "cancel conflict, awaiting completion".into(),
+            Ok(r) => format!("cancel unconfirmed {}", http_detail(r.status)),
+            Err(e) => format!("cancel unconfirmed {}", e.code()),
+        };
+        rec.note(&detail, self.stamp());
+        self.journal
+            .save(lock, rec)
+            .map_err(|_| JobError::Unconfirmed(rec.cid.clone()))?;
+        Ok(())
     }
 
-    fn verify_jobs(&mut self, job: &Job, rec: &mut Record) {
-        let Some(id) = rec.run_id else { return };
-        // Post-run cost evidence: billable milliseconds reported by GitHub.
-        let billable = self
-            .get_json(&format!("/repos/{}/actions/runs/{id}/timing", job.repo))
-            .ok()
-            .and_then(|t| {
-                let all = t["billable"].as_object()?;
-                all.values()
-                    .map(|v| v["total_ms"].as_u64())
-                    .sum::<Option<u64>>()
-            });
-        if rec.quota.is_object() {
-            rec.quota["observed_billable_ms"] = billable.into();
-        }
-        let Ok(jobs) = self.get_json(&format!(
-            "/repos/{}/actions/runs/{id}/jobs?per_page=50",
-            job.repo
-        )) else {
-            return;
-        };
-        let mut names: Vec<String> = jobs["jobs"]
-            .as_array()
-            .map(|a| {
-                a.iter()
-                    .filter_map(|j| j["name"].as_str().map(str::to_string))
-                    .collect()
-            })
-            .unwrap_or_default();
-        names.sort();
-        let mut expected = job.expected_jobs.clone();
-        expected.sort();
-        rec.jobs_verified = Some(names == expected);
-    }
-
-    /// Polls our run until completed; cancels it once the deadline passes.
-    fn watch(&mut self, job: &Job, lock: &LockGuard, rec: &mut Record) -> Result<(), JobError> {
-        let Some(id) = rec.run_id else {
-            return Ok(());
-        };
-        let mut grace_until: Option<u64> = None;
-        loop {
-            if let Ok(run) = self.get_json(&format!("/repos/{}/actions/runs/{id}", job.repo)) {
-                let before = rec.run_status.clone();
-                Self::apply_run(rec, &run);
-                if rec.run_status.as_deref() == Some("completed") {
-                    self.verify_jobs(job, rec);
-                    let at = self.stamp();
-                    let detail = format!(
-                        "run completed: {}",
-                        rec.conclusion.as_deref().unwrap_or("unknown")
+    fn reconcile(
+        &mut self,
+        job: &Job,
+        cid: &str,
+        watch: bool,
+        mut cancel: bool,
+    ) -> Result<Record, JobError> {
+        let started = self.clock.now();
+        // An independent iteration cap also bounds a stalled or regressing wall clock.
+        for _ in 0..=60 {
+            let lock = self.journal.lock()?;
+            let mut rec = self
+                .journal
+                .list()?
+                .into_iter()
+                .find(|r| r.cid == cid)
+                .ok_or(journal::Error::NotFound)?;
+            let inputs: Vec<_> = rec.inputs.clone().into_iter().collect();
+            job.check_request(&rec.ref_name, &inputs)
+                .map_err(JobError::Denied)?;
+            if rec.job != job.name
+                || rec.workflow != job.workflow
+                || rec.workflow_sha256 != job.workflow_sha256
+                || rec.repo != job.repo
+                || !valid_sha(&rec.commit_sha)
+                || rec.timeout_minutes == 0
+                || rec.timeout_minutes > job.max_minutes
+                || rec.quota["owner_id"] != OWNER
+                || rec.quota["repository_id"] != REPO
+                || rec.quota["workflow_id"] != WORKFLOW
+            {
+                return Err(JobError::Denied("reservation does not match reviewed job"));
+            }
+            if !rec.state.active() {
+                return if cancel {
+                    Err(JobError::Denied("record is not active"))
+                } else {
+                    Ok(rec)
+                };
+            }
+            let Some(id) = rec.run_id else {
+                if rec.state == State::Intent {
+                    rec.transition(
+                        State::Unresolved,
+                        "interrupted dispatch without receipt",
+                        self.stamp(),
                     );
-                    rec.transition(State::Completed, &detail, at);
-                    self.journal.save(lock, rec)?;
-                    return Ok(());
+                    self.journal.save(&lock, &rec)?;
                 }
-                if before != rec.run_status {
-                    let at = self.stamp();
-                    let detail = format!(
-                        "run status {}",
-                        rec.run_status.as_deref().unwrap_or("unknown")
-                    );
-                    rec.note(&detail, at);
-                    self.journal.save(lock, rec)?;
+                return if cancel {
+                    Err(JobError::Denied("no dispatch receipt"))
+                } else {
+                    Ok(rec)
+                };
+            };
+            let run = match self.owned_run(&rec, id) {
+                Ok(run) => run,
+                Err(reason) => {
+                    rec.transition(State::Unresolved, reason, self.stamp());
+                    self.journal.save(&lock, &rec)?;
+                    return Ok(rec);
                 }
+            };
+            let changed =
+                rec.run_status.as_deref() != run["status"].as_str() || rec.state != State::Running;
+            rec.run_attempt = Some(1);
+            rec.run_status = run["status"].as_str().map(String::from);
+            rec.conclusion = run["conclusion"].as_str().map(String::from);
+            if run["status"] == "completed" {
+                rec.timed_out |= run["conclusion"] == "timed_out";
+                match self.verify_terminal(job, &mut rec, id) {
+                    Ok(()) => {
+                        rec.transition(State::Completed, "terminal evidence verified", self.stamp())
+                    }
+                    Err(reason) => rec.transition(State::Unresolved, reason, self.stamp()),
+                }
+                self.journal.save(&lock, &rec)?;
+                return Ok(rec);
             }
             let now = self.clock.now();
-            if now >= rec.deadline_unix && !rec.timed_out && !rec.cancel_requested {
-                rec.timed_out = true;
-                let at = self.stamp();
-                rec.note("deadline reached; cancelling own run", at);
-                self.journal.save(lock, rec)?;
+            if changed {
+                rec.transition(State::Running, "active run verified", self.stamp());
+                self.journal.save(&lock, &rec)?;
             }
-            if now >= rec.deadline_unix || rec.cancel_requested {
-                let until = *grace_until.get_or_insert(now + CANCEL_GRACE_SECONDS);
-                if !rec.cancel_requested {
-                    self.request_cancel(job, lock, rec)?;
+            if !rec.cancel_requested && (cancel || (watch && now >= rec.deadline_unix)) {
+                let account = self.get_json("/user");
+                if !account.is_ok_and(|a| a["id"] == OWNER && a["login"] == "kimdat546") {
+                    rec.transition(
+                        State::Unresolved,
+                        "cannot verify cancelling account",
+                        self.stamp(),
+                    );
+                    self.journal.save(&lock, &rec)?;
+                    return Ok(rec);
                 }
-                if now >= until {
-                    let at = self.stamp();
-                    rec.note("cancel not confirmed within grace; record stays active", at);
-                    self.journal.save(lock, rec)?;
-                    return Ok(());
+                // A restarted CLI may have different credentials. Re-read the
+                // attempt after that check and before committing the cancel.
+                match self.owned_run(&rec, id) {
+                    Ok(current) if current["status"] == "completed" => continue,
+                    Ok(_) => {}
+                    Err(reason) => {
+                        rec.transition(State::Unresolved, reason, self.stamp());
+                        self.journal.save(&lock, &rec)?;
+                        return Ok(rec);
+                    }
                 }
+                rec.timed_out = self.clock.now() >= rec.deadline_unix;
+                self.request_cancel(&lock, &mut rec, id)?;
             }
-            self.clock.sleep(self.poll_seconds);
+            cancel = false;
+            if !watch {
+                return Ok(rec);
+            }
+            let now = self.clock.now();
+            if now < started || rec.cancel_deadline_unix.is_some_and(|d| now >= d) {
+                rec.note("watch stopped without terminal confirmation", self.stamp());
+                self.journal.save(&lock, &rec)?;
+                return Ok(rec);
+            }
+            let until = rec.cancel_deadline_unix.unwrap_or(rec.deadline_unix);
+            drop(lock);
+            self.clock.sleep(10.min(until.saturating_sub(now)));
         }
+        Err(JobError::Denied(
+            "watch limit reached, reservation remains active",
+        ))
     }
 
-    /// Reconciles a record (read-only search by correlation id; never dispatches).
     pub fn status(&mut self, job: &Job, cid: &str, watch: bool) -> Result<Record, JobError> {
-        let lock = self.journal.lock(cid)?;
-        let mut rec = self.journal.load(cid)?;
-        if rec.state == State::Intent {
-            let at = self.stamp();
-            rec.transition(
-                State::Unresolved,
-                "intent without dispatch receipt (interrupted); not retried",
-                at,
-            );
-            self.journal.save(&lock, &rec)?;
-        }
-        if matches!(rec.state, State::Dispatched | State::Unresolved) && rec.run_id.is_none() {
-            self.discover(job, &lock, &mut rec, 0)?;
-        }
-        if rec.state == State::Running {
-            if watch {
-                self.watch(job, &lock, &mut rec)?;
-            } else if let Some(id) = rec.run_id
-                && let Ok(run) = self.get_json(&format!("/repos/{}/actions/runs/{id}", job.repo))
-            {
-                Self::apply_run(&mut rec, &run);
-                if rec.run_status.as_deref() == Some("completed") {
-                    self.verify_jobs(job, &mut rec);
-                    let at = self.stamp();
-                    rec.transition(State::Completed, "run completed (reconciled)", at);
-                }
-                self.journal.save(&lock, &rec)?;
-            }
-        }
-        Ok(rec)
+        self.reconcile(job, cid, watch, false)
     }
-
-    /// Cancels our own run (looked up by correlation id), bounded wait.
     pub fn cancel(&mut self, job: &Job, cid: &str) -> Result<Record, JobError> {
-        let lock = self.journal.lock(cid)?;
-        let mut rec = self.journal.load(cid)?;
-        if !rec.state.active() {
-            return Err(JobError::Denied("record is not active"));
-        }
-        if rec.run_id.is_none() {
-            self.discover(job, &lock, &mut rec, 0)?;
-        }
-        if rec.run_id.is_none() {
-            return Err(JobError::Denied(
-                "no run identified for this correlation id",
-            ));
-        }
-        self.request_cancel(job, &lock, &mut rec)?;
-        self.watch(job, &lock, &mut rec)?;
-        Ok(rec)
-    }
-
-    /// Operator closes an unresolved record only after a fresh search finds no run.
-    pub fn abandon(&mut self, job: &Job, cid: &str) -> Result<Record, JobError> {
-        let lock = self.journal.lock(cid)?;
-        let mut rec = self.journal.load(cid)?;
-        if !matches!(
-            rec.state,
-            State::Intent | State::Unresolved | State::Dispatched
-        ) || rec.run_id.is_some()
-        {
-            return Err(JobError::Denied("only unresolved records without a run"));
-        }
-        match self.find_runs(job, &rec) {
-            Ok(found) if found.is_empty() => {
-                let at = self.stamp();
-                rec.transition(
-                    State::Abandoned,
-                    "operator confirmed: no run for correlation id",
-                    at,
-                );
-                self.journal.save(&lock, &rec)?;
-                Ok(rec)
-            }
-            Ok(_) => Err(JobError::Denied(
-                "a run with this correlation id exists; use status",
-            )),
-            Err(_) => Err(JobError::Preflight("run search failed; nothing changed")),
-        }
+        self.reconcile(job, cid, true, true)
     }
 }

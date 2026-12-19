@@ -1,5 +1,5 @@
-//! Durable single-host job journal (format v2: canonical JSON + SHA-256,
-//! atomic rename, fsync, exclusive lock file). Trusted private directory only;
+//! Durable single-host job journal (format v3: canonical JSON + SHA-256,
+//! atomic rename, fsync, OS writer lock). Trusted private directory only;
 //! not a distributed lease. Any unexpected or corrupt entry fails closed.
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -11,8 +11,8 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 const FORMAT: &str = "infra-job-journal";
-const VERSION: u64 = 2;
-const LOCK: &str = "lock";
+const VERSION: u64 = 3;
+const MAX_RECORDS: usize = 512;
 const MAX_RECORD: u64 = 256 * 1024;
 const MAX_EVENTS: usize = 64;
 
@@ -21,9 +21,7 @@ const MAX_EVENTS: usize = 64;
 pub enum State {
     /// Intent persisted; dispatch request outcome not yet recorded.
     Intent,
-    /// Dispatch accepted (HTTP 2xx); run not yet identified.
-    Dispatched,
-    /// Our run identified by correlation id; not yet terminal.
+    /// Dispatch returned a persistent run id, verify it on every read.
     Running,
     /// Run reached a terminal GitHub conclusion.
     Completed,
@@ -31,17 +29,12 @@ pub enum State {
     Rejected,
     /// Ambiguous outcome. Never re-dispatched automatically.
     Unresolved,
-    /// Operator confirmed no run exists for this correlation id.
-    Abandoned,
 }
 
 impl State {
-    /// Active records block any new dispatch for the same job.
+    /// Active records block any new dispatch across the workflow.
     pub fn active(self) -> bool {
-        matches!(
-            self,
-            Self::Intent | Self::Dispatched | Self::Running | Self::Unresolved
-        )
+        matches!(self, Self::Intent | Self::Running | Self::Unresolved)
     }
 }
 
@@ -74,8 +67,9 @@ pub struct Record {
     pub run_url: Option<String>,
     pub run_status: Option<String>,
     pub conclusion: Option<String>,
-    pub run_started_at: Option<String>,
-    pub run_updated_at: Option<String>,
+    pub cancel_deadline_unix: Option<u64>,
+    pub job_id: Option<u64>,
+    pub artifacts_verified: bool,
     pub cancel_requested: bool,
     pub timed_out: bool,
     pub jobs_verified: Option<bool>,
@@ -106,6 +100,7 @@ impl Record {
 
 #[derive(Debug, PartialEq)]
 pub enum Error {
+    NotInitialized,
     PrivateDirectory,
     LockHeld,
     Corrupt,
@@ -117,6 +112,7 @@ pub enum Error {
 impl Error {
     pub fn code(&self) -> &'static str {
         match self {
+            Self::NotInitialized => "journal_missing_or_uninitialized",
             Self::PrivateDirectory => "journal_directory_not_private",
             Self::LockHeld => "journal_lock_held",
             Self::Corrupt => "journal_record_corrupt",
@@ -156,37 +152,66 @@ pub struct Journal {
     root: PathBuf,
 }
 
-/// Held while mutating the journal. Removed on normal return or unwind;
-/// a hard crash leaves it in place on purpose (never stolen automatically).
-pub struct LockGuard {
-    path: PathBuf,
-    token: String,
-}
-
-impl Drop for LockGuard {
-    fn drop(&mut self) {
-        if fs::read_to_string(&self.path).is_ok_and(|t| t == self.token) {
-            let _ = fs::remove_file(&self.path);
-        }
-    }
-}
+/// A crash drops only the kernel lock, never the durable reservation.
+pub struct LockGuard(File);
 
 impl Journal {
-    /// Opens (creating 0700 if missing) a private journal directory.
-    pub fn open(root: &Path) -> Result<Self, Error> {
-        match fs::symlink_metadata(root) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                DirBuilder::new().recursive(true).mode(0o700).create(root)?;
-            }
-            Err(_) => return Err(Error::Io),
-            Ok(_) => {}
-        }
+    pub fn read_only(root: &Path) -> Self {
+        Self { root: root.into() }
+    }
+
+    fn ledger(&self) -> PathBuf {
+        self.root.with_file_name("m3-reservations")
+    }
+
+    fn header(&self) -> Result<String, Error> {
+        let m = self.check_root()?;
+        Ok(format!("{FORMAT} {VERSION} {} {}\n", m.dev(), m.ino()))
+    }
+
+    /// Explicit one-time bootstrap only. Refuse an existing directory or ledger.
+    pub fn init(root: &Path) -> Result<Self, Error> {
         let journal = Self { root: root.into() };
-        journal.check_root()?;
+        let parent = root.parent().ok_or(Error::PrivateDirectory)?;
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(parent)?;
+        journal.check_parent()?;
+        if journal.ledger().try_exists()? || root.try_exists()? {
+            return Err(Error::Unexpected);
+        }
+        DirBuilder::new().mode(0o700).create(root)?;
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(journal.ledger())?;
+        file.write_all(journal.header()?.as_bytes())?;
+        file.sync_all()?;
+        sync_dir(parent)?;
+        Self::open(root)
+    }
+
+    pub fn open(root: &Path) -> Result<Self, Error> {
+        let journal = Self { root: root.into() };
+        if !root.try_exists()? || !journal.ledger().try_exists()? {
+            return Err(Error::NotInitialized);
+        }
+        journal.check_ledger()?;
         Ok(journal)
     }
 
+    fn check_parent(&self) -> Result<(), Error> {
+        let meta = fs::symlink_metadata(self.root.parent().ok_or(Error::PrivateDirectory)?)?;
+        if !meta.is_dir() || meta.mode() & 0o022 != 0 {
+            return Err(Error::PrivateDirectory);
+        }
+        Ok(())
+    }
+
     fn check_root(&self) -> Result<fs::Metadata, Error> {
+        self.check_parent()?;
         let meta = fs::symlink_metadata(&self.root)?;
         if !meta.is_dir() || meta.mode() & 0o077 != 0 {
             return Err(Error::PrivateDirectory);
@@ -194,38 +219,66 @@ impl Journal {
         Ok(meta)
     }
 
-    pub fn lock(&self, token: &str) -> Result<LockGuard, Error> {
-        let root = self.check_root()?;
-        let path = self.root.join(LOCK);
-        let mut file = match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&path)
+    fn check_ledger(&self) -> Result<fs::Metadata, Error> {
+        let meta = fs::symlink_metadata(self.ledger())?;
+        if !meta.is_file()
+            || meta.mode() & 0o077 != 0
+            || meta.nlink() != 1
+            || meta.uid() != self.check_root()?.uid()
+            || meta.len() > (MAX_RECORDS * 20 + 128) as u64
         {
-            Ok(f) => f,
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => return Err(Error::LockHeld),
-            Err(_) => return Err(Error::Io),
-        };
-        let guard = LockGuard {
-            path,
-            token: token.into(),
-        };
-        if file.metadata()?.uid() != root.uid() {
             return Err(Error::PrivateDirectory);
         }
-        file.write_all(token.as_bytes())?;
-        file.sync_all()?;
-        sync_dir(&self.root)?;
+        Ok(meta)
+    }
+
+    pub fn lock(&self) -> Result<LockGuard, Error> {
+        self.check_ledger()?;
+        let file = OpenOptions::new()
+            .read(true)
+            .append(true)
+            .open(self.ledger())?;
+        file.try_lock().map_err(|_| Error::LockHeld)?;
+        let guard = LockGuard(file);
+        self.check_lock(&guard)?;
         Ok(guard)
+    }
+
+    pub fn check_lock(&self, guard: &LockGuard) -> Result<(), Error> {
+        let meta = self.check_ledger()?;
+        let held = guard.0.metadata()?;
+        if (meta.dev(), meta.ino()) != (held.dev(), held.ino()) {
+            return Err(Error::Corrupt);
+        }
+        Ok(())
+    }
+
+    // The independent append-only index detects missing records, even if
+    // the entire journal directory was replaced. A torn pair blocks mutation.
+    pub fn reserve(&self, lock: &LockGuard, record: &Record) -> Result<(), Error> {
+        self.check_lock(lock)?;
+        let records = self.list()?;
+        if !valid_cid(&record.cid)
+            || record.state != State::Intent
+            || records.len() >= MAX_RECORDS
+            || records
+                .iter()
+                .any(|r| r.cid == record.cid || r.state.active())
+        {
+            return Err(Error::Unexpected);
+        }
+        writeln!(&lock.0, "{}", record.cid)?;
+        lock.0.sync_all()?;
+        self.save(lock, record)
     }
 
     fn path(&self, cid: &str) -> PathBuf {
         self.root.join(format!("{cid}.json"))
     }
 
-    pub fn save(&self, _lock: &LockGuard, record: &Record) -> Result<(), Error> {
-        if !valid_cid(&record.cid) {
+    pub fn save(&self, lock: &LockGuard, record: &Record) -> Result<(), Error> {
+        self.check_lock(lock)?;
+        if !valid_cid(&record.cid) || record.events.len() > MAX_EVENTS {
             return Err(Error::Corrupt);
         }
         let value = serde_json::to_value(record).map_err(|_| Error::Corrupt)?;
@@ -236,6 +289,9 @@ impl Journal {
             "record": value,
         });
         let bytes = serde_json::to_vec_pretty(&envelope).map_err(|_| Error::Corrupt)?;
+        if bytes.len() as u64 >= MAX_RECORD {
+            return Err(Error::Corrupt);
+        }
         let tmp = self.root.join(format!("{}.json.tmp", record.cid));
         let mut file = OpenOptions::new()
             .write(true)
@@ -292,17 +348,27 @@ impl Journal {
     /// Every record; unexpected files (including interrupted writes) fail closed.
     pub fn list(&self) -> Result<Vec<Record>, Error> {
         self.check_root()?;
+        self.check_ledger()?;
+        let ledger = fs::read_to_string(self.ledger())?;
+        let ids = ledger.strip_prefix(&self.header()?).ok_or(Error::Corrupt)?;
+        let mut expected = std::collections::BTreeSet::new();
+        if !ledger.ends_with('\n')
+            || !ids.lines().all(|id| valid_cid(id) && expected.insert(id))
+            || expected.len() > MAX_RECORDS
+        {
+            return Err(Error::Corrupt);
+        }
         let mut out = Vec::new();
         for entry in fs::read_dir(&self.root)? {
             let name = entry?.file_name();
             let name = name.to_str().ok_or(Error::Unexpected)?;
-            if name == LOCK {
-                continue;
-            }
             match name.strip_suffix(".json") {
-                Some(cid) if valid_cid(cid) => out.push(self.load(cid)?),
+                Some(cid) if expected.remove(cid) => out.push(self.load(cid)?),
                 _ => return Err(Error::Unexpected),
             }
+        }
+        if !expected.is_empty() {
+            return Err(Error::Corrupt);
         }
         out.sort_by(|a, b| a.created_at.cmp(&b.created_at));
         Ok(out)
@@ -354,8 +420,9 @@ pub(crate) mod tests {
             run_url: None,
             run_status: None,
             conclusion: None,
-            run_started_at: None,
-            run_updated_at: None,
+            cancel_deadline_unix: None,
+            job_id: None,
+            artifacts_verified: false,
             cancel_requested: false,
             timed_out: false,
             jobs_verified: None,
@@ -368,15 +435,15 @@ pub(crate) mod tests {
     #[test]
     fn round_trip_lock_and_tamper_detection() {
         let dir = TempDir::new("journal");
-        let journal = Journal::open(&dir.0).unwrap();
-        let lock = journal.lock("t1").unwrap();
-        assert_eq!(journal.lock("t2").err(), Some(Error::LockHeld));
+        let journal = Journal::init(&dir.0).unwrap();
+        let lock = journal.lock().unwrap();
+        assert_eq!(journal.lock().err(), Some(Error::LockHeld));
         let record = sample("m3-0123456789abcdef");
-        journal.save(&lock, &record).unwrap();
+        journal.reserve(&lock, &record).unwrap();
         assert_eq!(journal.load(&record.cid).unwrap(), record);
         assert_eq!(journal.list().unwrap().len(), 1);
         drop(lock);
-        assert!(journal.lock("t3").is_ok());
+        assert!(journal.lock().is_ok());
 
         let path = dir.0.join("m3-0123456789abcdef.json");
         let text = fs::read_to_string(&path)
@@ -390,10 +457,10 @@ pub(crate) mod tests {
     #[test]
     fn interrupted_write_and_open_permissions_fail_closed() {
         let dir = TempDir::new("perm");
-        let journal = Journal::open(&dir.0).unwrap();
+        let journal = Journal::init(&dir.0).unwrap();
         fs::write(dir.0.join("m3-0123456789abcdef.json.tmp"), b"{}").unwrap();
         assert_eq!(journal.list().err(), Some(Error::Unexpected));
         fs::set_permissions(&dir.0, fs::Permissions::from_mode(0o755)).unwrap();
-        assert_eq!(journal.lock("t").err(), Some(Error::PrivateDirectory));
+        assert_eq!(journal.lock().err(), Some(Error::PrivateDirectory));
     }
 }
