@@ -1,0 +1,11 @@
+[Unit]
+Description=Sample VPS resource usage every five minutes
+
+[Timer]
+OnActiveSec=15s
+OnUnitActiveSec=5min
+AccuracySec=1s
+Unit=infra-vps.service
+
+[Install]
+WantedBy=timers.target

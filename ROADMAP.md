@@ -17,14 +17,14 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 | P1 | Foundation | Tested offline by inventory validation. Repository public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
 | P2 | FinOps & inventory | Live verified for local Cloudflare probe. Worker tokens and GitHub Billing unverified | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
 | P3 | Compute | Live verified for main-only M3 probe and deadline cancellation | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
-| P4 | Private machines/network | Live verified for Mac and ThinkPad telemetry v2. VPS pending | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
+| P4 | Private machines/network | Live verified for Mac, ThinkPad and VPS telemetry v2 | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
 | P5 | Dashboard/observability | Live verified for PWA and option A deployment. Signed-in refresh pending | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
 | P6 | Deployment | Live verified for staging rollback. Production tool use owner-reported | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
 | P7 | Optimization | Live verified for provisional M6 snapshot. Restore drill planned | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
 
 ## ThinkPad delivery priority
 
-Mac and ThinkPad are reporting. Verify [ThinkPad update and recovery](runbooks/THINKPAD_PILOT.md) before expanding to VPS. Multi-AI management remains deferred.
+Mac, ThinkPad and one VPS are reporting. Verify [ThinkPad update and recovery](runbooks/THINKPAD_PILOT.md) separately. Multi-AI management remains deferred.
 
 ## Delivery order (owner's current product direction)
 | Milestone | Deliverable | Status | Exit evidence |
@@ -32,7 +32,7 @@ Mac and ThinkPad are reporting. Verify [ThinkPad update and recovery](runbooks/T
 | M1 | Read-only dashboard and migration foundation | Accepted offline | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Live verified for deployment and denial tests | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
 | M3 | Development orchestration | Live verified for main-only probe | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
-| M4 | Private machines/network | Live verified for both senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
+| M4 | Private machines/network | Live verified for three senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Live verified on staging, production use owner-reported | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Tested offline classifier and live verified snapshot | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
 
@@ -123,7 +123,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
 - [x] [Retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) implemented and tested offline for 30-day sample and 90-day audit windows.
 - [ ] Verify pruning on aged production data and owner-only Machines and Activity views.
 - [ ] Confirm [ThinkPad](runbooks/THINKPAD_PILOT.md) automatic activation of signed `agent-1`, recovery and controlled withdrawal.
-- [ ] VPS agents remain uninstalled. Resolve low RAM on `azdigi` and SSH timeout on `dst` before reassessing scope and capacity. Protect Dify and AdGuard.
+- [x] Enable [one bounded VPS sender](runbooks/VPS_TRACKING.md) with its own identity and verify signed samples. Keep development builds off this host.
 
 ## M5 acceptance checklist
 
@@ -136,10 +136,10 @@ The seven-day trial has been retired. Do not rerun or backfill it.
 - [ ] Verify authenticated owner read after release. Recheck Access redirects against the same release.
 
 ## M6 acceptance checklist
-**2026-12-19 progress (real, read-only):** [placement report](reports/m6/2026-12-19-placement.md) from live D1 `machine_metrics` (Mac + ThinkPad, ~55 min / 12–13 samples each), SSH read of ThinkPad and `azdigi` (`dst` unreachable), Cloudflare `wrangler` lists and GitHub Actions run timing (40 runs, 0 billable ms). Offline classifier `infra placement query|report` (Rust, unit tests) added. Recommendations are provisional until at least one full day of samples exists.
+**2026-12-19 progress (read-only).** The first [placement report](reports/m6/2026-12-19-placement.md) used D1 readings from Mac and ThinkPad, private host checks, Cloudflare inventory and GitHub Actions timing. It predates the single VPS enrollment. The offline classifier `infra placement query|report` has Rust unit tests. Recommendations are provisional until at least one full day of samples exists.
 
 - [x] **First real observation snapshot and offline classifier.** Aggregate-only report in Git; `infra placement report` turns `machine_metrics` aggregates into per-node pressure and a target per workload class (CI/heavy build → GitHub Actions while public; always-on light → ThinkPad when pressure low and ≥ 2 GB free; Mac interactive only).
-- [ ] **Representative window.** ≥ 288 samples (1 day) per node, preferably 7 days; re-run the report. Missing: Workers request/D1 write analytics, R2 usage, `dst` access, VPS costs, macOS PSI/temperature (not available on macOS).
+- [ ] **Representative window.** ≥ 288 samples (1 day) per node, preferably 7 days; re-run the report. Missing: Workers request/D1 write analytics, R2 usage, VPS costs, macOS PSI/temperature (not available on macOS).
 - [ ] **Separate, bounded read-only evidence approval.** Pin the exact
   workload/revision, target, data sources, authorized recipient, observation
   window, limits and expected zero incremental cash. Establish actual
