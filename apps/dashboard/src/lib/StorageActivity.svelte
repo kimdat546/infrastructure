@@ -2,7 +2,8 @@
   import AuditLog from './AuditLog.svelte';
   import {onMount} from 'svelte';
   import {extra,observations,storageDays,type StorageDay,type Observation} from './operations';
-  let {activity}:{activity:boolean}=$props();
+  import type {Snapshot} from './private-api';
+  let {activity,snapshot}:{activity:boolean;snapshot:Snapshot}=$props();
   let readings=$state<Observation[]>([]);
   let days=$state<StorageDay[]>([]);
   let status=$state('Loading records…');
@@ -12,9 +13,16 @@
   const date=(x:number)=>new Date(x*1000).toISOString();
   const max=$derived(Math.max(1,...days.map(d=>d[selected])));
   onMount(()=>{
+    const now=Math.floor(Date.now()/1000);
+    // v4+ already carries the same account reading. Keep the separate read for older schemas.
+    if(activity && 'traffic' in snapshot){
+      const {requests,errors}=snapshot.traffic.account;
+      try{readings=observations([[snapshot.observed_unix,requests,errors]],now);}
+      catch{status='Additional records unavailable';}
+      return;
+    }
     const c=new AbortController();
     const timer=setTimeout(()=>c.abort(),5000);
-    const now=Math.floor(Date.now()/1000);
     extra(activity?'activity':'storage',c.signal).then(data=>{
       if(activity)readings=observations(data,now);
       else days=storageDays(data,now);

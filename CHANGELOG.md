@@ -665,3 +665,8 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 
 - M5 released `aed36c89e571` (#28 and #30) as [version 12](runbooks/PRIVATE_DASHBOARD.md#current-deployment) at 100%. All three module digests matched, all seven bindings were inherited and the Access probes passed. The Dashboard allows signed read lifetimes up to 730 hours.
 - The existing Ardia session passed Overview v6, Refresh, Machines, machine history and FinOps. Activity audit loaded. The latest provider reading failed in Ardia. A natural cold load and a newly issued 730-hour session remain unverified.
+
+## 2026-12-20 — Activity provider reading
+
+- Reused the authenticated v4–v6 snapshot for Activity. Older schemas retain the separate request. Audit, storage, Access and API behavior are unchanged.
+- A blocked secondary request reproduced the missing table before the fix. The signed Worker and Chromium regression passed after the change. Local Ardia displayed both the reading and audit without requesting the blocked path. No deployment.
