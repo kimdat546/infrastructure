@@ -1,10 +1,12 @@
 import {audit} from '../dashboard/src/lib/audit';
 // Cloudflare HTTP, Access and Web Crypto adapter. Rust/Wasm owns the API payload.
 import {storageDays,observations,devices} from '../dashboard/src/lib/operations';
+import {hosts} from '../dashboard/src/lib/machine';
 import api from './api.wasm';
 import {common,deny,type AccessEnv} from './worker-http';
 
-type QueryDB={prepare(sql:string):{first():Promise<{observed:number; inventory:string; days:string}|null>;all():Promise<{results:Record<string,unknown>[]}>}};
+type Rows={all():Promise<{results:Record<string,unknown>[]}>};
+type QueryDB={prepare(sql:string):Rows&{first():Promise<{observed:number; inventory:string; days:string}|null>;bind(...args:unknown[]):Rows}};
 interface Env extends AccessEnv { STORAGE?:string; MACHINES?:QueryDB; HISTORY: QueryDB }
 interface Rust {
   memory: WebAssembly.Memory;
@@ -79,8 +81,35 @@ export async function supplemental(path:string,env:Env){
       return x;
     }),now));
   }
+  if(path==='/api/v1/machine-history'){
+    if(!env.MACHINES)return json(null);
+    return json(await machineHistory(env.MACHINES,now));
+  }
   const rows=await env.HISTORY.prepare(
     "SELECT observed,json_extract(inventory,'$[19]') AS requests,json_extract(inventory,'$[20]') AS errors FROM observations ORDER BY observed DESC LIMIT 8"
   ).all();
   return json(observations(rows.results.map(r=>[r.observed,r.requests,r.errors]),now));
+}
+
+// Read-only hourly averages for the last seven days, every node, from sample_history.
+// At most 3 nodes x 169 hours; reads about 288 rows per node per day of window.
+export const historyHours=7*24;
+const historySql='SELECT node,observed/3600*3600 AS hour,count(*) AS samples,'+
+  'CAST(round(avg(cpu_bp)) AS INTEGER) AS cpu_bp,'+
+  'CAST(round(avg(memory_total-memory_available)) AS INTEGER) AS memory_used,'+
+  'CAST(round(avg(memory_total)) AS INTEGER) AS memory_total,'+
+  'CAST(round(avg(root_total-root_available)) AS INTEGER) AS root_used,'+
+  'CAST(round(avg(root_total)) AS INTEGER) AS root_total,'+
+  'CAST(round(avg(rx_bps)) AS INTEGER) AS rx_bps,CAST(round(avg(tx_bps)) AS INTEGER) AS tx_bps '+
+  'FROM sample_history WHERE observed>=? GROUP BY node,hour ORDER BY node,hour LIMIT 600';
+const historyFields=['cpu_bp','memory_used','memory_total','root_used','root_total','rx_bps','tx_bps'] as const;
+export async function machineHistory(db:QueryDB,now:number){
+  const since=now-now%3600-historyHours*3600;
+  const rows=await db.prepare(historySql).bind(since).all();
+  return rows.results.map(r=>{
+    if(!hosts.includes(r.node as never)||!Number.isSafeInteger(r.hour)||(r.hour as number)<since||(r.hour as number)>now+60||
+       !Number.isSafeInteger(r.samples)||(r.samples as number)<1||(r.samples as number)>60)throw Error();
+    for(const k of historyFields)if(r[k]!==null&&!(Number.isSafeInteger(r[k])&&(r[k] as number)>=0))throw Error();
+    return Object.fromEntries(['node','hour','samples',...historyFields].map(k=>[k,r[k]]));
+  });
 }
