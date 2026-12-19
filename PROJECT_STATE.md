@@ -2,22 +2,22 @@
 
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
-GitHub and Git confirm Dashboard PRs #28 and #30 on `main` at `aed36c89e571`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
+GitHub and Git confirm Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
 
 | Area | Status | Next gate |
 |---|---|---|
 | M1 dashboard | Accepted offline. Eight routes tested and legacy JS retired. | Keep CI and browser checks passing. |
-| M2 private MVP | Signed-in Overview v6 and Refresh verified. Access guards all 20 tested paths. | Verify Activity in Ardia after release. GitHub Billing remains unresolved. |
+| M2 private MVP | Signed-in Overview v6, Refresh and Activity verified. Access guards all 20 tested paths. | GitHub Billing remains unresolved. |
 | M3 jobs | Live verified for [main-only probe](runbooks/M3_JOBS.md), including success on [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). Earlier runs demonstrated deadline cancellation. | Public logs and single-host journal limit recovery and confidentiality. |
-| M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, Activity, recovery and pruning on real data. |
+| M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, recovery and pruning on real data. |
 | M5 releases | Staging verified. Dashboard production apply and verify passed. | Observe a newly issued session and a natural cold load. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
 
 ## Dashboard and Billing
 
-[Dashboard production](runbooks/PRIVATE_DASHBOARD.md#current-deployment) runs `68b9b121` at 100% from `aed36c89e571`. On 2026-12-20 ICT an existing Ardia session loaded Overview v6 and Refresh with one request each. The chart showed all 30 days. Machines, machine history and FinOps passed. The audit log loaded, but the Activity reading failed before an HTTP response was observed.
+[Dashboard production](runbooks/PRIVATE_DASHBOARD.md#current-deployment) runs `7d789e10` at 100% from `4fcf1bd88d26`. On 2026-12-20 ICT an existing Ardia session verified the Activity reading and audit log after internal navigation, Refresh and direct page load. The reading matched the snapshot time with no secondary Activity request. Overview v6, Refresh, Machines, machine history and FinOps passed.
 
-**Activity investigation, 2026-12-20 ICT.** In a local test without a service worker, Ardia blocked `/api/v1/activity` before it reached the server (`ERR_BLOCKED_BY_CLIENT`). This reproduced with the UI rebuilt from `9c1f762` and the deployed `aed36c89e571` assets. Chromium reached the same endpoint. Simulating the block with the shipped service worker reproduced the production symptoms. The exact blocking rule remains unknown. The proposed UI reads the same account metrics from the validated Dashboard snapshot on v4–v6. Verified locally, pending release.
+**Activity investigation, 2026-12-20 ICT.** In a local test without a service worker, Ardia blocked `/api/v1/activity` before it reached the server (`ERR_BLOCKED_BY_CLIENT`). This reproduced with the UI rebuilt from `9c1f762` and the deployed `aed36c89e571` assets. Chromium reached the same endpoint. Simulating the block with the shipped service worker reproduced the production symptoms. The exact blocking rule remains unknown. The released UI reads these metrics from the validated v4–v6 Dashboard snapshot. The fix passed local and production checks.
 
 On 2026-12-19 the owner reported an initial Overview error followed by successful signed-in reads. Cloudflare HTTP analytics recorded dashboard API successes. Worker analytics around the snapshot show a successful invocation longer than the UI's five-second limit. The two aggregates have no shared request identifier or browser abort trace. Local Chromium reproduced the timeout with a slow mock provider. Chromium and workerd confirmed the source fix. The production check did not establish a cold cache or the cause of the original incident.
 
@@ -39,7 +39,7 @@ On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 mont
 
 ## Releases
 
-[PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the staging cycle. On 2026-12-20 ICT the production plan on `33238be` was superseded without applying it. After [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed on `aed36c89e571`, a fresh plan verified `6266af44` as the rollback target. M5 released and verified `68b9b121` from the Mac with Wrangler OAuth. No rollback occurred.
+[PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the staging cycle. On 2026-12-20 ICT the production plan on `33238be` was superseded without applying it. After [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed on `aed36c89e571`, a fresh plan verified `6266af44` as the rollback target. M5 released and verified `68b9b121` from the Mac with Wrangler OAuth. After [CI for #32 on main](https://github.com/kimdat546/infrastructure/actions/runs/50523379894) passed, a fresh M5 plan verified that version as the rollback target for the Activity release. Apply and verify passed for `7d789e10`. No rollback occurred.
 
 ## Chưa làm
 

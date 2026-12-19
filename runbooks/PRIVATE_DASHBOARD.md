@@ -6,6 +6,22 @@
 
 ## Current deployment
 
+**2026-12-20 ICT · version 13, `7d789e10`, at 100%.** M5 released [`4fcf1bd88d26`](https://github.com/kimdat546/infrastructure/commit/4fcf1bd88d26fcbec8e7fcd999ab6ed283f475c5) from the Mac with Wrangler OAuth after [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50523379894) passed. [PR #32](https://github.com/kimdat546/infrastructure/pull/32) uses the authenticated Dashboard snapshot for the Activity reading on schemas 4–6.
+
+| Module | Bytes | SHA-256 |
+|---|---|---|
+| api.wasm | 131705 | `fd23f9654b848ff1195d80f2476cec30c58f7ddccd4f4ebad1f16cf76631eba4` |
+| assets.js | 275495 | `b2d367bbb4b3e1d047fa8b10452c850018ba235dfee763a44afb641890a2aac0` |
+| worker.js | 45012 | `014188ba32fcaf431ad21e23f44d6f809602861494edfcb533a7f87e99d5484e` |
+
+- **Release.** Plan completed at 01:28:48, apply at 01:30:10 and independent verify at 01:31:04 ICT. All three passed ten HTTP probes on the first attempt and in two confirmation rounds. The live module digests matched the pinned build. Only `assets.js` changed.
+- **Scope.** All seven bindings were inherited. D1, the six secret binding names and types, runtime, domain and routes matched version 12. Public DNS resolved, workers.dev and previews stayed off and 20 anonymous paths redirected to the expected Access login before and after release. The [Access checklist](#access-configuration-checklist) showed no drift.
+- **Activity.** With an existing Ardia session and the service worker active, internal navigation, Refresh evidence and a direct page load all showed Latest provider reading and Agent audit log. The reading time matched the snapshot and the displayed request and error counts were valid. The page showed no `Additional records unavailable` message. Each load used one Dashboard request and one audit request, both HTTP 200. No secondary `/api/v1/activity` request was made.
+- **Other checks.** Overview v6 and Refresh each returned 200 with a dated snapshot. Machines showed three fresh samples. Both machine APIs returned 200. FinOps loaded with the invoice marked unknown. A new 730-hour session and a natural cold load remain unverified.
+- **Rollback.** The verified target in this release's private apply evidence is [version 12](#previous-68b9b121-deployment). It supports the same 730-hour ceiling but still makes the separate Activity request. No rollback occurred.
+
+## Previous 68b9b121 deployment
+
 **2026-12-20 ICT · version 12, `68b9b121`, at 100%.** M5 released [`aed36c89e571`](https://github.com/kimdat546/infrastructure/commit/aed36c89e571f5aba4590f2f2c385993e385cc65) from the Mac with Wrangler OAuth after [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed. This includes the 30-second total wait and bounded retry for Overview (#28) and the [730-hour Dashboard read ceiling](#dashboard-read-session) (#30).
 
 | Module | Bytes | SHA-256 |
@@ -17,8 +33,8 @@
 - **Release evidence.** The fresh plan completed at 00:55:30, apply at 00:57:07 and independent verify at 00:57:58 ICT. Each passed ten HTTP probes in three rounds. Version-specific module digests matched the pinned build during apply and verify.
 - **Scope.** M5 inherited all seven bindings. The D1 binding, six secret binding names and types, runtime date and flags matched version 11. The sole production domain, public DNS resolution, absence of matching routes and disabled workers.dev and previews were checked before and after. All 20 anonymous paths redirected to the expected Access login. Access and DNS were unchanged.
 - **Existing session.** Ardia loaded the new UI. Overview v6 and Refresh each completed with one HTTP 200 response and a dated snapshot. The chart showed 30 of 30 days. Machines showed three fresh samples, both machine endpoints returned 200 and FinOps showed an unknown invoice. Cache state was not established. A newly issued 730-hour session remains untested.
-- **Open finding.** Activity audit loaded, but Ardia reported `ERR_FAILED` for the latest provider reading without an HTTP status. Direct navigation to `/api/v1/activity` displayed the service worker's offline page. Its 200 status cannot establish API success. The Activity handler and service worker sources match version 11. The cause remains unknown.
-- **Rollback.** Use this release's private apply evidence to restore verified version 11 (`6266af44`) if needed. Follow the [seven-day compatibility constraints](#rollback-to-the-seven-day-worker). No rollback occurred.
+- **Finding at release, addressed in version 13.** Activity audit loaded, but Ardia reported `ERR_FAILED` for the latest provider reading without an HTTP status. Direct navigation to `/api/v1/activity` displayed the service worker's offline page. Its 200 status cannot establish API success. The Activity handler and service worker sources match version 11. See the [Activity investigation](../PROJECT_STATE.md#dashboard-and-billing).
+- **Historical rollback target.** Version 12 had verified version 11 (`6266af44`) as its fallback. Follow the [seven-day compatibility constraints](#rollback-to-the-seven-day-worker). No rollback occurred.
 
 ## Previous 6266af44 deployment
 
