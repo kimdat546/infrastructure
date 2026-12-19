@@ -19,10 +19,19 @@ export async function releasePart(request:RequestFn,account:string,database:stri
     const applications=(await scoped('/access/apps')).filter((a:ObjectData)=>a.domain===host);
     const app=applications[0],policy=app?.policies?.[0];
     const domains=(await scoped('/workers/domains')).filter((d:ObjectData)=>d.hostname===host);
-    const ids=(await scoped('/access/identity_providers')).filter((i:ObjectData)=>i.type==='onetimepin');
+    // allowed_idps must be a non-empty, duplicate-free list of existing IdPs of an
+    // allowlisted type. An empty list means "all IdPs" and fails closed.
+    const idpTypes=['onetimepin','github'];
+    const idps=await scoped('/access/identity_providers');
+    const allowed=app?.allowed_idps;
+    const idpsOk=Array.isArray(idps) && Array.isArray(allowed) && allowed.length>0 &&
+      new Set(allowed).size===allowed.length && allowed.every((id:unknown)=>{
+        const match=idps.filter((i:ObjectData)=>typeof id==='string' && i?.id===id);
+        return match.length===1 && idpTypes.includes(match[0].type);
+      });
     const sub=await get('/subdomain');
     if(applications.length!==1 || app.type!=='self_hosted' ||
-       app.allowed_idps?.length!==1 || ids.length!==1 || app.allowed_idps[0]!==ids[0].id ||
+       !idpsOk ||
        app.destinations?.length!==1 || app.destinations[0].uri!==host ||
        app.session_duration!=='15m' || !app.http_only_cookie_attribute ||
        app.options_preflight_bypass || app.allow_authenticate_via_warp ||

@@ -76,19 +76,43 @@ test('wrong module hash emits no record, even with well-formed gzip',()=>{
   assert.equal(bad.status,1);
   assert.equal(bad.stdout,'');
 });
+const accessRequest=(o:{allowed?:unknown;idps?:unknown[];subdomain?:boolean}={})=>async({path}:any)=>{
+  // An explicit undefined allowed_idps must stay undefined, not fall back to the default.
+  const allowed='allowed' in o?o.allowed:['otp'],idps=o.idps??[{type:'onetimepin',id:'otp'}],subdomain=o.subdomain??false;
+  if(path.endsWith('/deployments'))return {result:{deployments:[{versions:[{percentage:100}]}]}};
+  if(path.endsWith('/settings'))return {result:{bindings:[{name:'HISTORY',id:dbId,type:'d1'}]}};
+  if(path.endsWith('/apps'))return {result:[{domain:'infra.hypercoding.dev',type:'self_hosted',allowed_idps:allowed,
+    destinations:[{uri:'infra.hypercoding.dev'}],session_duration:'15m',http_only_cookie_attribute:true,
+    policies:[{decision:'allow',include:[{email:{email:'owner@example.test'}}]}]}]};
+  if(path.endsWith('/domains'))return {result:[{hostname:'infra.hypercoding.dev',service:'infra-dashboard',enabled:true}]};
+  if(path.endsWith('/identity_providers'))return {result:idps};
+  if(path.endsWith('/subdomain'))return {result:{enabled:subdomain}};
+  // Reaching the module download means every Access check passed.
+  throw Error('Unexpected download');
+};
+const otp={type:'onetimepin',id:'otp'},github={type:'github',id:'gh'};
 test('a public alternate route stops the run before downloading modules',async()=>{
-  const request=async({path}:any)=>{
-    if(path.endsWith('/deployments'))return {result:{deployments:[{versions:[{percentage:100}]}]}};
-    if(path.endsWith('/settings'))return {result:{bindings:[{name:'HISTORY',id:dbId,type:'d1'}]}};
-    if(path.endsWith('/apps'))return {result:[{domain:'infra.hypercoding.dev',type:'self_hosted',allowed_idps:['otp'],
-      destinations:[{uri:'infra.hypercoding.dev'}],session_duration:'15m',http_only_cookie_attribute:true,
-      policies:[{decision:'allow',include:[{email:{email:'owner@example.test'}}]}]}]};
-    if(path.endsWith('/domains'))return {result:[{hostname:'infra.hypercoding.dev',service:'infra-dashboard',enabled:true}]};
-    if(path.endsWith('/identity_providers'))return {result:[{type:'onetimepin',id:'otp'}]};
-    if(path.endsWith('/subdomain'))return {result:{enabled:true}};
-    throw Error('Unexpected download');
-  };
-  await assert.rejects(releasePart(request,'account',dbId,0),/access configuration changed/);
+  await assert.rejects(releasePart(accessRequest({subdomain:true}),'account',dbId,0),/access configuration changed/);
+});
+test('Access allows OTP, GitHub or both as login methods',async()=>{
+  for(const allowed of [['otp'],['gh'],['otp','gh'],['gh','otp']])
+    await assert.rejects(releasePart(accessRequest({allowed,idps:[otp,github]}),'account',dbId,0),/Unexpected download/);
+  await assert.rejects(releasePart(accessRequest({allowed:['gh'],idps:[github]}),'account',dbId,0),/Unexpected download/);
+});
+test('Access fails closed on unknown IdP types, all-IdP apps and missing ids',async()=>{
+  const google={type:'google',id:'g'};
+  for(const [allowed,idps] of [
+    [['g'],[otp,github,google]],              // unknown type
+    [['otp','g'],[otp,google]],               // allowlisted plus unknown type
+    [[],[otp,github]],                        // empty list allows every IdP
+    [undefined,[otp,github]],
+    [['missing'],[otp,github]],               // id not found
+    [['otp','gh'],[otp]],
+    [['otp','otp'],[otp]],                    // duplicate id
+    [['otp'],[otp,{type:'github',id:'otp'}]], // ambiguous id
+    [[{}],[otp]],
+  ] as [unknown,unknown[]][])
+    await assert.rejects(releasePart(accessRequest({allowed,idps}),'account',dbId,0),/access configuration changed/);
 });
 
 test('D1 report checks account, UTC day and nesting, missing groups remain unknown',async()=>{
