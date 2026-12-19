@@ -8,6 +8,7 @@
 - PR `mcp/multi-client` → `ci/pr-checks`: MCP multi-client support (offline, not deployed). Owner-pending Access steps are in [runbooks/MCP_MULTI_CLIENT.md](runbooks/MCP_MULTI_CLIENT.md).
 - Agent inbox (PR #8, merged to `main` via PR #9) is **dropped** by owner decision 2026-12-19; branch `cleanup/remove-agent-inbox` removes the code. Nothing was deployed or applied to D1.
 - `feat/access-session-7d` → `main`: dashboard Worker accepts Access assertions up to 7 days, plus the `requireFreshAuth` (5 min) helper for future writes. Source only. [chờ chủ] Deploy first, then set the Access Session Duration to 7 days ([runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
+- PR `feat/dashboard-pwa` → `main`: dashboard installable as a PWA (manifest, generated icons, iOS meta, safe-area, Access-safe service worker, offline page, update prompt, Worker/`infra-api` headers, Playwright `e2e/pwa.spec.ts`). Source only, not deployed. Owner steps (install, optional Access bypass fallback, session length) are in [runbooks/PRIVATE_DASHBOARD.md#install-as-an-app-pwa](runbooks/PRIVATE_DASHBOARD.md#install-as-an-app-pwa).
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`, [PR #7](https://github.com/kimdat546/infrastructure/pull/7))

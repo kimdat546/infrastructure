@@ -38,7 +38,8 @@ function send(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
   return reply.then(async ([res]) => {
     const chunks: Buffer[] = [];
     for await (const chunk of res) chunks.push(chunk);
-    assert.match(res.headers['cache-control'], /no-store/);
+    // The service worker script is revalidated (no-cache); everything else is never stored.
+    assert.match(res.headers['cache-control'], path === '/service-worker.js' ? /^private, no-cache$/ : /no-store/);
     assert.equal(res.headers['x-content-type-options'], 'nosniff');
     return { status: res.statusCode as number, headers: res.headers as Record<string, string>,
       body: Buffer.concat(chunks) };
@@ -67,13 +68,18 @@ async function checkHttp() {
   for (const path of ['/api/v1/unknown', '/%2e%2e/', '/../', '/index.html', '/_app/missing.js']) {
     assert.equal((await send(path)).status, 404);
   }
-  for (const path of [...routes, ...files]) {
+  const pwa = ['/manifest.webmanifest', '/service-worker.js', '/offline.html', '/offline.css',
+    ...readdirSync('build/icons').map(name => '/icons/' + name)];
+  for (const path of [...routes, ...files, ...pwa]) {
     const r = await send(path);
     assert.equal(r.status, 200, path);
-    const mime = path.endsWith('/') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
-      : path.endsWith('.css') ? 'text/css' : path.endsWith('.json') ? 'application/json' : undefined;
+    const mime = path.endsWith('/') || path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
+      : path.endsWith('.css') ? 'text/css' : path.endsWith('.json') ? 'application/json'
+      : path.endsWith('.png') ? 'image/png' : path.endsWith('.webmanifest') ? 'application/manifest+json' : undefined;
     if (mime) assert.equal(r.headers['content-type'].split(';')[0], mime, path);
     assert.match(r.headers['content-security-policy'], /frame-ancestors 'none'/);
+    if (path.endsWith('/')) assert.match(r.headers['content-security-policy'], /worker-src 'self'; manifest-src 'self'/);
+    if (path === '/service-worker.js') assert.match(r.headers['content-security-policy'], /^default-src 'none'; connect-src 'self'/);
     assert(r.body.equals(readFileSync('build' + path + (path.endsWith('/') ? 'index.html' : ''))), path);
   }
   const session = await send('/api/v1/session');
