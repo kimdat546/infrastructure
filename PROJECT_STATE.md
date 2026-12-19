@@ -59,60 +59,17 @@ the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
 deployed bridge is unchanged.
 
-## M3 · offline evidence accepted for review
+## M3–M6 · fixtures removed 2026-12-19; to be built for real
 
-At PR #3 [`f816e69`](https://github.com/kimdat546/infrastructure/commit/f816e699ac8aadbad85bfa0d5babd1f36d10b0d5),
-the owner reported Mac PASS for infra-core 50/50, infra-finops-json 52/52
-including job_review_cli, `jobs reconcile --fixture`, inventory validation and
-Rust formatting. The fixtures cover bounded review, scoped receipts and
-historical/current separation. This closes the offline evidence checkpoint,
-not M3 live acceptance. Real provider provenance, verified no-paid-overage
-control, durable ownership and lifecycle/recovery are still open. See the
-[M3 acceptance checklist](ROADMAP.md#m3-acceptance-checklist) for the distinct
-owner gates. The owner reports the checklist applied cleanly and inventory
-validation passed at PR #3 `a32edbc`. No execution was enabled.
-
-## M4 · read-only machine-health fixtures accepted offline
-
-**Owner-reported, 2026-12-19 ICT.** PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a) applied cleanly:
-Mac infra-core 57/57, infra-finops-json 54/54 (including private_health_cli),
-`machines health --fixture`, inventory validate and Rust formatting passed.
-This answers the earlier authoring-cache gap for the CLI and process tests.
-The [fixture and trust model](runbooks/M4_PRIVATE_READ_ONLY.md) covers capacity
-and independent Dify and AdGuard evidence, not their real availability.
-No machine connection, access change, service contact, install, schedule or
-deployment occurred. Live scoped evidence and production acceptance are
-still open under the [M4 checklist](ROADMAP.md#m4-acceptance-checklist).
-
-## M5 · offline artifact and post-check evidence
-
-**Owner-reported, 2026-12-19 ICT.** PR #3 [`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc) applied cleanly and
-was pushed. On Mac, infra-core passed 67/67 and infra-finops-json 58/58
-(including `release_postcheck_cli`); `releases postcheck --fixture`,
-inventory validation and Rust formatting passed. This closes the
-previous authoring-cache gap. The earlier artifact comparison at
-`44520c1` was also validated on Mac.
-
-The [fixture and evidence model](runbooks/M5_RELEASE_EVIDENCE.md)
-checks exact synthetic candidate/known-good pins and independent
-post-check/reversion receipts. It does not enact staging or rollback,
-verify real health or provider provenance, or grant production authority.
-The [M5 checklist](ROADMAP.md#m5-acceptance-checklist) leaves staging,
-recovery and production open and separately gated. Automation is disabled.
-
-## M6 · offline placement evidence
-
-**Owner-reported, 2026-12-19 ICT.** [PR #3](https://github.com/kimdat546/infrastructure/pull/3) [`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187) applied cleanly and
-passed on Mac: infra-core 72/72, infra-finops-json 60/60 (including
-`placement_evidence_cli`), `placement review --fixture`, inventory
-validation and Rust formatting. This closes the offline evidence checkpoint
-and the prior authoring-cache gap.
-
-The [fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) checks capacity after
-reserves, whole-window cash and eligible credit, protection of separate
-services and bounded recovery for one fixed synthetic proposal/target.
-No live capacity, balances, rates, placement, restore or spending was
-verified. See the open [M6 acceptance gates](ROADMAP.md#m6-acceptance-checklist).
+Observed in this repository, 2026-12-19: by owner decision the offline
+fixtures for M3 (job review, receipts, reconciliation), M4 (private machine
+health), M5 (release evidence, post-check) and M6 (placement) were removed
+together with their `infra … --fixture` subcommands, tests and runbooks. The
+earlier owner-reported Mac passes (PR #3 `f816e69`, `bb2d9a8`, `75b4219`,
+`65fd722`) refer to code that no longer exists; the last revision containing
+it is `5975d01`. No offline evidence for M3–M6 is current. The open live
+items in [ROADMAP.md](ROADMAP.md#m3-acceptance-checklist) are the target for a
+real implementation under the owner automation policy.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
@@ -158,10 +115,10 @@ Previous FinOps retirement: [CI 50138967428](https://github.com/kimdat546/infras
 | MCP | Status verified read-only, execution off | Do not reconnect or alter runtime unless concrete need and approved gates |
 
 ## Evidence and cost
-Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-baseline.json) provides historical context for inventory and billing gaps. The private Worker carries newer aggregate evidence. Do not treat historical screenshots or returned subscription prices as current quota or invoices. Latest recorded provider billing probes include GitHub 403, Cloudflare incomplete usage/403 and Vercel 404. Current invoice, cash spend, quota and Docker eligible credit remain unknown. Public standard CI compute expected zero; actual account bill not independently verified. No new private data in public preview. Git history exposure is not reversed by making repository private later.
+Dated read-only [baseline report](reports/finops/2026-12-18-infrastructure-baseline.json) provides historical context for inventory and billing gaps. The private Worker carries newer aggregate evidence. Do not treat historical screenshots or returned subscription prices as current quota or invoices. Latest recorded provider billing probes include GitHub 403, Cloudflare incomplete usage/403 and Vercel 404. Current invoice, cash spend, quota and Docker eligible credit remain unknown (the Docker credit snapshot `inventory/docker-sandbox.json` was removed 2026-12-19; last copy at `5975d01`). Public standard CI compute expected zero; actual account bill not independently verified. No new private data in public preview. Git history exposure is not reversed by making repository private later.
 
 ## Open gates
-- Maintain zero legacy JS/Python and independent parity fixtures; runtime/security acceptance separate; [migration plan](runbooks/RUST_MIGRATION.md).
+- Maintain zero legacy JS/Python and the remaining independent parity fixtures (FinOps, Docker wire, MCP); runtime/security acceptance separate.
 - Frontend: cross-account denial and session-expiry review, comprehensive visual/a11y and dependency audit. All eight routes implemented; mobile scroll hint added.
 - Live Rust HTTP/TLS/timeout/streaming validation and expanded boundary/security parity; authenticated API, secret handling, account/window checks.
 - Quota/spending, deployment, private-network and job authorization gates remain enforced; no execution permission from demo or passing tests.

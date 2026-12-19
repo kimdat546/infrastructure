@@ -1,6 +1,6 @@
 # ADR 0001 — Rust-first infrastructure
 
-Status: accepted by owner, 2026-12-17. Implementation partially validated; not cut over. Owner reaffirmed full migration and legacy JS removal on 2026-12-18.
+Status: accepted by owner, 2026-12-17; migration complete. Zero tracked legacy JS/Python since 2026-12-18 ([CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442)); the dashboard runs on Workers with Rust Wasm. Unused offline fixtures and the Docker simulation were removed on 2026-12-19 (last revision `5975d01`).
 Baseline: aaca56efa0dccd966a6a1b3e4297d951f5932aab (69 files; 21 .mjs, including 7 test files; no active workflows).
 
 ## Decision
@@ -18,9 +18,9 @@ Retain each legacy JS module/test as independent reference until equivalent beha
 ## Acceptance
 R0 accepted. R1 workspace and native/Wasm CI validated; exact toolchain pin pending. R2 FinOps projection/full report/JSON/adapters and explicit CLI validated offline against independent fixtures; legacy FinOps source retired. Live transport/security acceptance pending; SvelteKit contract and offline demo implemented. R3–R5 Docker offline parity accepted and old Docker JS retired; native live transport and execution remain separate gates. Remaining MCP modules require independent auth and protocol parity. Migrate one module at a time; use captured mock fixtures, sanitized expected JSON, error cases and state transitions from JS. R6 validate native and Wasm targets and integration/security; R7 review parity, pin reviewed toolchain/dependencies, replace inert templates only after approval, retain rollback. No production cutover, paid CI, remote compute or agent installation in this decision.
 
-Current migration acceptance and batches: [runbook](../../runbooks/RUST_MIGRATION.md). No architecture change authorizes a deployed runtime change.
+Migration acceptance and batches: [historical runbook at `5975d01`](https://github.com/kimdat546/infrastructure/blob/5975d01/runbooks/RUST_MIGRATION.md). No architecture change authorizes a deployed runtime change.
 
-2026-12-18: final MCP legacy source retirement candidate after native offline signature/protocol parity; no legacy JS/Python intended in maintained tree. Historical deployed Worker remains unchanged, runtime adapter and security acceptance separate. See migration runbook and CI evidence.
+2026-12-18: final MCP legacy source retirement candidate after native offline signature/protocol parity; no legacy JS/Python intended in maintained tree. Historical deployed Worker remains unchanged, runtime adapter and security acceptance separate. See the historical migration runbook and CI evidence.
 
 Final source-retirement [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) accepted on daf782a3e9427074f72477bfcf976a9b7e7ef4c2: zero tracked legacy JS/Python, 77 Rust, 7 TS and 4 Chromium tests. Native MCP protocol/auth are offline only, no Worker rollout. Runtime/security acceptance remains separate.
 

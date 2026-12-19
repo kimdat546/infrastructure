@@ -34,7 +34,7 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
 
-M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
+M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See the [historical Rust migration runbook at `5975d01`](https://github.com/kimdat546/infrastructure/blob/5975d01/runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
 
 ## M2 acceptance checklist
 
@@ -89,7 +89,8 @@ releases or authorize a Billing read, Billing activation, or deployment.
 
 1. **Real Billing read (blocked; original approval consumed).** The owner
    already used the single approved personal summary GET via the
-   [branch-only Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md).
+   branch-only Actions check (runbook removed 2026-12-19; historical copy at
+   [`5975d01`](https://github.com/kimdat546/infrastructure/blob/5975d01/runbooks/GITHUB_BILLING_BRANCH_CHECK.md)).
    Keep `ops/billing-read-once` as-is. Its workflow file is no longer on
    review branches (removed 2026-12-19); do not recreate it, retry the
    request, or access the secret. A future
@@ -113,29 +114,8 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 
 ## M3 acceptance checklist
 
-**2026-12-19 ICT · Offline evidence recorded; live M3 remains open.**
-The owner reports that PR #3
-[`f816e69`](https://github.com/kimdat546/infrastructure/commit/f816e699ac8aadbad85bfa0d5babd1f36d10b0d5)
-passed on Mac: infra-core 50/50, infra-finops-json 52/52 (including
-job_review_cli), `jobs reconcile --fixture`, inventory validation and Rust
-formatting. This is the source and evidence baseline for review, not an
-approved live candidate. The owner later reported the M3 checklist applied
-cleanly and inventory validation passed at PR #3 `a32edbc`. Earlier
-standard CI does not demonstrate M3's authority, controls or lifecycle.
+**Fixtures removed 2026-12-19; to be built for real.** The offline job review / receipts / reconciliation fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
-- [x] **Bounded review, offline.** The [job review fixture](runbooks/M3_JOB_REVIEW.md)
-  pins the owner, repository, workflow, commit and timeout, and rejects
-  missing, stale, mismatched or ambiguous synthetic history and quota
-  evidence. Its review result is not permission or a reservation.
-- [x] **Scoped receipts, offline.** The
-  [receipt fixture](runbooks/GITHUB_JOB_EVIDENCE.md) checks the reviewed run,
-  attempt and required jobs. Partial, wrong-scope or contradictory evidence
-  cannot yield terminal success. An empty set is not success.
-- [x] **Reconciliation, offline.** The
-  [two-snapshot fixture](runbooks/GITHUB_JOB_EVIDENCE.md#compare-two-snapshots-offline-fixture)
-  withholds out-of-order or regressive results. A prior success never
-  substitutes for an Unknown or Rejected latest result. All fixture CLI
-  outputs keep execution disabled.
 - [ ] **Real identity, provenance and authorization.** Independently verify
   the owner, account, repository, allowed ref, exact source commit and
   workflow digest, run attempt and expected job set. Review trusted workflow
@@ -162,64 +142,10 @@ standard CI does not demonstrate M3's authority, controls or lifecycle.
   or dispatcher credentials must not reach the build runner. One successful
   build alone cannot close these gates.
 
-### M3 technical checklist (formerly separate owner approvals)
-
-1. **Review one immutable candidate before any live integration or read.**
-   Privately record the exact real account and resources, allowed ref, full
-   source SHA, workflow digest, fixed non-production build/test scope, and
-   intended permissions, time and cost limits. Use only the standard
-   GitHub-hosted Linux runner profile under the no-incremental-cash target;
-   no fallback to another account, larger runner, private host or remote
-   shell. The repository is public; report only sanitized public-safe
-   categories, not private identities, quota records, raw logs or secrets.
-   Get distinct owner approval for read-only live preflight or connection,
-   and for any new access, secret handling, resource or configuration
-   change. Never read/export secret values for verification.
-2. **Approve the exact run only after preflight and candidate review.** A
-   future pilot is at most one explicitly owner-approved bounded job. Scope
-   its durable single-use authorization to the approved account, workflow,
-   ref and SHA. Pin expiry, concurrency, evidence and the stop/recovery plan.
-   Provider concurrency is not a lifetime lock. Confirm ownership,
-   fresh included quota and enforced cost controls again at launch; stop
-   on drift or unknown or unavailable controls. No authorization for
-   reruns, automatic retries, recurring schedules, general automation,
-   artifact publication or deployment.
-3. **Close the pilot and record evidence; accept separately.** On denial,
-   scope or budget drift, timeout, lost ownership or ambiguous outcome, block
-   new work. After success or failure, verify that the temporary M3 capability
-   is disabled or expired, without changing other workflows. Deactivation
-   is not cancellation. Cancel only an exact verified owned run and only
-   within the separately approved recovery scope. Keep sanitized audit
-   evidence and any unresolved reservation until authorized reconciliation
-   finds an authenticated terminal outcome or independently confirms
-   absence, with cleanup and usage reconciled. A cancellation request,
-   timeout or missing receipt is not confirmation. Keep execution disabled
-   if recovery cannot be verified. Any wider rollout or deployment needs its
-   own approval after the lifecycle and recovery gates pass.
-
-This checklist does not reopen M2 Billing, change the M2 direct private release
-or approval rules, touch `ops/billing-read-once`, or alter the separate
-seven-day trial. No provider connection, credential change, dispatch,
-deployment, schedule change or spend is authorized by this text.
-
 ## M4 acceptance checklist
 
-**2026-12-19 ICT · Offline accepted; live M4 remains open.** The owner
-reports PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a) applied cleanly and passed on Mac:
-infra-core 57/57, infra-finops-json 54/54 (including `private_health_cli`),
-`machines health --fixture`, inventory validation and Rust formatting.
-See the [fixture and trust model](runbooks/M4_PRIVATE_READ_ONLY.md).
-Historical telemetry evidence does not authorize this milestone's live work.
+**Fixtures removed 2026-12-19; to be built for real.** The offline private health fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
-- [x] **Reviewable least-privilege model.** Bind each synthetic evidence slot
-  to its own expected source and subject. Model a bounded read-only capacity
-  and service projection, not a connection, grant, discovery or control.
-- [x] **Scoped fixture acceptance.** The offline evaluator and CLI cover
-  fresh in-scope evidence, measured zero vs missing, independent
-  Dify/AdGuard health, unavailable vs unhealthy, and rejection of malformed,
-  duplicate, mismatched, stale or future evidence. Missing and denied remain
-  Unknown. The fixture does not prove authenticated live provenance, machine
-  reachability, capacity, service health or recovery.
 - [ ] **Non-disruptive live evidence.** Obtain approval for one exact
   owner-approved machine, existing read-only evidence source, fields, recipient,
   time and cost bound. Demonstrate provenance, scope, freshness, safe denial
@@ -229,40 +155,10 @@ Historical telemetry evidence does not authorize this milestone's live work.
   Verify least privilege, security, evidence retention and controlled
   withdrawal first. No production release follows from a passing pilot.
 
-### M4 technical checklist (formerly separate approvals)
-
-One read on an existing authorized evidence path is not authority to create
-accounts, read or change credentials, open routes, alter Tailscale/firewall
-or other access, install an agent, deploy or spend. Each needed change must
-be scoped and approved separately. If the approved path is unavailable or
-uncertain, stop at Unknown without probing or expanding access. The
-[runbook](runbooks/M4_PRIVATE_READ_ONLY.md#later-approval-gates-not-authorization)
-defines the evidence, limits and acceptance record for a future review.
-
-M2 Billing and release gates, M3 execution gates and the seven-day trial
-remain unchanged.
-
 ## M5 acceptance checklist
 
-**2026-12-19 ICT · Offline accepted; automation remains disabled.** The owner
-reports the M5 post-check patch applied cleanly and was pushed to PR #3 at
-[`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc). Mac PASS: infra-core 67/67, infra-finops-json 58/58
-(including `release_postcheck_cli`), `releases postcheck --fixture`,
-inventory validation and Rust formatting. These results close the offline
-fixture checkpoint, not real staging, recovery or production acceptance.
+**Fixtures removed 2026-12-19; to be built for real.** The offline release evidence / post-check fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
-- [x] **Artifact consistency, offline.** The
-  [release-review fixture](runbooks/M5_RELEASE_EVIDENCE.md) compares exact
-  candidate and rollback scope, source, version label, module roles and
-  digests. Changed bytes, missing evidence or a wrong target block the
-  comparison; fixture labels do not identify a real platform version.
-- [x] **Post-check and reversion evidence, offline.** The
-  [post-check fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
-  checks separately pinned, timely candidate and known-good receipts.
-  A matching reversion cannot erase candidate failure; missing or
-  mismatched evidence remains unconfirmed. The owner-reported CLI and
-  process suite passed. No provider provenance, real health or rollback
-  execution is established by either fixture.
 - [ ] **Independently approved staging and actual post-checks.** Pin the
   immutable candidate source, approved artifact digests, account/target and
   expected platform version. Review permissions, isolation, retention,
@@ -282,29 +178,10 @@ fixture checkpoint, not real staging, recovery or production acceptance.
   recovery actions. A fixture match, successful staging check or recovery
   drill is not authorization to release or roll back production.
 
-The M2 direct-release exception applies only to M2; M5 still requires
-isolated staging. Any new credentials, access/resource changes or spending
-are separate decisions. See the [remaining acceptance
-gates](runbooks/M5_RELEASE_EVIDENCE.md#remaining-acceptance-not-authorization).
-M2/M3/M4 live gates, the ops branch and the seven-day trial are unchanged.
-
 ## M6 acceptance checklist
 
-**2026-12-19 ICT · Offline accepted; measured live optimization is open.**
-The owner reported clean apply and Mac PASS at [PR #3](https://github.com/kimdat546/infrastructure/pull/3)
-[`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187): infra-core 72/72, infra-finops-json 60/60 (including
-`placement_evidence_cli`), `placement review --fixture`, inventory
-validation and Rust formatting.
+**Fixtures removed 2026-12-19; to be built for real.** The offline placement fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
-- [x] **Scoped placement evidence, offline.** The
-  [fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares one fixed proposal
-  and target. Fresh matched evidence must cover measured memory and
-  scratch reserves, whole-window zero cash and eligible credit, separate
-  protection of Dify and AdGuard, and rollback evidence. A stateful
-  profile also requires backup and restore evidence within independently
-  pinned time and data-loss limits. Missing, stale, wrong-scope or
-  insufficient evidence holds; a complete fixture proves no real values
-  and does not select or move a workload.
 - [ ] **Separate, bounded read-only evidence approval.** Pin the exact
   workload/revision, target, data sources, authorized recipient, observation
   window, limits and expected zero incremental cash. Establish actual
@@ -325,11 +202,6 @@ validation and Rust formatting.
   new access, spend, migration or deployment requires its own decision.
   Accept a pilot result separately; production placement or periodic review
   is not included and requires separate approval.
-
-No real capacity, provider balance, placement, restore or rollout was
-verified. The [runbook](runbooks/M6_PLACEMENT_EVIDENCE.md#separate-approval-gates-not-authorization)
-defines the evidence and stop rules. M2–M5 gates, the ops branch and the
-separate seven-day trial are unchanged.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.
