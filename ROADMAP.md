@@ -194,6 +194,10 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 
 **Fixtures removed 2026-12-19; to be built for real.** The offline placement fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
+**2026-12-19 progress (real, read-only):** [placement report](reports/m6/2026-12-19-placement.md) from live D1 `machine_metrics` (Mac + ThinkPad, ~55 min / 12–13 samples each), SSH read of ThinkPad and `azdigi` (`dst` unreachable), Cloudflare `wrangler` lists and GitHub Actions run timing (40 runs, 0 billable ms). Offline classifier `infra placement query|report` (Rust, unit tests) added. Recommendations are provisional until at least one full day of samples exists.
+
+- [x] **First real observation snapshot and offline classifier.** Aggregate-only report in Git; `infra placement report` turns `machine_metrics` aggregates into per-node pressure and a target per workload class (CI/heavy build → GitHub Actions while public; always-on light → ThinkPad when pressure low and ≥ 2 GB free; Mac interactive only).
+- [ ] **Representative window.** ≥ 288 samples (1 day) per node, preferably 7 days; re-run the report. Missing: Workers request/D1 write analytics, R2 usage, `dst` access, VPS costs, macOS PSI/temperature (not available on macOS).
 - [ ] **Separate, bounded read-only evidence approval.** Pin the exact
   workload/revision, target, data sources, authorized recipient, observation
   window, limits and expected zero incremental cash. Establish actual
