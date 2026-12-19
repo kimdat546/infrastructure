@@ -8,13 +8,11 @@ Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted o
 
 ## ThinkPad (M4)
 
-**Build 1 failed its probe and is quarantined at `high=1`.** SSH and D1 checks on 2026-12-19 confirmed that build 0 still sends samples with the diagnostic updater from `d1f0221`. The systemd state mount has `noexec`. See the [diagnosis and rollback procedure](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19).
-
-Hold promotion until the updater fix is merged, installed and verified. Recheck the next build number before release. Review the offer before 2026-12-26 for replacement or owner-approved removal. Mac and ThinkPad samples reach D1. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out. VPS installation remains blocked.
+[Build 2 verified](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) on 2026-12-20 ICT from `33238be`. Journal and D1 confirmed installation and acceptance. The timer is active, bootstrap 0 is retained and build 1 stays quarantined. Keep `high=2`. Review the current offer before 2026-12-27 00:12:55 ICT. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out.
 
 ## Checklist
 
-**Item 1 is closed.** It records the original acceptance test that build 1 failed. Do not retry build 1 or edit state. Follow the [current M4 steps](#thinkpad-m4) above. **Items 2–4 remain open.**
+**Item 1 is historical and superseded in full.** Build 1 failed. Do not retry it or edit state. Use the [current M4 checkpoint](#thinkpad-m4) above for build 2 and the current expiry. Items 2–4 remain open.
 
 1. **M4** · Confirm [ThinkPad](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) updated from bootstrap to signed `agent-1` via journal `installed` and state `active:1`. Review the offer before 2026-12-26 for replacement or owner-approved removal. Mac and ThinkPad samples already reach D1. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out. VPS installation remains blocked.
 2. **M2 and M5** · [Dashboard production](runbooks/PRIVATE_DASHBOARD.md#current-deployment) passed M5 at 01:31:04 ICT on 2026-12-20. Version `7d789e10` serves all traffic. Ardia verified Activity and its audit log on navigation, Refresh and direct load. Overview v6, Machines, machine history and FinOps also passed. Observe a natural cold load and a newly issued session when available. Leave Access, active sessions and caches alone.

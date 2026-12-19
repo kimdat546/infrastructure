@@ -27,13 +27,15 @@ On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 mont
 
 ## Machine telemetry and VPS enrollment
 
+**ThinkPad, 2026-12-20 ICT (systemd, Wrangler and D1).** [Build 2](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) from `33238be` installed at 01:09:30 and logged acceptance at 01:36:04. The timer remained active. All three devices sent schema 2 samples after the binding-only change to receiver v7 `0e42207b`. The receiver module matched v6 byte for byte. Bootstrap 0 and the prior updater are retained. Live rollback remains untested.
+
 **Owner confirmation, 2026-12-19.** Machines shows all three nodes (3/3). The owner confirmed that both entries in the [earlier placement report](reports/m6/2026-12-19-placement.md) refer to the same VPS. The installation status in the migration record below predates enrollment.
 
 **Observed via systemd and Cloudflare API, 2026-12-19.** The [dedicated VPS timer](runbooks/VPS_TRACKING.md) runs the Rust agent from `d1f0221`. Registration added only `VPS_KEY`. The receiver module digest, runtime and prior binding metadata were unchanged. D1 accepted two consecutive signed schema 2 samples about five minutes apart. Mac and ThinkPad continued reporting.
 
 ### Earlier rollout records
 
-**ThinkPad, 2026-12-19 (SSH, systemd and D1).** [Diagnostic updater and rollback](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19) from `d1f0221` verified. A signed sample from bootstrap reached status and history after replacement. Build 1 remains quarantined. An isolated probe reproduced exit 126 on the service's non-executable state mount. Identical authenticated bytes passed in PrivateTmp. A higher release is on hold pending a verified updater fix.
+**ThinkPad, 2026-12-19 (SSH, systemd and D1).** [Diagnostic updater and rollback](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19) from `d1f0221` verified. A signed sample from bootstrap reached status and history after replacement. Build 1 remains quarantined. An isolated probe reproduced exit 126 on the service's non-executable state mount. Identical authenticated bytes passed in PrivateTmp. This led to the PrivateTmp fix verified on 2026-12-20.
 
 [Migration 0002 and receiver](runbooks/MACHINE_TELEMETRY.md#current-deployment) (#19, #21) went live on D1 `infra-machines` and `infra-telemetry`. Receiver version `89ab9b54` includes device bindings. The Mac LaunchAgent and [ThinkPad systemd timer](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) send schema 2 every five minutes. D1 holds latest readings in `machine_status` and history in `machine_metrics`. Neither VPS has an agent. The [placement report](reports/m6/2026-12-19-placement.md) records insufficient RAM on `azdigi` and an SSH timeout on `dst`.
 

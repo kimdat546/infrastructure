@@ -654,6 +654,12 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - After the fix, Chromium displayed the same synthetic cold load at first attempt (v6 ready in 6,010 ms). Private build and checks passed, as did 32 Node tests, 10 private browser tests and the signed workerd suite with cold and warm cache checks. Playwright used an isolated loopback port because the default was busy. A paused-clock navigation test initially stalled until the test advanced SvelteKit's navigation frame.
 - No production deployment or live cache changes.
 
+## 2026-12-20 — ThinkPad signed build 2
+
+- [Integrated CI](https://github.com/kimdat546/infrastructure/actions/runs/50514716045) passed at `33238be`, including seven Linux updater tests. Local fmt, Clippy, 154 tests, inventory and the locked musl build passed. The staged updater verified the signed fixture and rejected a changed build and truncated asset.
+- Replaced only the updater under the tick lock, retained the prior binary and verified state continuity. [Release run](https://github.com/kimdat546/infrastructure/actions/runs/50515704371) signed build 2. Promoted only its verified public manifest. No Worker code or systemd policy changed.
+- [Journal and D1 evidence](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) confirmed installation and acceptance. From promotion through 01:36:04 ICT, D1 recorded 16 samples per device. ThinkPad intervals were 307–327 seconds. No live rollback drill.
+
 ## 2026-12-20 — Dashboard Access duration review
 
 - At 00:06 ICT the previous M5 plan passed its anonymous checks. A 00:13 version-specific read confirmed that the live Worker still had the seven-day cap. The owner held the plan. No deploy, rollback, or Access changes.
