@@ -104,6 +104,28 @@ Branch `mc/native-8394364548075382-1797672734900` ([PR #20](https://github.com/k
 - Tests (macOS): `cargo fmt --check`, workspace `clippy -D warnings`, `cargo test --workspace` (22 new job tests with simulated GitHub plus 1 inventory pin test: success, failure, deadline cancel, unconfirmed cancel, ambiguous timeout/502/429, reconcile, abandon, 422 rejected, missing/duplicate run, provenance mismatch, denials, lock, no token in journal/requests/argv) and `inventory validate` passed. Failures: none.
 - Not met: private logs (public repo); journal is single-host only; artifacts are not used. See [ROADMAP › M3](ROADMAP.md#m3-acceptance-checklist).
 
+## M5 release tool · staging run live · 2026-12-19 (observed via API, agent run)
+
+`infra release plan|apply|verify|rollback` is described in [runbooks/RELEASE.md](runbooks/RELEASE.md), branch `feat/m5-release-tool`. Staging Worker `infra-dashboard-staging` was created by the tool. It has no bindings, no routes, and workers.dev and previews are off at rest. It is the same dashboard build, so on workers.dev it serves only `403 request_denied` (origin check), with no data. Final full cycle on tool commit `a1e04ae`, 2026-12-19 10:08–10:13 UTC:
+
+| Step | Result |
+|---|---|
+| plan | Current v1 `a84805a6` (bootstrap from `7b8ca91`, 09:46 UTC) verified as rollback target: 6/6 checks + 2 confirmation rounds |
+| apply | v8 `465b55e9` uploaded with inherited bindings (none), 100%, live digests = build, 6/6 checks → `released` |
+| apply `--drill broken-candidate` | v9 `3f050357` live, digests matched, body check failed in all 12 attempts → automatic rollback to v8, re-verified (digests + 6/6) → `rolled_back`, exit 3 |
+| verify (drill evidence) | v8 active and healthy → ok |
+| rollback (v8 evidence) | Superseded v8, restored v1, re-verified (digests + 6/6) → `restored` |
+| verify (rollback evidence) | v1 active and healthy → ok |
+
+Build at `a1e04ae` (reproducible: two clean builds byte-identical): worker.js 45012 B `592d5849…6e2252a021fa`, assets.js 273170 B `c2d2c552…7245ee856c`, api.wasm 131705 B `fd23f965…cf76631eba4`. After the run, with independent checks: workers.dev URL returns 404, `enabled=false`, `previews_enabled=false`, bindings `[]`, routes `[]`.
+
+Failures found by the live runs and fixed (each on its own commit):
+1. `content/v2?version=` ignores the version (exit 4 false drift) → per-version module read.
+2. The workers.dev status read lags the close → bounded re-check.
+3. Some edges still return 404 right after enabling → warm-up before probes.
+
+Not covered on staging: Access 302 and authenticated owner read (no Access on workers.dev). Not run: any production target. Evidence JSON is in `.local/release/dashboard-staging/` (not committed). Cost: Workers Free requests and API calls only; no paid product.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.

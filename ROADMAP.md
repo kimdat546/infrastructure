@@ -162,6 +162,13 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 
 ## M5 acceptance checklist
 
+**Progress 2026-12-19 (real tool, staging run):** `infra release` ([runbooks/RELEASE.md](runbooks/RELEASE.md)), evidence in [PROJECT_STATE.md](PROJECT_STATE.md#m5-release-tool--staging-run-live--2026-12-19-observed-via-api-agent-run). The parts that ran for real are ticked below; the items above stay open until every part holds.
+- [x] Pinned commit, reproducible build, per-module SHA-256, account by hash, expected runtime and bindings, version upload with inherited bindings, 100% deploy (staging `infra-dashboard-staging`, tool commit `a1e04ae`).
+- [x] Real post-checks on staging: active version, live digests per version, non-owner denial with no protected data, `private, no-store`; workers.dev opened only while probing and verified closed.
+- [x] Automatic recovery drill on staging: broken candidate v9 superseded, verified previous v8 restored and retested; manual rollback v8 → v1 retested.
+- [ ] Authenticated owner read and Access 302 on a real target (production-only; owner session needed) [chờ chủ].
+- [ ] Production release/recovery with `--allow-production` under separate owner authority [chờ chủ].
+
 **Fixtures removed 2026-12-19; to be built for real.** The offline release evidence / post-check fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
 - [ ] **Independently approved staging and actual post-checks.** Pin the

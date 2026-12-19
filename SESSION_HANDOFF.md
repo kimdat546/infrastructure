@@ -15,6 +15,9 @@ Telemetry v2 applied/deployed by the separate deploy session (receiver `4ea1244b
 ## M3 jobs (2026-12-19, PR #20 → `main`, not merged)
 `infra job` dispatches the reviewed `m3-probe` workflow only, watches it to conclusion, cancels its own run at the deadline and keeps journal v2 in `.local/m3-journal`. Live runs: 50472252976, 50472503405 and 50472696156 succeeded, 50472288987 was cancelled at its deadline, all with 0 billable ms ([evidence](PROJECT_STATE.md#m3-jobs--minimal-real-dispatcher--2026-12-19-observed-via-api), [runbook](runbooks/M3_JOBS.md)). **[chờ chủ]** merge PR #20; after merge use `--ref main` and drop the PR branch from `allowed_refs`. Open M3 gaps: single-host journal, public logs.
 
+## M5 release tool (2026-12-19, branch `feat/m5-release-tool` → `main`, PR open)
+`infra release plan|apply|verify|rollback` ([runbook](runbooks/RELEASE.md)). The full live cycle ran on the staging Worker `infra-dashboard-staging` (no bindings, workers.dev off at rest), including a broken-candidate drill with automatic rollback. Evidence is in PROJECT_STATE.md. **[chờ chủ]:** merge; production use (`--allow-production`, separate approval); optional CI workflow + `CLOUDFLARE_DEPLOY_TOKEN` (Workers Scripts Edit only); keep or delete the staging Worker.
+
 ## Operating policy
 Owner automation policy (2026-12-19) replaces the separate approval gates: the agent proceeds with code, tests, pushes, PRs, CI, deploys with automatic rollback and free-tier jobs, then logs and reports. Ask first only for real spend / plan upgrade / exceeding free tier, data deletion, internet exposure, new secrets or account connections, and merges to `main`. Goal: reuse existing resources, no added cost.
 
