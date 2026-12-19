@@ -513,6 +513,11 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - `infra-mcp-edge` + `apps/mcp/worker.ts`: two-phase Wasm call (`mcp_handle` → D1 batch → `mcp_finish`) and an optional prune batch. Migration `apps/mcp/migrations/0001_agent_inbox.sql` (not applied).
 - Tests: Rust unit/protocol/envelope tests, plus `apps/mcp/inbox-test.ts` (real TS + Wasm Worker on the real migration in SQLite shaped like D1) wired into `scripts/validate_edge.sh`. Dashboard Inbox view left as a runbook TODO. No deploy, no D1 migration applied, no Access/DNS change.
 
+## 2026-12-19 — Agent inbox removed (branch `cleanup/remove-agent-inbox`)
+- Owner decision 2026-12-19: the Dot agent inbox is dropped. This reverts the inbox commit `b671e31` (PR #8, carried to `main` by merges `3aead3c`/`6589655` and PR #9).
+- Removed: `crates/infra-finops-json/src/mcp_inbox.rs` and the six inbox tools, the `INBOX_ENABLED`/`INBOX_AGENTS` settings and the `DB` binding/two-phase `mcp_finish` path in `mcp_protocol.rs`, `infra-mcp-edge` and `apps/mcp/worker.ts`, `apps/mcp/migrations/0001_agent_inbox.sql`, `apps/mcp/inbox-test.ts` (with its node:sqlite D1 shim) and its line in `scripts/validate_edge.sh`, and the *Agent inbox* runbook section.
+- Kept unchanged: the PR #6 multi-client MCP work (OAuth/PKCE, loopback redirects, service tokens, rate limits, audit, Wasm adapter). The migration was never applied to a live D1 and nothing was deployed, so there is no live state to clean up. History stays in git at `b671e31`.
+
 ## 2026-12-19 — Dashboard Access session up to 7 days, fresh re-auth helper (branch `feat/access-session-7d`)
 - Owner decision: the dashboard Access session becomes 7 days so it works as an installed phone PWA. Sensitive actions need a fresh login, as in zptah.
 - `apps/edge/worker-http.ts`: `MAX_ACCESS_LIFETIME_SECONDS` = 604800 replaces the 900 s `exp - iat` cap. Other assertion checks are unchanged. The synthetic billing lease stays capped at 15 minutes. Fixed the comment above `readInventoryV6`: the 32 KiB cap lives in readApi's JS wrapper, and bad inventory becomes 503.
