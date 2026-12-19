@@ -390,11 +390,7 @@ fn cloudflare_details(
 
 pub mod docker_wire;
 
-pub mod docker_credit;
-
 pub mod docker_read;
-
-pub mod docker_plan;
 
 pub mod mcp_policy;
 

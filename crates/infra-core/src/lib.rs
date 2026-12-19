@@ -1,11 +1,8 @@
 #![forbid(unsafe_code)]
 // Offline migration: pure domain primitives, not authorization or provider adapters.
-pub mod compute;
-pub mod credit;
 pub mod discovery;
 pub mod finops;
 pub mod finops_report;
-pub mod lifecycle;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);
 

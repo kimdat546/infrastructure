@@ -5,7 +5,6 @@ JSON snapshots, not live telemetry. Dates refer to capture or conversation date;
 - [Cloud](cloud.json)
 - [Servers](servers.json)
 - [Projects](projects.json)
-- [Docker sandbox](docker-sandbox.json)
 - [Connections](connections.json)
 
 - [Cloudflare billing snapshot](cloudflare-billing.json)
