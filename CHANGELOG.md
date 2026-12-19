@@ -660,3 +660,8 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Mono reported **1 month**, inherited by the single Allow policy, with One-time PIN only. The [read limit](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) for review was set to exactly 730 hours.
 - Before the change, six of sixteen local Access and FinOps cases failed against the seven-day limit. After the change 34 Node tests, four Rust authentication tests, inventory validation, strict TypeScript, Svelte checks, private build and the signed workerd/Chromium suites passed locally. Tests used synthetic identities. No production login or revocation was exercised.
 - At 00:38 ICT Mono confirmed by read-only GET that **1 month** sets the application's `session_duration` to `730h` (2,628,000 seconds). An existing session worked. A new 730-hour sign-in remains untested. Production stays on hold.
+
+## 2026-12-20 — Dashboard production release
+
+- M5 released `aed36c89e571` (#28 and #30) as [version 12](runbooks/PRIVATE_DASHBOARD.md#current-deployment) at 100%. All three module digests matched, all seven bindings were inherited and the Access probes passed. The Dashboard allows signed read lifetimes up to 730 hours.
+- The existing Ardia session passed Overview v6, Refresh, Machines, machine history and FinOps. Activity audit loaded. The latest provider reading failed in Ardia. A natural cold load and a newly issued 730-hour session remain unverified.

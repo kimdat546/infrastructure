@@ -6,7 +6,23 @@
 
 ## Current deployment
 
-**2026-12-20 ICT · release on hold.** A version-specific read and M5 plan confirmed the seven-day Worker below at 100%. The owner wants to retain the application's **1 month** setting. The [730-hour read limit](#dashboard-read-session) has not been deployed. The previous plan predates this change and must not be applied.
+**2026-12-20 ICT · version 12, `68b9b121`, at 100%.** M5 released [`aed36c89e571`](https://github.com/kimdat546/infrastructure/commit/aed36c89e571f5aba4590f2f2c385993e385cc65) from the Mac with Wrangler OAuth after [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed. This includes the 30-second total wait and bounded retry for Overview (#28) and the [730-hour Dashboard read ceiling](#dashboard-read-session) (#30).
+
+| Module | Bytes | SHA-256 |
+|---|---|---|
+| api.wasm | 131705 | `fd23f9654b848ff1195d80f2476cec30c58f7ddccd4f4ebad1f16cf76631eba4` |
+| assets.js | 275271 | `ad88aa29ef59379eddc21c4d3aca2ab6508e12df76f85ce7a7c5443dd90744f8` |
+| worker.js | 45012 | `014188ba32fcaf431ad21e23f44d6f809602861494edfcb533a7f87e99d5484e` |
+
+- **Release evidence.** The fresh plan completed at 00:55:30, apply at 00:57:07 and independent verify at 00:57:58 ICT. Each passed ten HTTP probes in three rounds. Version-specific module digests matched the pinned build during apply and verify.
+- **Scope.** M5 inherited all seven bindings. The D1 binding, six secret binding names and types, runtime date and flags matched version 11. The sole production domain, public DNS resolution, absence of matching routes and disabled workers.dev and previews were checked before and after. All 20 anonymous paths redirected to the expected Access login. Access and DNS were unchanged.
+- **Existing session.** Ardia loaded the new UI. Overview v6 and Refresh each completed with one HTTP 200 response and a dated snapshot. The chart showed 30 of 30 days. Machines showed three fresh samples, both machine endpoints returned 200 and FinOps showed an unknown invoice. Cache state was not established. A newly issued 730-hour session remains untested.
+- **Open finding.** Activity audit loaded, but Ardia reported `ERR_FAILED` for the latest provider reading without an HTTP status. Direct navigation to `/api/v1/activity` displayed the service worker's offline page. Its 200 status cannot establish API success. The Activity handler and service worker sources match version 11. The cause remains unknown.
+- **Rollback.** Use this release's private apply evidence to restore verified version 11 (`6266af44`) if needed. Follow the [seven-day compatibility constraints](#rollback-to-the-seven-day-worker). No rollback occurred.
+
+## Previous 6266af44 deployment
+
+The following record describes the 2026-12-19 rollout. Its rollback instructions and Access settings are historical.
 
 Deployed 2026-12-19 09:32 UTC (16:32 ICT) by the agent under the owner's "deploy đi" (15:46 ICT), which covered this Worker's live-data release (PR #17) together with the telemetry v2 migration and receiver (PR #18). Source is `main` at [9c1f762](https://github.com/kimdat546/infrastructure/commit/9c1f762). Worker version **`6266af44-b409-4b28-98f6-cec5f1a27896`** (number 11, tag `9c1f762`) is active at 100%. It went live 15 s after migration `0002` was applied to `infra-machines` (see [telemetry v2 migration](MACHINE_TELEMETRY.md#telemetry-v2-migration)). The modules downloaded from the API after the deploy are byte-identical to the local build. Status: observed via API. Caveat: `content/v2` ignores `?version=` and returns the **active** deployment (`b0ba659`). Each comparison was made while the compared version was active, so the result holds. It was re-checked at ~11:05 UTC with `6266af44` still active and the same digests.
 
@@ -42,7 +58,7 @@ Overview, Compute and FinOps show 30 or 7 complete UTC days. The selected metric
 
 ## Live provider data (option A)
 
-Status (2026-12-19): merged (PR #17) and **deployed** 09:32 UTC as version `6266af44` without the `HISTORY` binding (see [Current deployment](#current-deployment)). No table dropped; `infra-dashboard-history` untouched. Owner decision 2026-12-19 ("option A"): the dashboard Worker fetches its own data with read-only tokens instead of the owner-run operator writing snapshots to D1 (manual refreshes and screenshots were too painful).
+Status (2026-12-19): merged (PR #17) and **deployed** 09:32 UTC as version `6266af44` without the `HISTORY` binding (see [version 11](#previous-6266af44-deployment)). No table was dropped. `infra-dashboard-history` untouched. Owner decision 2026-12-19 ("option A"): the dashboard Worker fetches its own data with read-only tokens instead of the owner-run operator writing snapshots to D1 (manual refreshes and screenshots were too painful).
 
 ### How it works
 - Code: [`apps/edge/live.ts`](../apps/edge/live.ts) (collection, limits, cache), [`apps/edge/worker-data.ts`](../apps/edge/worker-data.ts) (Rust/Wasm validation and rendering), tests in [`apps/edge/live.test.ts`](../apps/edge/live.test.ts) and the Miniflare suite [`apps/edge/test.ts`](../apps/edge/test.ts).
@@ -163,7 +179,7 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 **Duration verified on 2026-12-20 at 00:38 ICT.** Mono's read-only GET of the Dashboard Access application confirmed `session_duration` = `730h` for **1 month**. The exact read ceiling is **730 × 3,600 = 2,628,000 seconds**, with no rounding or extra tolerance. The [policy inherits the application duration](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#application-session-duration).
 
-**Production verification remains open.** A protected read succeeded with an existing session. A fresh sign-in under the 730-hour setting has yet to be tested on production. Keep the [M5 release checks](RELEASE.md#dashboard-production-hold), including a separate fresh sign-in and protected read after rollout.
+**Session verification.** Mono rechecked `session_duration` = `730h` and policy inheritance at 00:52 ICT on 2026-12-20. The [post-release checks](#current-deployment) used an existing owner session. Verify a newly issued session when one becomes available naturally. Keep the [M5 production checks](RELEASE.md#dashboard-production-checks) for future releases.
 
 **Before release**, recheck the [Access configuration](#access-configuration-checklist) with existing permissions. Record only the duration, date and conclusion. Never collect assertions, cookies, credentials, identity details or full configuration exports. If the duration is unknown, keep the release on hold. If it differs, stop and update the limit and boundary tests through review.
 
