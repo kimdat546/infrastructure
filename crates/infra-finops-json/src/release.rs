@@ -461,16 +461,58 @@ pub fn run_checks(
 }
 
 /// Probe base URL; for staging this enables workers.dev (previews off).
-fn open_window(api: &mut dyn Api, target: &Target, log: &mut Vec<Value>) -> Result<String, String> {
+/// Probe base URL. For staging this enables workers.dev (previews off) and
+/// waits until it answers consistently: right after enabling, some edges
+/// still return 404 (observed 2026-12-19). Any failure closes the window again.
+fn open_window(
+    api: &mut dyn Api,
+    probe: &mut dyn Probe,
+    target: &Target,
+    log: &mut Vec<Value>,
+) -> Result<String, String> {
     match (&target.base_url, target.workers_dev) {
         (Some(u), WorkersDev::Disabled) => Ok(u.clone()),
         (None, WorkersDev::DuringProbes) => {
             api.set_workers_dev(&target.script, true)?;
             log.push(json!({"step":"workers_dev","enabled":true}));
-            api.workers_dev_base(&target.script)
+            let opened = api
+                .workers_dev_base(&target.script)
+                .and_then(|base| warm_up(probe, &base, target, log).map(|()| base));
+            if opened.is_err() {
+                let _ = close_window(api, probe, target, log);
+            }
+            opened
         }
         _ => Err("invalid probe window".into()),
     }
+}
+
+const WARM_ATTEMPTS: u32 = 24;
+const WARM_STREAK: u32 = 3;
+
+/// Wait for WARM_STREAK consecutive non-404 answers to the first check.
+/// This only waits for routing; it never decides whether a release is healthy.
+fn warm_up(
+    probe: &mut dyn Probe,
+    base: &str,
+    target: &Target,
+    log: &mut Vec<Value>,
+) -> Result<(), String> {
+    let first = target.checks.first().ok_or("no checks")?;
+    let mut streak = 0;
+    for attempt in 1..=WARM_ATTEMPTS {
+        match probe.send(base, first) {
+            Ok(r) if r.status != 404 && r.status != 0 => streak += 1,
+            _ => streak = 0,
+        }
+        if streak == WARM_STREAK {
+            log.push(json!({"step":"warm_up","ok":true,"attempts":attempt}));
+            return Ok(());
+        }
+        probe.sleep(5);
+    }
+    log.push(json!({"step":"warm_up","ok":false,"attempts":WARM_ATTEMPTS}));
+    Err("workers.dev did not become reachable".into())
 }
 
 /// Turn workers.dev off and confirm. The status read can lag the write
@@ -613,7 +655,7 @@ pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<
             .iter()
             .map(|(n, b)| json!({"name": n, "bytes": b.len(), "sha256": sha256_hex(b)}))
             .collect();
-        let base = open_window(api, t, &mut log)?;
+        let base = open_window(api, probe, t, &mut log)?;
         let checked = run_checks(probe, &base, t, &mut log);
         close_window(api, probe, t, &mut log)?;
         checked.map_err(|e| {
@@ -716,7 +758,7 @@ pub fn apply(
         log.push(json!({"step":"deploy","ok":true,"version":id,"percentage":100}));
         (id, Some((prev_id.to_string(), prev_bindings)))
     };
-    let base = match open_window(api, t, &mut log) {
+    let base = match open_window(api, probe, t, &mut log) {
         Ok(b) => b,
         Err(e) => {
             log.push(json!({"step":"probe_window","ok":false,"error":e}));
@@ -832,7 +874,7 @@ pub fn verify(
         .clone();
     at_rest(api, target)?;
     let mut log = vec![];
-    let base = open_window(api, target, &mut log)?;
+    let base = open_window(api, probe, target, &mut log)?;
     let want = Expect {
         id: &id,
         modules: &modules,
@@ -890,7 +932,7 @@ pub fn rollback(
     let msg = format!("infra release rollback {}", target.name);
     api.deploy(&target.script, prev_id, &msg)?;
     log.push(json!({"step":"deploy","ok":true,"version":prev_id,"percentage":100}));
-    let base = open_window(api, target, &mut log)?;
+    let base = open_window(api, probe, target, &mut log)?;
     let want = Expect {
         id: prev_id,
         modules: &modules,
@@ -973,6 +1015,7 @@ mod tests {
         sleeps: u64,
         stale_wd_reads: u32,
         lag_after_close: u32,
+        unreachable: bool,
     }
 
     /// One shared fake world for both the API and the HTTP probes: the probe
@@ -1077,6 +1120,12 @@ mod tests {
     impl Probe for Fake {
         fn send(&mut self, _: &str, _: &Check) -> Result<Reply, String> {
             let w = self.w();
+            if w.unreachable {
+                return Ok(Reply {
+                    status: 404,
+                    ..Default::default()
+                });
+            }
             let id = &w.active[0].0;
             let src = &w.versions.iter().find(|v| &v.0.id == id).unwrap().1[0].1;
             let body = if String::from_utf8_lossy(src).contains("request_denied") {
@@ -1442,6 +1491,18 @@ mod tests {
         let v = verify(&t, ACCOUNT, &rb, &mut f.clone(), &mut f.clone()).unwrap();
         assert_eq!(v["ok"], false);
         assert_eq!(v["failure"], "workers.dev still enabled after probes");
+    }
+
+    #[test]
+    fn unreachable_workers_dev_closes_window_and_changes_nothing() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        f.w().unreachable = true;
+        let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
+        assert_eq!(err, "workers.dev did not become reachable");
+        assert_eq!(f.w().wd, (false, false));
+        assert_eq!(deploys(&f), 0);
     }
 
     #[test]
