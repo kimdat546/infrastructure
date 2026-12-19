@@ -189,7 +189,7 @@
     <Machines/>
   {:else}
     {#if title==='FinOps' || title==='Activity'}
-      {#key title}<StorageActivity activity={title==='Activity'}/>{/key}
+      {#key title}<StorageActivity activity={title==='Activity'} {snapshot}/>{/key}
     {/if}
     <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
     <MetricTable label={title+' evidence'} {rows}/>

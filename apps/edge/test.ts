@@ -277,11 +277,17 @@ try {
   try {
     const page=await browser.newPage({serviceWorkers:'block'});
     const errors:string[]=[];
+    let activityReads=0;
     page.on('pageerror',(e:Error)=>errors.push(e.message));
     page.on('console',(m:any)=>{if(m.type()==='error')errors.push(m.text())});
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
+      // Some browsers block this path before it reaches the Worker.
+      if(url.pathname==='/api/v1/activity'){
+        activityReads++;
+        return route.abort('blockedbyclient');
+      }
       const headers=route.request().headers();
       const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*',
         ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
@@ -313,8 +319,12 @@ try {
         await expect(audit).toContainText(event.trace);
         await audit.getByRole('checkbox').check();
         await expect(audit).toContainText('recovered');
+        const reading=page.getByRole('table',{name:'Latest provider reading'});
+        await expect(reading.locator('tbody tr > *')).toHaveText([
+          new Date(inventory[0]*1000).toISOString().slice(0,19).replace('T',' '),'1,234','3'
+        ]);
+        assert.equal(activityReads,0,'Activity uses the authenticated account snapshot');
       }
-      if(name==='Activity')await expect(page.getByRole('table',{name:'Latest provider reading'})).toContainText('1,234');
       if(name==='FinOps'){
         await expect(page.getByText('Private monthly billing feed not connected.',{exact:false})).toBeVisible();
         const storage=page.getByRole('region',{name:'Storage analytics'});
