@@ -65,6 +65,14 @@ the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
 deployed bridge is unchanged.
 
+## M4 · machines reporting live · 2026-12-19 (observed)
+Owner approval 2026-12-19 16:38 ICT. Both owner machines send signed schema 2 samples every five minutes to `telemetry.hypercoding.dev`, accepted into D1 `infra-machines`:
+- `mac`: per-user LaunchAgent `dev.hypercoding.infra-agent` (loaded 09:44 UTC, `last exit code = 0`, empty error log). Public key registered as `MAC_KEY`.
+- `thinkpad-e480`: systemd `infra-pilot.timer` (enabled 09:47 UTC) running the signed updater under a dynamic user; device key generated on the host; `THINKPAD_KEY` registered. Signed release [agent-1](https://github.com/kimdat546/infrastructure/releases/tag/agent-1) offered via `THINKPAD_RELEASE` (expires 2026-12-26 09:41 UTC). Bootstrap build 0 is a Mac cross-built musl static binary from `9c1f762` (reason in the [runbook](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed)).
+- Evidence (wrangler/ssh, 09:45–09:50 UTC): `machine_status` rows for both nodes with `observed` under 5 minutes old; `machine_metrics` growing per accepted sample; `agent_audit` id 1 = ThinkPad `sample accepted`. Sample matched native counters (load, memory, swap, root, temperature, PSI). Replay of an accepted envelope → 409, altered signed value → 403, unsigned → 400.
+- Receiver versions: `4ea1244b` (code, separate deploy session) → `df63a70e` (device keys) → `89ab9b54` (release offer). No code, DNS, Access or ACL change; no port opened; Docker/Dify/AdGuard untouched.
+- Not yet observed: the ThinkPad updater installing agent-1 at its first hourly check; the Machines/Activity pages in an owner browser session (only D1 was read). Acceptance item "Non-disruptive live evidence" in ROADMAP M4 is substantially met for host metrics; service health (Docker/Coolify) is still absent.
+
 ## M3–M6 · fixtures removed 2026-12-19; to be built for real
 
 Observed in this repository, 2026-12-19: by owner decision the offline
