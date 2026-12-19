@@ -17,7 +17,7 @@ GitHub and Git confirm #33 and #34 on `main` at `8fe968b643fb` and Dashboard PRs
 
 **2026-12-20 ICT, GitHub REST.** [Main CI 50525773464](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) passed Rust, Dashboard and Edge on `8fe968b643fb48fd056539fb7ba93f48c9205aab`. All six probe runs were terminal on attempt one. [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main, with 0 billable ms and no artifacts. [50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) was cancelled before main-only cutover.
 
-**Review code at `8e295f0`.** The fixed core unit tests passed locally. Dispatch, failure, cancellation, lost receipts and restart recovery used simulated HTTP. The live GET-only check stopped on old main workflow and policy pins, public logs and an uninitialized journal. REST capacity was sufficient. Monthly allowance and candidate cost at that revision remain unknown. No new M3 job ran. [Open criteria](ROADMAP.md#m3-acceptance-checklist).
+**[PR #35](https://github.com/kimdat546/infrastructure/pull/35), code through `e5c3380`.** The fixed core unit tests passed locally. Dispatch, failure, cancellation, lost receipts and restart recovery used simulated HTTP. The live GET-only check stopped on old main workflow and policy pins, public logs and an uninitialized journal. REST capacity was sufficient. Monthly allowance and candidate cost at that revision remain unknown. No new M3 job ran. [Open criteria](ROADMAP.md#m3-acceptance-checklist).
 
 ## Dashboard and Billing
 

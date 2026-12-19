@@ -8,7 +8,7 @@ Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted o
 
 ## M3 · review only
 
-2026-12-20 ICT · Based on `8fe968b` (#33 and #34). [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) and the previous [probe](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) were checked via GitHub. [Core test and receipt recovery](runbooks/M3_JOBS.md) passed offline at `8e295f0`. GET-only preflight correctly blocked. No new M3 dispatch. After owner integration check the exact main CI and run `infra job check m3-core-test --ref main`. Public Actions logs still prevent launch. Keep visibility and Billing unchanged. Preserve any prior journal.
+2026-12-20 ICT · [PR #35](https://github.com/kimdat546/infrastructure/pull/35) from `8fe968b` (#33 and #34). [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) and the previous [probe](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) were checked via GitHub. [Core test and receipt recovery](runbooks/M3_JOBS.md) passed offline through `e5c3380`, including the lock regression. Check CI on the current PR head. GET-only preflight correctly blocked. No new M3 dispatch. After owner integration check the exact main CI and run `infra job check m3-core-test --ref main`. Public Actions logs still prevent launch. Keep visibility and Billing unchanged. Preserve any prior journal.
 
 ## ThinkPad (M4)
 
