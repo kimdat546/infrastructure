@@ -324,9 +324,11 @@ fn bindings_of(v: &Value) -> Vec<Binding> {
 }
 
 impl Api for CloudflareApi {
+    /// Proves the credential can act on exactly this account's Workers without
+    /// needing Account Settings permission (the account id is in the URL).
     fn account_matches(&mut self) -> Result<bool, String> {
-        let r = self.json("GET", "", &[], "account read")?;
-        Ok(r["id"].as_str() == Some(self.account.as_str()))
+        let r = self.json("GET", "/workers/subdomain", &[], "account Workers read")?;
+        Ok(r["subdomain"].is_string())
     }
 
     fn script_exists(&mut self, script: &str) -> Result<bool, String> {
