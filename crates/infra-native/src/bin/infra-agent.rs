@@ -35,6 +35,7 @@ fn disk(s: &str) -> Option<(u64, u64)> {
     let free = numbers.next()??;
     (total > 0 && used.checked_add(free)? <= total).then_some((total, free))
 }
+#[cfg(any(target_os = "linux", test))]
 fn percentage(used: u64, total: u64) -> Option<u64> {
     if used > total || total == 0 {
         return None;
@@ -52,6 +53,7 @@ fn rates(before: (u64, u64), after: (u64, u64), elapsed: Duration) -> Option<(u6
 
 #[cfg(any(target_os = "linux", test))]
 mod linux {
+    #[cfg(target_os = "linux")]
     use super::*;
     pub fn memory(s: &str) -> Option<(u64, u64)> {
         let read = |key| {
