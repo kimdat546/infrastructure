@@ -1,42 +1,5 @@
-//! Fixed read-only route plan and typed summary, no HTTP sender or credentials.
+//! Typed Docker inventory/feature summaries; no HTTP sender or credentials.
 pub const PROTECTED_NAMES: [&str; 3] = ["mono-reset-log", "mono-settings-parity", "web-box"];
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Method {
-    AuthPost,
-    Get,
-}
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RequestSpec {
-    pub method: Method,
-    pub url: &'static str,
-    pub limit_bytes: usize,
-}
-pub const REQUESTS: [RequestSpec; 4] = [
-    RequestSpec {
-        method: Method::AuthPost,
-        url: "https://hub.docker.com/v2/auth/token",
-        limit_bytes: 65536,
-    },
-    RequestSpec {
-        method: Method::Get,
-        url: "https://public-api.docker.com/v0/openapi",
-        limit_bytes: 8388608,
-    },
-    RequestSpec {
-        method: Method::Get,
-        url: "https://public-api.docker.com/v0/features",
-        limit_bytes: 1048576,
-    },
-    RequestSpec {
-        method: Method::Get,
-        url: "https://public-api.docker.com/v0/sandboxes",
-        limit_bytes: 1048576,
-    },
-];
-pub const TIMEOUT_SECONDS: u64 = 10;
-pub fn request_plan(approved_read_only: bool) -> Option<&'static [RequestSpec; 4]> {
-    approved_read_only.then_some(&REQUESTS)
-}
 #[derive(Debug, Clone, Copy)]
 pub struct SandboxNames<'a> {
     pub name: Option<&'a str>,
@@ -88,16 +51,6 @@ pub fn summarize_features(served: Option<bool>, inputs: Option<&[&str]>) -> Host
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn four_fixed_routes_only() {
-        assert!(request_plan(false).is_none());
-        let r = request_plan(true).unwrap();
-        assert_eq!(r.len(), 4);
-        assert_eq!(r[0].method, Method::AuthPost);
-        assert!(r[1..].iter().all(|x| x.method == Method::Get));
-        assert_eq!(r[1].limit_bytes, 8388608);
-        assert_eq!(TIMEOUT_SECONDS, 10);
-    }
     #[test]
     fn names_are_not_identity() {
         let rows = PROTECTED_NAMES.map(|n| SandboxNames {

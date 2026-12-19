@@ -1,7 +1,6 @@
 #![forbid(unsafe_code)]
 // Offline migration: pure domain primitives, not authorization or provider adapters.
 pub mod compute;
-pub mod coordination;
 pub mod credit;
 pub mod discovery;
 pub mod finops;
