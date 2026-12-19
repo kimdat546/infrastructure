@@ -153,7 +153,19 @@ fn post(key: &Ed25519KeyPair, event: bool, value: &Value) -> Option<()> {
     let out = child.wait_with_output().ok()?;
     (sent.is_ok() && out.status.success() && out.stdout == b"204").then_some(())
 }
-fn sample(path: &Path) -> Option<Value> {
+// Only fixed categories and OS status may reach the journal. Never log child output.
+#[derive(Debug, PartialEq)]
+enum ProbeError {
+    SlotVerification,
+    Launch(io::ErrorKind),
+    Exit(i32),
+    Signal(i32),
+    Oversize,
+    InvalidJson,
+    InvalidSample,
+}
+
+fn sample(path: &Path) -> Result<Value, ProbeError> {
     let out = Command::new("/usr/bin/timeout")
         .env_clear()
         .args(["-k", "1", "6"])
@@ -162,12 +174,22 @@ fn sample(path: &Path) -> Option<Value> {
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
-        .ok()?;
-    if !out.status.success() || out.stdout.len() > 1024 {
-        return None;
+        .map_err(|e| ProbeError::Launch(e.kind()))?;
+    if !out.status.success() {
+        use std::os::unix::process::ExitStatusExt;
+        return Err(match out.status.code() {
+            Some(code) => ProbeError::Exit(code),
+            None => ProbeError::Signal(out.status.signal().unwrap_or_default()),
+        });
     }
-    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
-    valid_sample(&v, now()).then_some(v)
+    if out.stdout.len() > 1024 {
+        return Err(ProbeError::Oversize);
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).map_err(|_| ProbeError::InvalidJson)?;
+    if !valid_sample(&v, now()) {
+        return Err(ProbeError::InvalidSample);
+    }
+    Ok(v)
 }
 /// Mirrors the receiver's schema 1 and schema 2 rules so a candidate binary that emits a sample the
 /// receiver would reject never passes the local probe.
@@ -326,7 +348,11 @@ impl Pilot {
         Some(path)
     }
     fn probe(&self, n: u64) -> Option<Value> {
-        sample(&self.resolve(n)?)
+        self.resolve(n)
+            .ok_or(ProbeError::SlotVerification)
+            .and_then(|path| sample(&path))
+            .inspect_err(|err| eprintln!("probe build={n} reason={err:?}"))
+            .ok()
     }
     fn recover(&mut self) -> io::Result<()> {
         let pending = self.num("pending");
@@ -462,7 +488,13 @@ pub(super) fn run() -> io::Result<()> {
             Ok(())
         }
         [cmd, path] if cmd == "probe" => {
-            println!("{}", sample(Path::new(path)).ok_or_else(invalid)?);
+            println!(
+                "{}",
+                sample(Path::new(path)).map_err(|err| {
+                    eprintln!("probe reason={err:?}");
+                    invalid()
+                })?
+            );
             Ok(())
         }
         [cmd] if cmd == "tick" && cfg!(target_arch = "x86_64") => {
@@ -587,6 +619,27 @@ echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"c
         assert_eq!(f.p.state["outbox"][5]["code"], "digest");
     }
     #[test]
+    fn probe_reports_failure_without_echoing_child_output() {
+        let f = Fixture::new();
+        let path = f.p.dir.join("candidate");
+        for (script, expected) in [
+            ("echo private-output", ProbeError::InvalidJson),
+            ("echo '{}'", ProbeError::InvalidSample),
+            ("printf '%1025s' x", ProbeError::Oversize),
+        ] {
+            atomic(
+                &f.p.dir,
+                "candidate",
+                format!("#!/bin/sh\n{script}\n").as_bytes(),
+                0o700,
+            )
+            .unwrap();
+            assert_eq!(sample(&path), Err(expected));
+        }
+        atomic(&f.p.dir, "candidate", b"#!/bin/sh\nexit 9\n", 0o700).unwrap();
+        assert_eq!(sample(&path), Err(ProbeError::Exit(9)));
+    }
+    #[test]
     fn failed_probe_quarantines_and_runtime_failure_rolls_back() {
         let mut f = Fixture::new();
         f.install(1);
@@ -594,6 +647,11 @@ echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"c
         let m = f.signed(NODE, 2, now() + 500, bad);
         f.p.update(&m, |_| Some(bad.to_vec())).unwrap();
         assert_eq!(f.p.num("active"), 1);
+        assert_eq!(f.p.state["outbox"][1]["code"], "unhealthy");
+        f.p = Pilot::open(f.p.dir.clone(), f.p.boot.clone(), f.p.key).unwrap();
+        f.p.recover().unwrap();
+        assert!(!f.p.dir.join("2.bin").exists());
+        assert_eq!(f.p.num("high"), 2);
         f.p.update(&m, |_| panic!()).unwrap();
         f.install(3);
         fs::write(f.p.dir.join("3.bin"), b"corrupt").unwrap();
