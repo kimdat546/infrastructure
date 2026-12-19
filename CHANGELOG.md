@@ -600,6 +600,14 @@ Owner approval 2026-12-19 16:38 ICT ("tự làm hết"): register device public 
 - D1 read-back: `machine_status` has `mac` and `thinkpad-e480` with fresh `observed`; `machine_metrics` rows per sample; `agent_audit` id 1.
 - Docs: THINKPAD_PILOT live status (what/where/remove/revoke), MACHINE_TELEMETRY live status and Mac LaunchAgent, PROJECT_STATE M4 evidence, SESSION_HANDOFF. Temporary files kept in `.local/` (ignored) and removed from the ThinkPad's `/tmp`.
 
+## 2026-12-19 — ThinkPad signed slot probe
+
+- Observed via SSH and D1. Installed the diagnostic updater from merged PR #26 at `d1f0221` with a retained rollback binary. State was unchanged across the swap. The timer succeeded and schema 2 samples continued from build 0.
+- Failure reproduced without activation. Build 1 verified but the service's state mount denied execution (126). Identical bytes passed under PrivateTmp. Build 1 stays quarantined. No new release, promotion or Worker change.
+- Proposed updater change on `fix/thinkpad-pilot-probe` stages authenticated bytes in PrivateTmp for install and runtime probes. Added Linux tests for non-executable slots, restart, fallback, failure and cleanup. The source change is pending review and has not been deployed.
+- Local checks passed on macOS (154 workspace tests, fmt, Clippy and inventory). Linux musl release cross-build, test compilation and Clippy passed. [PR CI at 9e8b7b0](https://github.com/kimdat546/infrastructure/actions/runs/50510493363) passed, including all seven Linux updater tests.
+- An extra service check less than a minute after a successful timer tick logged `delivery` with no new D1 sample, consistent with the receiver's 60-second minimum. See the [timing guidance](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19).
+
 ## 2026-12-19 — M3 minimal real job dispatcher (PR #20, branch `mc/native-8394364548075382-1797672734900`)
 - `infra job dispatch|status|cancel|abandon|list` in Rust (`crates/infra-finops-json/src/jobs/`). It calls GitHub REST through the OS curl. The token comes from env or `gh auth token`, is passed on stdin only and is never printed. No new token or scope was created.
 - Allowlist `policies/jobs.json` (repo, workflow path + SHA-256, allowed refs, bounded inputs, expected jobs, max minutes). Anything else is refused before any request.

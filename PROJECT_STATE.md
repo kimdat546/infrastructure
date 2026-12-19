@@ -23,6 +23,8 @@ On 2026-12-19 the owner reported an initial Overview error followed by successfu
 
 ## Machine telemetry
 
+**ThinkPad, 2026-12-19 (SSH, systemd and D1).** [Diagnostic updater and rollback](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19) from `d1f0221` verified. A signed sample from bootstrap reached status and history after replacement. Build 1 remains quarantined. An isolated probe reproduced exit 126 on the service's non-executable state mount. Identical authenticated bytes passed in PrivateTmp. A higher release is on hold pending a verified updater fix.
+
 [Migration 0002 and receiver](runbooks/MACHINE_TELEMETRY.md#current-deployment) (#19, #21) went live on D1 `infra-machines` and `infra-telemetry`. Receiver version `89ab9b54` includes device bindings. The Mac LaunchAgent and [ThinkPad systemd timer](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) send schema 2 every five minutes. D1 holds latest readings in `machine_status` and history in `machine_metrics`. Neither VPS has an agent. The [placement report](reports/m6/2026-12-19-placement.md) records insufficient RAM on `azdigi` and an SSH timeout on `dst`.
 
 ## Releases
