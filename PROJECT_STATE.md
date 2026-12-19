@@ -79,16 +79,19 @@ still open under the [M4 checklist](ROADMAP.md#m4-acceptance-checklist).
 
 ## M5 · offline artifact and post-check evidence
 
-The owner reports the M5 artifact-review patch passed on Mac at PR #3
-`44520c1`: infra-core 62/62, infra-finops-json 56/56, fixture CLI,
-inventory validation and formatting. The
-[new fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
-compares separately sourced, time-bounded candidate and reversion receipts
-without claiming they were collected from a real release. Direct Rust
-checks passed (64 unit and 3 parity), along with formatting and independent
-verification of 6 unchanged artifact pins. The new CLI and process tests
-remain pending on a prepared locked cache. No live staging, production,
-health or recovery evidence was obtained; automation remains disabled.
+**Owner-reported, 2026-12-19 ICT.** PR #3 [`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc) applied cleanly and
+was pushed. On Mac, infra-core passed 67/67 and infra-finops-json 58/58
+(including `release_postcheck_cli`); `releases postcheck --fixture`,
+inventory validation and Rust formatting passed. This closes the
+previous authoring-cache gap. The earlier artifact comparison at
+`44520c1` was also validated on Mac.
+
+The [fixture and evidence model](runbooks/M5_RELEASE_EVIDENCE.md)
+checks exact synthetic candidate/known-good pins and independent
+post-check/reversion receipts. It does not enact staging or rollback,
+verify real health or provider provenance, or grant production authority.
+The [M5 checklist](ROADMAP.md#m5-acceptance-checklist) leaves staging,
+recovery and production open and separately gated. Automation is disabled.
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

@@ -242,39 +242,49 @@ remain unchanged.
 
 ## M5 acceptance checklist
 
-**2026-12-19 ICT · Offline evidence; automation stays disabled.**
-The owner reports [PR #3 `44520c1`](https://github.com/kimdat546/infrastructure/commit/44520c18752aba71dbe854aa4ca615becf7eb1ce)
-passed on Mac: infra-core 62/62, infra-finops-json 56/56 (including
-`release_evidence_cli`), the release-review fixture, inventory validation and
-Rust formatting. This predates the new post-check fixture; neither fixture
-deploys nor proves a real release.
+**2026-12-19 ICT · Offline accepted; automation remains disabled.** The owner
+reports the M5 post-check patch applied cleanly and was pushed to PR #3 at
+[`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc). Mac PASS: infra-core 67/67, infra-finops-json 58/58
+(including `release_postcheck_cli`), `releases postcheck --fixture`,
+inventory validation and Rust formatting. These results close the offline
+fixture checkpoint, not real staging, recovery or production acceptance.
 
-- [x] **Reviewable artifact consistency, offline.** The
+- [x] **Artifact consistency, offline.** The
   [release-review fixture](runbooks/M5_RELEASE_EVIDENCE.md) compares exact
   candidate and rollback scope, source, version label, module roles and
   digests. Changed bytes, missing evidence or a wrong target block the
-  comparison.
-- [x] **Reviewable post-check and reversion model, offline.** The
+  comparison; fixture labels do not identify a real platform version.
+- [x] **Post-check and reversion evidence, offline.** The
   [post-check fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
-  checks independent, fresh receipts for the exact candidate and known-good
-  version. A verified fixture reversion cannot erase a candidate failure;
-  missing or mismatched evidence stays unconfirmed. Direct Rust core tests
-  passed; the new fixture CLI/process checks still need the prepared
-  offline cache.
-- [ ] **Independently approved staging and evidence.** Review one immutable
-  candidate, actual scoped target and provenance, permissions, expected cost,
-  health checks and sanitized audit evidence. Show staging isolation,
-  refusal on unauthorized access and recovery with a distinct verified
-  platform version. For a stateful change also require backup and recovery
-  evidence. Artifact consistency alone is not staging acceptance.
-- [ ] **Separate production and recovery approval.** Pin the approved
-  artifacts and exact production target only after staging acceptance.
-  Obtain separate approval, with a verified rollback version and
-  post-check/stop criteria. Missing or mismatched evidence blocks release;
-  nothing here grants deployment authority or an automatic rollback.
+  checks separately pinned, timely candidate and known-good receipts.
+  A matching reversion cannot erase candidate failure; missing or
+  mismatched evidence remains unconfirmed. The owner-reported CLI and
+  process suite passed. No provider provenance, real health or rollback
+  execution is established by either fixture.
+- [ ] **Independently approved staging and actual post-checks.** Pin the
+  immutable candidate source, approved artifact digests, account/target and
+  expected platform version. Review permissions, isolation, retention,
+  expected zero incremental cash cost and bounds before approval. Verify
+  real health, authenticated owner read, non-owner denial without protected
+  data and private no-store behavior on the approved staging target.
+- [ ] **Independently approved recovery and evidence.** Pin an independently
+  verified known-good platform version and its artifacts/scope; a Git SHA is
+  not the version to restore. After separately approving a bounded staging
+  recovery exercise, prove which exact candidate was superseded and retest
+  health, authorized access, denial and no-store for the restored version.
+  Require backup and restoration evidence for stateful changes. Missing or
+  uncertain proof blocks acceptance; do not guess or retry automatically.
+- [ ] **Separate production and recovery authority.** After staging and
+  recovery are accepted, approve the exact production target, immutable
+  artifacts, post-checks, stop criteria, budget and explicitly bounded
+  recovery actions. A fixture match, successful staging check or recovery
+  drill is not authorization to release or roll back production.
 
-The M2 direct-release exception applies only to M2. M5 does not change
-existing M2/M3/M4 live gates or the seven-day trial.
+The M2 direct-release exception applies only to M2; M5 still requires
+isolated staging. Any new credentials, access/resource changes or spending
+are separate decisions. See the [remaining acceptance
+gates](runbooks/M5_RELEASE_EVIDENCE.md#remaining-acceptance-not-authorization).
+M2/M3/M4 live gates, the ops branch and the seven-day trial are unchanged.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.

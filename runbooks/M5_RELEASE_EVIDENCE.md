@@ -77,13 +77,51 @@ payloads are emitted. `matches_fixture` establishes neither provider
 provenance nor actual health, privacy, rollback, authority or readiness.
 No rollback invocation or reversion action is modeled.
 
+## Accepted offline evidence
+
+At PR #3 [`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc), the owner reports a clean apply and Mac PASS:
+infra-core 67/67, infra-finops-json 58/58 (including
+`release_postcheck_cli`), `releases postcheck --fixture`, inventory
+validation and Rust formatting. This reflects only the synthetic contract,
+not real staging, recovery, health, provider identity or production.
+
 ## Remaining acceptance (not authorization)
 
-M5 still needs a separately approved bounded staging plan, real identity and
-artifact provenance, scoped authentication, cost review, health evidence and
-a verified known-good platform version. Require backup/recovery evidence for
-stateful changes. An unverified artifact/target, health failure or uncertain
-rollback means stop and report; this evaluator has no apply, rollback or
-retry path. Production needs explicit separate approval after staging
-validation. This fixture neither inherits the M2 staging exception nor
-changes M2/M3/M4 gates, the ops branch or the seven-day trial.
+1. **Approve an isolated staging candidate.** Name the exact immutable
+   source revision, artifact hashes and module roles, account/environment,
+   allowed operator/observer and access, and observation window. If the
+   platform assigns the version ID during approved staging preparation,
+   verify and pin the actual ID before accepting any post-check evidence.
+   Do not infer it from source or from a fixture label. Review provenance,
+   staleness, isolation from production
+   and the trial, redaction/retention, and expected zero incremental cash
+   cost. Any new account, credential, access, resource or expense requires
+   separate approval. Stop if the cost or evidence is unknown.
+2. **Accept real post-check evidence.** On the separately approved staging
+   target, independently match the active platform version, source and
+   modules to the candidate pins. Confirm real health and authenticated
+   owner read, non-owner denial without protected bytes, and private
+   no-store behavior. Keep scoped proof with the authorized reviewer;
+   publish or commit only sanitized status. Candidate, scope and observation
+   window must be verifiable without exposing private URLs, IDs or raw data.
+   Fixture labels, cached results and an unauthenticated redirect alone do
+   not prove these checks.
+3. **Approve and prove staging recovery separately.** Identify the verified
+   compatible known-good platform version, immutable artifact pins and
+   exact target in advance. For a stateful change, verify backup and scoped
+   restoration evidence. Within a separately approved recovery exercise,
+   prove that the restored version with correct artifacts superseded the
+   exact candidate, then repeat the health, access, denial and no-store
+   checks. A successful recovery does not reclassify a failed candidate
+   as accepted. If restoration or evidence is uncertain, stop and report
+   rather than retrying, changing unrelated resources or widening scope.
+4. **Approve production and its recovery scope separately.** Only after
+   staging and recovery are accepted, review the immutable candidate,
+   exact production target and artifacts, budget, real post-checks,
+   explicit stop/rollback criteria and recovery authority. No automatic
+   release, retry or rollback follows from a passing fixture or rehearsal.
+
+M5 still requires isolated staging; it does not inherit the M2 direct
+release exception. This does not change M2/M3/M4 gates, the ops branch or
+the seven-day trial. No deploy, rollback, provider call or live enablement
+was performed for this checkpoint.

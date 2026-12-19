@@ -22,22 +22,22 @@ trial are unchanged.
 
 ## M5 · offline post-check and reversion evidence
 
-At PR #3 `44520c18752aba71dbe854aa4ca615becf7eb1ce`, the owner reports Mac
-PASS: infra-core 62/62, infra-finops-json 56/56 including
-`release_evidence_cli`, the release-review fixture, inventory validation
-and Rust formatting. This is the artifact comparison baseline, not live
-release acceptance.
+The owner reports that PR #3 [`75b4219`](https://github.com/kimdat546/infrastructure/commit/75b4219c27bf473634d68b01cbbf0b15427f9ddc) applied cleanly and was pushed.
+Mac PASS: infra-core 67/67; infra-finops-json 58/58 including
+`release_postcheck_cli`; `releases postcheck --fixture`, inventory
+validation and Rust formatting. This closes the prior offline CLI/process
+gap and accepts M5 fixture evidence, not a real release. The earlier
+artifact comparison at `44520c1` remains the preceding offline baseline.
 
-The [new post-check fixture](runbooks/M5_RELEASE_EVIDENCE.md#compare-post-check-and-reversion-evidence-offline-fixture)
-checks two separately pinned and time-bounded receipts without staging or
-deployment. It keeps candidate failure separate from any reversion
-classification and does not infer a reversion from stale or missing evidence.
-Direct Rust 1.100.1 checks passed (64 core unit, including 5 post-check, and
-3 parity); workspace formatting and recheck of the 6 unchanged prior pins
-passed. The new Cargo CLI/process tests could not start from the authoring
-cache (missing `ring`); use the runbook commands on the prepared Mac.
-Live staging, recovery and production remain separately gated. No M6,
-M2/M3/M4 live gate, ops branch or seven-day trial changes.
+Use the [M5 acceptance checklist](ROADMAP.md#m5-acceptance-checklist).
+Before any real staging, pin the candidate source, module hashes, target,
+scope and budget and seek approval. Recovery needs its own approved
+exercise and an independently verified platform version. Real health,
+owner read, non-owner denial and no-store must be verified for both the
+candidate and restored staging version. Production release and its recovery
+authority require a separate decision after staging and recovery acceptance.
+M2's staging exception is not applicable to M5. No enablement, provider
+action or change to M2/M3/M4 gates, the ops branch or the trial occurred.
 
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 
