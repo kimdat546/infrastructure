@@ -1,6 +1,6 @@
 # Worker releases: `infra release` (M5)
 
-**2026-12-19** · The owner reports production use of `infra release`. The [dashboard record](PRIVATE_DASHBOARD.md#current-deployment) identifies version `6266af44`. Git does not establish which production version the tool released.
+**2026-12-20 ICT** · [Dashboard production](PRIVATE_DASHBOARD.md#current-deployment) passed M5 plan, apply and verify on `aed36c89e571`. Version `68b9b121` replaced `6266af44` at 100%.
 
 The tool runs these steps in order. Pin the commit, build reproducibly, record the SHA-256 of each module, check the account, Worker, runtime and bindings, upload a version that inherits every binding, deploy it at 100%, then run real post-checks. If the post-checks fail, the tool rolls back automatically to the previous version, which it verified at plan time.
 
@@ -54,9 +54,9 @@ Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before 
 
 Production bindings were documented in the runbooks on 2026-12-19. Each production plan checks them against the target and fails closed on differences. Review any changes in Git before release.
 
-### Dashboard production hold
+### Dashboard production checks
 
-As of 2026-12-20 ICT the owner wants to keep the application's **1 month** preset. The seven-day Worker remains live. At 00:38 ICT Mono [confirmed the application setting](PRIVATE_DASHBOARD.md#dashboard-read-session) by read-only GET. The value of `session_duration` was `730h` (2,628,000 seconds). A fresh production sign-in under this setting remains untested. A passing plan checks anonymous Access redirects but cannot confirm the application's duration, policy or owner login.
+On 2026-12-20 ICT Mono [confirmed the application setting](PRIVATE_DASHBOARD.md#dashboard-read-session) by read-only GET and rechecked it at 00:52 ICT. The value of `session_duration` was `730h` (2,628,000 seconds). The release check used an existing session. A passing plan checks anonymous Access redirects but cannot confirm the application's duration, policy or owner login.
 
 After owner integration, require green CI on the exact merged commit and complete the [Access checklist](PRIVATE_DASHBOARD.md#access-configuration-checklist). Stop on unresolved duration, any other drift or missing checks. Only with separate release authorization, use a clean checkout on the Mac and existing Wrangler OAuth. Run a new production plan for `dashboard`, review the rollback version, runtime, inherited bindings and digests, then apply that plan and verify the resulting evidence. Never reuse the pre-merge plan. Check a fresh signed-in read separately. Preserve automatic rollback and follow [seven-day recovery](PRIVATE_DASHBOARD.md#rollback-to-the-seven-day-worker) if needed.
 
