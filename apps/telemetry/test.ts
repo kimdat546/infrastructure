@@ -79,10 +79,10 @@ try{
   assert.equal(await send(encode(data)),204);
   assert.equal(await send(encode({...data,observed:now+1})),409);
   assert.equal((await db.prepare('SELECT count(*) AS n FROM latest_samples').first()).n,2);
-  // One history row per accepted sample; 409 responses add none.
-  assert.deepEqual((await db.prepare("SELECT node,observed FROM sample_history WHERE node<>'mac' ORDER BY node,observed").all()).results,
-    [{node:'thinkpad-e480',observed:now-120},{node:'thinkpad-e480',observed:now},{node:'vps',observed:now}]);
+  // One history row per accepted sample; 409 responses add none. Linux uses the agent's own clock.
   const vps=JSON.parse(JSON.parse(raw).body);
+  assert.deepEqual((await db.prepare("SELECT node,observed FROM sample_history WHERE node<>'mac' ORDER BY node,observed").all()).results,
+    [{node:'thinkpad-e480',observed:now-120},{node:'thinkpad-e480',observed:now},{node:'vps',observed:vps.observed}]);
   assert.deepEqual(await db.prepare("SELECT cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s FROM sample_history WHERE node='vps'").first(),
     {cpu_bp:vps.cpu_bp,memory_total:vps.memory_bytes?.[0]??null,memory_available:vps.memory_bytes?.[1]??null,
       root_total:vps.root_bytes?.[0]??null,root_available:vps.root_bytes?.[1]??null,

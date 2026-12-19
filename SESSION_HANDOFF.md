@@ -6,7 +6,7 @@
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
-## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`)
+## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`, [PR #7](https://github.com/kimdat546/infrastructure/pull/7))
 Owner decision: samples 30 d, audit 90 d, auto-delete, no cron (5/5 free cron triggers used). Receiver appends `sample_history` per accepted sample and prunes ≤ hourly via `ctx.waitUntil` (≤500 rows/table/run). Read-only `/api/v1/machine-history` added; no UI yet. `validate_edge.sh` passed on Mac. **Not done:** apply `history.sql` + `retention-meta.sql` to live D1 *before* deploying the receiver (see runbooks/MACHINE_TELEMETRY.md#retention-and-history).
 
 ## Operating policy
