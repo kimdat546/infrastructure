@@ -6,8 +6,9 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {join,resolve} from 'node:path';
 import {loadMiniflare} from './miniflare-qa.ts';
+import {cacheKeys} from './live.ts';
 
-const {Miniflare}=loadMiniflare();
+const {Miniflare,Response:MfResponse}=loadMiniflare();
 const requireDashboard=createRequire(resolve('apps/dashboard/package.json'));
 const {chromium,expect}=requireDashboard('@playwright/test');
 const {rolldown}=requireDashboard('rolldown');
@@ -76,7 +77,6 @@ const mf=new Miniflare({
     {type:'ESModule',path:join(root,'assets.js')},
     {type:'CompiledWasm',path:join(root,'api.wasm')}
   ],
-  d1Databases:['HISTORY'],d1Persist:false,
   bindings:{ISSUER:issuer,AUDIENCE:audience,OWNER:owner},
   outboundService(req:Request) {
     if (req.url!==issuer+'/cdn-cgi/access/certs' || req.method!=='GET' ||
@@ -91,13 +91,12 @@ const mf=new Miniflare({
 try {
   const loopback=await mf.ready;
   assert.equal(loopback.hostname,'127.0.0.1');
-  const db=await mf.getD1Database('HISTORY');
-  await db.prepare(readFileSync('apps/edge/history.sql','utf8')).run();
   const midnight=Math.floor(Date.now()/86_400_000)*86_400-2*86_400;
   const inventory=[midnight+43_200,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
   const days=Array.from({length:30},(_,i)=>[midnight-(30-i)*86_400,100+i,0,i]);
-  assert.equal((await db.prepare(readFileSync('apps/edge/append.sql','utf8'))
-    .bind(inventory[0],JSON.stringify(inventory),JSON.stringify(days)).run()).meta.changes,1);
+  // Seed the live-data Cache API record (no provider tokens here, so no refresh egress).
+  await (await mf.getCaches()).default.put(cacheKeys.data,new MfResponse(JSON.stringify({inventory,days}),
+    {headers:{'content-type':'application/json','cache-control':'max-age=604800'}}));
 
   const service=await mf.getWorker();
   const token=issue(owner);

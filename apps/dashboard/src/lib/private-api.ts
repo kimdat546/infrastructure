@@ -10,14 +10,17 @@ export type Inventory={
 export type Providers=Omit<Inventory,'schema_version'|'source'>&{
   schema_version:3;source:'provider_inventory';
   github:{public:number;private:number;archived:number;total:number};
-  vercel:{projects:number;ready:number;failed:number;missing:number;other:number};
+  // All null when no deployment source is connected (live Worker data): unknown, not zero.
+  vercel:{projects:number;ready:number;failed:number;missing:number;other:number}|
+    {projects:null;ready:null;failed:null;missing:null;other:null};
   billing:{subscriptions:number|null;usage:'readable'|'denied'|'unknown';credits:'readable'|'denied'|'unknown';costs:'readable'|'not_found'|'unknown'};
 };
 type Totals={requests:number;errors:number;subrequests:number};
 export type Measured=Omit<Providers,'schema_version'>&{
   schema_version:4;traffic:{start:number;end:number;account:Totals;dashboard:Totals};
 };
-export type Day=[number,number,number,number];
+// A day outside the Workers analytics retention window is [date,null,null,null].
+export type Day=[number,number,number,number]|[number,null,null,null];
 export type Historical=Omit<Measured,'schema_version'>&{schema_version:5;days:Day[]};
 export type Compared=Omit<Historical,'schema_version'>&{
   schema_version:6;
@@ -36,9 +39,14 @@ function validateReference(v:unknown,traffic:Measured['traffic'],stale:boolean){
 }
 function validateDays(input:unknown,observed:number) {
   const midnight=observed-observed%86400;
-  if(!Array.isArray(input) || input.length!==30 || !input.every((day,i)=>
-    Array.isArray(day) && day.length===4 && day[0]===midnight-(30-i)*86400 &&
-    day.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=2147483647) && day[2]<=day[1]))
+  let available=false;
+  if(!Array.isArray(input) || input.length!==30 || !input.every((day,i)=>{
+    if(!Array.isArray(day) || day.length!==4 || day[0]!==midnight-(30-i)*86400) return false;
+    // Unavailable (retention) days may only precede available ones.
+    if(day.slice(1).every(n=>n===null)) return !available;
+    available=true;
+    return day.slice(1).every(n=>Number.isInteger(n)&&n>=0&&n<=2147483647) && day[2]<=day[1];
+  }))
     throw Error('Invalid daily totals');
 }
 function totals(v:unknown):v is Totals {
@@ -61,8 +69,9 @@ function validateProviders(v:Record<string,unknown>){
   if (!exact(g,['public','private','archived','total']) || !count(g.public) || !count(g.private) ||
       !count(g.archived) || !count(g.total) || g.public+g.private!==g.total || g.archived>g.total)
     throw Error('Invalid repository totals');
-  if (!exact(d,['projects','ready','failed','missing','other']) || !count(d.projects) || !count(d.ready) ||
-      !count(d.failed) || !count(d.missing) || !count(d.other) || d.ready+d.failed+d.missing+d.other!==d.projects)
+  const deployments=['projects','ready','failed','missing','other'];
+  if (!exact(d,deployments) || !(deployments.every(k=>d[k]===null) || (count(d.projects) && count(d.ready) &&
+      count(d.failed) && count(d.missing) && count(d.other) && d.ready+d.failed+d.missing+d.other===d.projects)))
     throw Error('Invalid deployment totals');
   const probe=(n:unknown,reason:string)=>n==='readable'||n==='unknown'||n===reason;
   if (!exact(b,['subscriptions','usage','credits','costs']) || !(b.subscriptions===null || count(b.subscriptions)) ||

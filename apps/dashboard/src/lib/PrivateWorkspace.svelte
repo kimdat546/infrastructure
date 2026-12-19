@@ -71,14 +71,17 @@
     }
     if(data.schema_version!==2){
       const {github:g,vercel:v,billing:b}=data;
-      const repo=row('GitHub repositories',String(g.total),'Owned repositories visible to the connector');
-      const sites=row('Vercel projects',String(v.projects),'Connected team');
-      const ready=row('Latest production builds ready',v.ready+' / '+v.projects,'Vercel · one latest build per project');
-      const failed=row('Production build errors',String(v.failed),'Latest attempt per project · uptime unknown');
+      const repo=row('GitHub repositories',String(g.total),'Repositories owned by the account');
+      // Live Worker data has no deployment source: every deployment count is null (unknown, not zero).
+      const n=(x:number|null)=>x===null?'Unknown':String(x);
+      const none='No deployment source connected';
+      const sites=row('Vercel projects',n(v.projects),v.projects===null?none:'Connected team');
+      const ready=row('Latest production builds ready',v.projects===null?'Unknown':v.ready+' / '+v.projects,v.projects===null?none:'Vercel · one latest build per project');
+      const failed=row('Production build errors',n(v.failed),v.projects===null?none:'Latest attempt per project · uptime unknown');
       overview.push(repo,sites,ready,failed);
       projects.push(repo,row('Public repositories',String(g.public),'GitHub'),row('Private repositories',String(g.private),'GitHub'),
         row('Archived repositories',String(g.archived),'Included in repository total'),sites,ready,failed,
-        row('No production deployment',String(v.missing),'Vercel'),row('Other build states',String(v.other),'Includes queued or canceled builds'));
+        row('No production deployment',n(v.missing),'Vercel'),row('Other build states',n(v.other),'Includes queued or canceled builds'));
       const labels={denied:'Access denied',not_found:'No report',unknown:'Unknown',readable:'Readable'};
       finops.push(row('Cloudflare subscriptions',b.subscriptions===null?'Unknown':String(b.subscriptions),'Subscription count only'),
         row('Billing usage API',labels[b.usage],'Cloudflare billing'),row('Cloudflare credits',labels[b.credits],'Credits API access'),
@@ -92,7 +95,7 @@
       case 'Projects':return [...projects,pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
       case 'Network':return network;
       case 'FinOps':return [invoice,...finops,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
-      case 'Activity':return [row('Inventory collected',observed,data.schema_version!==2?'Three providers':'Cloudflare API'),...activity,row('Event stream','Disconnected','No live feed')];
+      case 'Activity':return [row('Inventory collected',observed,data.schema_version!==2?'Provider APIs':'Cloudflare API'),...activity,row('Event stream','Disconnected','No live feed')];
       case 'Policies':return [row('Dashboard access','Read only','Owner session'),jobs,row('Paid overage','Blocked','Cost policy')];
       default:return [...overview,workers,pages,count('D1 databases','d1'),count('R2 buckets','r2'),...network,invoice];
     }
@@ -112,14 +115,14 @@
   {@const rows=inventoryRows(title,snapshot,observed)}
   <div class="notice" role="status">
     <strong>{snapshot.schema_version!==2?'Provider inventory':'Cloudflare inventory'} · {snapshot.stale?'Stale':'Snapshot'}</strong>
-    <span>Collected {observed}. Refresh reads the stored snapshot.</span>
+    <span>Collected {observed}. The Worker re-reads provider APIs at most hourly.</span>
   </div>
   {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
   {#if snapshot.schema_version!==2 && title==='Overview'}
     <section class="totals" aria-label="Provider summary">
       <a href="/projects/"><span>GitHub</span><strong>{snapshot.github.total}</strong><small>Repositories · {snapshot.github.private} private</small></a>
       <a href="/compute/"><span>Cloudflare</span><strong>{snapshot.counts.workers??'Unknown'}</strong><small>Worker scripts</small></a>
-      <a href="/projects/"><span>Vercel</span><strong>{snapshot.vercel.ready} / {snapshot.vercel.projects}</strong><small>Latest production builds ready</small></a>
+      <a href="/projects/"><span>Vercel</span><strong>{snapshot.vercel.projects===null?'Unknown':snapshot.vercel.ready+' / '+snapshot.vercel.projects}</strong><small>Latest production builds ready</small></a>
     </section>
   {/if}
   {#if snapshot.schema_version===6 && ['Overview','Compute','FinOps'].includes(title)}

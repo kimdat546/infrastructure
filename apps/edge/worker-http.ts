@@ -160,13 +160,15 @@ export function requireFreshAuth(grant:Grant,nowMs=Date.now()):Response|null {
   }),{status:401,headers:{...common,'content-type':'application/json'}});
 }
 
+// Workers ExecutionContext subset: background refresh of the live provider cache.
+export type ExecutionCtx={waitUntil(promise:Promise<unknown>):void};
 type SyntheticBillingBinding = Readonly<{
   owner:string; expectedAccount:string; expectedPeriod:string; projection:unknown;
 }>;
 type WorkerInputs<E extends AccessEnv> = {
   assets:AssetMap;
-  readApi(path:string,env:E,accept:string|null):Promise<Response>;
-  supplemental(path:string,env:E):Promise<Response>;
+  readApi(path:string,env:E,accept:string|null,ctx?:ExecutionCtx):Promise<Response>;
+  supplemental(path:string,env:E,ctx?:ExecutionCtx):Promise<Response>;
   // This dependency is not an Env binding, request field, persisted fixture,
   // network read or feature flag. Only the offline test harness provides it.
   readSyntheticBilling?:()=>SyntheticBillingBinding|null;
@@ -246,7 +248,7 @@ async function withSyntheticBilling(response:Response,grant:Grant,read:()=>Synth
 
 export function createDashboardWorker<E extends AccessEnv>({assets,readApi,supplemental,readSyntheticBilling}:WorkerInputs<E>) {
   return {
-    async fetch(request:Request,env:E):Promise<Response> {
+    async fetch(request:Request,env:E,ctx?:ExecutionCtx):Promise<Response> {
       try {
         const url=new URL(request.url);
         if (url.origin!==origin || request.headers.get('host')!==url.host ||
@@ -257,15 +259,15 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
         if (url.search || request.body || request.headers.has('transfer-encoding') ||
             (request.headers.get('content-length')??'0')!=='0') return deny(400);
         const accept=request.headers.get('accept');
-        if (url.pathname==='/api/v1/session') return withinGrant(await readApi(url.pathname,env,accept),auth);
+        if (url.pathname==='/api/v1/session') return withinGrant(await readApi(url.pathname,env,accept,ctx),auth);
         if (url.pathname==='/api/v1/dashboard') {
-          const response=withinGrant(await readApi(url.pathname,env,accept),auth);
+          const response=withinGrant(await readApi(url.pathname,env,accept,ctx),auth);
           if (readSyntheticBilling && response.status===200 && accept===v6 && request.headers.get('x-infra-view')==='finops-v1')
             return withinGrant(await withSyntheticBilling(response,auth,readSyntheticBilling),auth);
           return response;
         }
         if (['/api/v1/audit','/api/v1/machines','/api/v1/machine-history','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
-          return withinGrant(await supplemental(url.pathname,env),auth);
+          return withinGrant(await supplemental(url.pathname,env,ctx),auth);
         if (!Object.hasOwn(assets,url.pathname)) return deny(404);
         return withinGrant(assetResponse(url.pathname,assets[url.pathname]),auth);
       } catch { return deny(503); }

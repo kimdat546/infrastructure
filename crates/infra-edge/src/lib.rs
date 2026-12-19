@@ -29,6 +29,8 @@ pub fn snapshot(observed: u32, now: u32, counts: [i32; 7]) -> Option<Value> {
 }
 
 /// Only allow bounded aggregate evidence. Never convert unavailable costs into amounts.
+/// Deployment counts are either four bounded counts or all `-1` (no deployment
+/// source connected), which is reported as `null`, never as zero.
 pub fn providers(
     observed: u32,
     now: u32,
@@ -41,13 +43,13 @@ pub fn providers(
     let [public, private, archived] = github;
     let [projects, ready, failed, missing] = vercel;
     let [subscriptions, usage, credits, costs] = billing;
-    if github
-        .iter()
-        .chain(vercel.iter())
-        .any(|&n| !(0..=1_000_000).contains(&n))
+    let deployments_unknown = vercel == [-1; 4];
+    if github.iter().any(|&n| !(0..=1_000_000).contains(&n))
+        || (!deployments_unknown
+            && (vercel.iter().any(|&n| !(0..=1_000_000).contains(&n))
+                || ready + failed + missing > projects))
         || public + private > 1_000_000
         || archived > public + private
-        || ready + failed + missing > projects
         || !(-1..=1_000_000).contains(&subscriptions)
     {
         return None;
@@ -62,8 +64,12 @@ pub fn providers(
     v["source"] = json!("provider_inventory");
     v["github"] =
         json!({"public":public,"private":private,"archived":archived,"total":public+private});
-    v["vercel"] = json!({"projects":projects,"ready":ready,"failed":failed,"missing":missing,
-        "other":projects-ready-failed-missing});
+    v["vercel"] = if deployments_unknown {
+        json!({"projects":null,"ready":null,"failed":null,"missing":null,"other":null})
+    } else {
+        json!({"projects":projects,"ready":ready,"failed":failed,"missing":missing,
+            "other":projects-ready-failed-missing})
+    };
     v["billing"] = json!({"subscriptions":(subscriptions>=0).then_some(subscriptions),
         "usage":probe(usage,"denied")?,"credits":probe(credits,"denied")?,"costs":probe(costs,"not_found")?});
     Some(v)
@@ -146,7 +152,7 @@ pub extern "C" fn inventory(
             )?;
             report["schema_version"] = json!(4);
             if include_traffic >= 2 {
-                report["days"] = json!(history::finish(observed)?);
+                report["days"] = history::finish(observed)?;
                 report["schema_version"] = json!(5);
                 if include_traffic == 3 {
                     report["reference"] = reference::daily(observed, now, requests)?;
@@ -235,10 +241,21 @@ mod tests {
         assert!(providers(T, T, [0; 7], [0; 3], [1, 1, 1, 0], [0; 4]).is_none());
         assert!(providers(T, T, [0; 7], [0; 3], [0; 4], [0, 2, 0, 0]).is_none());
         assert!(providers(T, T, [0; 7], [-1, 1, 0], [0; 4], [0; 4]).is_none());
+        assert!(providers(T, T, [0; 7], [0; 3], [-1, 0, 0, 0], [0; 4]).is_none());
+        assert!(providers(T, T, [0; 7], [0; 3], [1, -1, -1, -1], [0; 4]).is_none());
         let v = providers(T, T + 86400, [-1; 7], [0; 3], [0; 4], [-1, 1, 1, 1]).unwrap();
         assert_eq!(v["stale"], true);
         assert!(v["billing"]["subscriptions"].is_null());
         assert!(v["policy"]["actual_invoice_usd"].is_null());
+    }
+
+    #[test]
+    fn unconnected_deployments_are_null_not_zero() {
+        let v = providers(T, T, [0; 7], [3, 1, 0], [-1; 4], [1, 1, 0, -1]).unwrap();
+        for key in ["projects", "ready", "failed", "missing", "other"] {
+            assert!(v["vercel"][key].is_null());
+        }
+        assert_eq!(v["billing"]["costs"], "unknown");
     }
 
     #[test]

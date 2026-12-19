@@ -85,9 +85,10 @@ function openRunner() {
 
 export function loadMiniflare() {
   const runner=openRunner();
-  const {Miniflare}=runner.require(runner.entry);
+  const {Miniflare,Response}=runner.require(runner.entry);
   if (typeof Miniflare!=='function') throw Error('locked Miniflare does not expose its v3 constructor');
-  return {Miniflare,versions:runner.versions,lockSha256:runner.lockSha256};
+  // Miniflare's own Response class: required for values passed into Worker APIs such as caches.
+  return {Miniflare,Response:Response as typeof globalThis.Response,versions:runner.versions,lockSha256:runner.lockSha256};
 }
 if (import.meta.main) {
   try {

@@ -2,9 +2,9 @@
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md) (incl. *Chính sách tự động*), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md). History: [CHANGELOG.md](CHANGELOG.md) and the [previous full handoff at `1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md).
 
 ## Branches and PRs (observed via gh, 2026-12-19)
-- PRs #1–#13 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13) and #14 (cleanup). `main` = `2ba7cbe`.
-- `ops/deploy-dashboard-2ba7cbe`: docs-only record of the dashboard deploy below, merged as PR #16.
-- [PR #18](https://github.com/kimdat546/infrastructure/pull/18) `feat/telemetry-v2` → `main`: telemetry v2 below. Merge is owner-only.
+- PRs #1–#14, #16 and #18 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13, cleanup #14, dashboard deploy record #16, telemetry v2 #18). `main` = `5623a0c`.
+- `feat/dashboard-live-data` → `main`: Worker fetches Cloudflare/GitHub live (secrets `CF_READ_TOKEN`/`GH_READ_TOKEN`), Cache API 1 h SWR, no D1 `observations` reads, operator path deleted. Source only. [chờ chủ] merge → deploy without `HISTORY` binding → verify → export 3 rows → confirm drop ([runbook](runbooks/PRIVATE_DASHBOARD.md#live-provider-data-option-a)).
+- `cleanup/remove-redundant` merged into `main` as [PR #14](https://github.com/kimdat546/infrastructure/pull/14) (`2ba7cbe`).
 - Remote branches: 55 merged/one-shot branches deleted 2026-12-19 (list + tip SHAs in CHANGELOG). Kept: `main`, `ops/billing-read-once` (evidence of run 50371587506; do not delete or push), `feat/*`, `cleanup/*`, and `phase-r/docker-rust-final-check`, `phase-r/mcp-policy-1`, `phase-r/mcp-policy-2`, `phase-r/private-static-1` (superseded, owner decides).
 
 ## Dashboard deploy 2ba7cbe (2026-12-19 08:50 UTC, observed via API)
@@ -34,16 +34,15 @@ Owner-triggered [run 50371587506](https://github.com/kimdat546/infrastructure/ac
 
 ## Other live facts (owner-reported or historical, not re-verified this session)
 - `infra.hypercoding.dev` serves the private dashboard from `2ba7cbe` (version `f675f850`, 2026-12-19, observed via API).
-- Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked.
+- Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked. Retired by the live-data change: do not run it again.
 - ThinkPad telemetry ingress and D1 live with no device keys; agent signing workflow prepared, never run.
 - MCP: multi-client code and the new `infra-mcp-dev` Worker source (`apps/mcp`, Wasm `infra-mcp-edge`) are ready offline. Deployment, Access loopback/service-token configuration and `read_enabled` all wait on the owner. Docker runtime paused.
 - MCP/Docker runtime paused. Repository is temporarily public: keep private observations and credentials out of Git.
 
 ## Next
-1. Owner: confirm dashboard sign-in, then set Access Session Duration to 7 days.
-2. Get `feat/telemetry-v2` CI green; owner reviews/merges into `main`, then the [chờ chủ] telemetry steps above.
-3. Owner decides on the 4 kept `phase-r/*` branches (all superseded; see CHANGELOG 2026-12-19).
-4. Pick the next live step (M2 Billing, or a real M3 build), logging each action.
+1. Owner merges [PR #17](https://github.com/kimdat546/infrastructure/pull/17) `feat/dashboard-live-data`; then the agent deploys telemetry v2 (migration + receiver back-to-back) and the live-data dashboard under the owner's 2026-12-19 15:46 approval, and records the observed Workers analytics retention (N of 30 days) in PROJECT_STATE.md.
+2. Owner decides on the 4 kept `phase-r/*` branches (all superseded; see CHANGELOG 2026-12-19).
+3. Pick the next live step (M2 Billing, or a real M3 build), logging each action.
 
 ## Maintenance
 Keep this file ≤ 60 lines with current state only; append history to CHANGELOG.md, current evidence to PROJECT_STATE.md, stable decisions to MEMORY.md.

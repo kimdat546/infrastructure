@@ -36,8 +36,4 @@ node apps/telemetry/migrate-qa.ts
 node --test apps/telemetry/qa-samples.test.ts
 node apps/edge/test.ts
 node apps/edge/finops-browser.ts
-cargo build --locked --offline -p infra-edge --bin prepare-observation
-tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \
-  --outDir target/sync apps/edge/sync/refresh.ts apps/edge/sync/operator.ts
-node --test apps/edge/sync/refresh.test.ts apps/edge/sync/operator.test.ts
-node --test apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts
+node --test apps/edge/live.test.ts apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts
