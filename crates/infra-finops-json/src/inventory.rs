@@ -16,7 +16,7 @@ const RELEASE_WORKFLOW_SHA256: &str =
     "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
-const CI_WORKFLOW_SHA256: &str = "0e7d54b86576fea3446c2c5584fccaf10c18ca0f35edf410ac31e7190d06a689";
+const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
 const FILES: [&str; 9] = [
     "inventory/cloud.json",
     "inventory/projects.json",
