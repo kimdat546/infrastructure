@@ -12,3 +12,6 @@ Record for each provider: plan, period start/end, currency, included quota, cons
 - Servers: fixed VPS cost, domains, ThinkPad measured power and electricity rate, backup storage.
 
 Start with manual weekly snapshot; automate only after owner approval. Alert at 70/90/100 percent of provider-specific quota, block new paid work if data unavailable or budget exceeded. Provider limits and job TTLs must be enforced independently of documentation.
+
+## Unified collector
+See packages/finops/README.md. GitHub usage uses calendar month UTC and Cloudflare uses complete UTC days; do not add results or count usage and preview summary twice. GitHub discounts include public/self-hosted runner discounts, so remaining included credit is not inferred. Dashboard evidence is required for personal spending budgets. Both dedicated tokens are owner-reported, not verified.

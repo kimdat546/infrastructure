@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the ThinkPad observer every five minutes
+ConditionPathExists=/etc/infra-pilot/enrolled
+
+[Timer]
+OnActiveSec=15s
+OnUnitInactiveSec=5min
+RandomizedDelaySec=15s
+Unit=infra-pilot.service
+
+[Install]
+WantedBy=timers.target

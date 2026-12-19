@@ -1,0 +1,43 @@
+{
+  "as_of": "2026-12-17",
+  "kind": "phase3e_preflight",
+  "reviewed_commit": "776cce1c040a698687281da37d4c24c84b3cb2ef",
+  "status": "blocked_before_workflow",
+  "owner_approval": "one read-only workflow, max 3 minutes, conditional on verified current quota",
+  "quota": {
+    "source": "owner dashboard 2026-12-17 19:25 ICT, before Docker run 50052500739",
+    "historical_remaining_usd": 17.8,
+    "historical_actions_budget_usd": 0,
+    "historical_hard_stop": true,
+    "current_remaining_usd": null,
+    "current_budget_verified": false,
+    "previous_billing_api_http_status": 403,
+    "connector_billing_usage": "endpoint not allowlisted (connector 400)",
+    "connector_billing_summary": "endpoint not allowlisted (connector 400)",
+    "estimated_job_compute_usd": 0.018,
+    "gate": "blocked"
+  },
+  "workflow": {
+    "template": "templates/workflows/docker-discovery-once.yml.disabled",
+    "installed": false,
+    "runs_started": 0,
+    "timeout_minutes": 3,
+    "reviewed_source": "776cce1c040a698687281da37d4c24c84b3cb2ef",
+    "native_tests_this_turn": "not run; planned in gated workflow",
+    "previous_phase3d_native_tests_passed": 6,
+    "approved_max_docker_requests": 4
+  },
+  "docker_api_calls": 0,
+  "docker_mutations": 0,
+  "cloudflare_resources_created": 0,
+  "deployment": false,
+  "credit_consumed_usd": 0,
+  "live_execution_enabled": false,
+  "limitations": [
+    "No current quota or budget evidence",
+    "No live discovery results",
+    "OpenAPI collector retains hash and operation summary only",
+    "Account identity and billing hard-stop remain unverified"
+  ],
+  "next": "Fresh GitHub Billing Overview and Budgets evidence; verify dedicated branch does not exist, pin expected parent, install temporary workflow once, inspect filtered output, remove workflow after terminal run, verify count and save evidence. Do not retry."
+}

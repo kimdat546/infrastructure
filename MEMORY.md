@@ -1,14 +1,28 @@
-# Technical memory — 2026-12-17
+# Durable technical decisions — Infrastructure
+**2026-12-19 ICT.** Not an automatic ChatGPT memory or live inventory. Historical technical context remains [here](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/MEMORY.md).
 
-Owner: kimdat546. Communication: Vietnamese. Objective: zero incremental cash spending by using existing resources; reliable coding, testing, deployment and cost visibility. This is repository-based context, not automatic ChatGPT memory.
+- Owner's objective: reliable AI-assisted coding, testing, deployment and cost visibility from existing resources, USD 0 incremental cash target. Use existing connectors/execution before building more infrastructure.
+- Architecture: GitHub source/CI, Cloudflare-first for compatible web workloads, Vercel optional, private VPS for persistent services, ThinkPad private AI/services, Mac/OrbStack/Coolify management, Headscale/Tailscale private network. Owner-reported plans and dated inventory are not fresh evidence.
+- Rust-first control plane/domain/provider adapters/CLI/agents/tooling; TypeScript/SvelteKit presentation. Owner requires full migration and removal of old JS after parity, not blanket source deletion. Preserve independent test oracles, immutable history and rollback. No unnecessary dependencies or migration-only runtime rollout.
+- UI: [DESIGN.md](DESIGN.md), independent PostHog-inspired Retro Tactile; warm surfaces, amber tactile controls, dense tables, light/dark/mobile, keyboard palette, eight screens. No generic SaaS UI; label evidence/unknowns.
+- Routine development/testing delegated; no small-step reapproval. Cost, production, access, deletion and resource gates remain. No secret values or transcript dumps. No blanket tailnet access; protect existing Dify/AdGuard and avoid heavy builds on private host without measured capacity.
+- MCP and Docker orchestration paused unless a concrete blocker makes them necessary. Offline migration may proceed. Existing approved Large profile's special rules stay in AGENTS.md/policies; do not assume current credit or execution permission.
+- Use active draft PR, not main; read SESSION_HANDOFF.md first, update evidence after each session. Prior Git and billing observations remain historical. Temporary public repo was owner choice for standard CI; return private when appropriate, but public history may already have been copied. No private data in public previews.
+- Vietnamese communication, compact concrete results and links; no asynchronous work claims.
+- Owner requests faster independent workstreams and sub-agents where available. Use existing execution tools and scoped parallel batches; no new agent framework solely for development. Do not claim actual delegation unless a callable agent tool is available and used.
+- Source migration accepted offline on 2026-12-18: 44/44 JS retired, zero tracked legacy JS/Python. Keep guard enabled; generated frontend/dependencies excluded. Private MVP is in progress. MCP runtime remains paused and unchanged.
+- 2026-12-18 owner direction favors running both frontend and Rust backend on Cloudflare. Dedicated infra.hypercoding.dev uses Workers, Rust Wasm, TypeScript and owner-only OTP Access. Tunnel is reserved for potential private integrations. Preserve apex, wildcard and unrelated services. See runbooks/PRIVATE_DASHBOARD.md.
 
-- GitHub Pro (owner-reported); 100 accessible repositories in pre-bootstrap scan (64 public, 36 private). Vercel Hobby (owner-reported), 7 projects. Cloudflare API connected for inventory; billing reads returned 403.
-- Mac runs Coolify locally via OrbStack, controlling remote VPS and ThinkPad; exact current Coolify version and availability unknown. Mac may be offline, so do not rely on it for always-on monitoring.
-- VPS: Debian, Docker, 4 GB RAM, private tailnet services; live CPU/disk/container inventory unknown.
-- ThinkPad E480: Debian 13, i5-8250U, 7.7 GiB memory, 225 GiB root filesystem. Owner snapshot: 16 running containers, Dify stack and AdGuard Home; 3.6 GiB available RAM. Keep heavy builds off this host initially. Existing Headscale/Tailscale, encrypted age config backups and etckeeper documented in thinkpad-server.
-- Cloudflare: 4 zones, 8 Workers, 7 D1, 5 R2, 1 Pages, 7 Access applications, no tunnels returned by list API. Inventory does not prove usage or billing. Avoid exposing private services.
-- Docker Agentic Platform: owner reports promo USD 250 on accounts; one screenshot shows USD 185.35 available, USD 35.72 current accrued compute and USD 221.07 settled credit. Do not pool or rotate accounts to bypass terms; verify eligibility/expiration before use. API not connected.
-- Existing Minevo uses SvelteKit/Vercel, Hono, Bun, Cloudflare D1, Gemini and Telegram. Other projects use Next.js, Contentful, Convex and/or PostgreSQL. No migration yet.
-- Vercel billing query returned 404 costs_not_found; not proof of zero charges. GitHub billing not verified. Cloudflare Billing Read missing.
+- 2026-12-18 owner direction: prioritize Audit Log and signed automatic Agent updates with rollback before permanent ThinkPad installation. Keep broader multi-AI features deferred. Keep VPS separate pending pilot evidence.
 
-Source links: https://github.com/kimdat546/thinkpad-server/blob/main/README.md ; https://github.com/kimdat546/thinkpad-server/blob/main/inventory/system.md ; https://github.com/kimdat546/minevo/blob/main/README.md . Runtime snapshots and Docker billing from owner in conversation, not live telemetry.
+- 2026-12-19 owner decision: M2 alone does not require a separate private
+  staging release. Direct release to the existing private dashboard requires
+  an immutable reviewed candidate and separate approval, immediate owner-only
+  acceptance checks and rollback to a verified inventory-only Worker version.
+  Neither a real Billing read/source activation nor deployment is authorized
+  by this choice. No change to other staging policies or the seven-day trial.
+
+- 2026-12-19 owner automation policy (AGENTS.md › Chính sách tự động): agent tự làm code/test/push/PR/CI/deploy có rollback tự động/job trong hạn mức miễn phí rồi báo sau; chỉ hỏi trước khi tiêu tiền thật/nâng gói/vượt free tier, xóa dữ liệu, mở ra internet, nhập bí mật/kết nối tài khoản mới, merge vào main. Thay thế các 'Separate approval gates'.
+
+## Agent release signing · 2026-12-18 ICT
+Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.

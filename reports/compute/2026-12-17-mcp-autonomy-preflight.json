@@ -1,0 +1,40 @@
+{
+  "as_of": "2026-12-17",
+  "base": "d494ee7ac0b06fa7a3261cea15553a9604422421",
+  "owner_delegates_routine_development": true,
+  "cloudflare_read_only": {
+    "subscription_plan_ids": [
+      "teams_free",
+      "free",
+      "r2_paid",
+      "free",
+      "free"
+    ],
+    "worker_count": 8,
+    "target": "infra-mcp-dev",
+    "target_exists": false,
+    "workers_subdomain_configured": true,
+    "workers_plan_verified": false,
+    "usage_available": false
+  },
+  "local": {
+    "node": "22.16.0",
+    "test_cases_passed": 1,
+    "assertions_passed": 9,
+    "global_fetch_overridden": true,
+    "blobs": {
+      "packages/control-plane/mcp/read-tools.mjs": "bb5dabcc094756f3678ebcf58be60027759d25d5",
+      "packages/control-plane/mcp/read-tools.test.mjs": "cfd768c816ac0c79c244b3c1f47ff45763d93ba2"
+    },
+    "cf_cli_available": false,
+    "registry_dns_address_found": false,
+    "sdk_cached": false
+  },
+  "sdk_built": false,
+  "oauth_verified": false,
+  "worker_deployed": false,
+  "cloudflare_writes": 0,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "credit_consumed_usd": 0
+}

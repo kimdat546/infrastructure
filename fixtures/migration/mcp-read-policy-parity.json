@@ -1,0 +1,574 @@
+{
+  "schema_version": 1,
+  "source": "Independent legacy MCP read-tools projection, synthetic inputs only",
+  "reference_revision": "6cbf6eaccdd79c4e82498cc577484904c51546cc",
+  "cases": [
+    {
+      "kind": "status",
+      "name": "owner",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "expected": {
+        "service": "infrastructure-mcp",
+        "mode": "read_only",
+        "execution_enabled": false,
+        "development_builder": "large",
+        "credit_reserve_microusd": 570000,
+        "credit_balance_microusd": null
+      }
+    },
+    {
+      "kind": "status",
+      "name": "anonymous",
+      "identity": null,
+      "owner": "fixture-owner",
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "status",
+      "name": "wrong_owner",
+      "identity": {
+        "subject": "other",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "status",
+      "name": "no_scope",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": []
+      },
+      "owner": "fixture-owner",
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "status",
+      "name": "write_only",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:write"
+        ]
+      },
+      "owner": "fixture-owner",
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "status",
+      "name": "mixed_scope",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read",
+          "infra:write"
+        ]
+      },
+      "owner": "fixture-owner",
+      "expected": {
+        "service": "infrastructure-mcp",
+        "mode": "read_only",
+        "execution_enabled": false,
+        "development_builder": "large",
+        "credit_reserve_microusd": 570000,
+        "credit_balance_microusd": null
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "normal",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 1,
+      "expected": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200
+          }
+        },
+        "returned_count": 3,
+        "complete": false,
+        "account_identity_verified": false,
+        "ttl_verified": false,
+        "execution_enabled": false
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "anonymous",
+      "identity": null,
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 0,
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "wrong_owner",
+      "identity": {
+        "subject": "other",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 0,
+      "expected": {
+        "error": "forbidden"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "disabled",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": false,
+      "credentials_configured": true,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 0,
+      "expected": {
+        "error": "discovery_disabled"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "no_user",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": false,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 0,
+      "expected": {
+        "error": "credential_unconfigured"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "no_pat",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": false,
+      "reply": {
+        "status": "partial",
+        "auth_http_status": 200,
+        "endpoints": {
+          "openapi": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "raw": "fixture-secret"
+            }
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": 200,
+            "data": {
+              "returned_count": 3,
+              "raw": "fixture-secret"
+            }
+          },
+          "features": {
+            "status": "unavailable",
+            "http_status": 403
+          }
+        },
+        "raw": "fixture-secret"
+      },
+      "failed": false,
+      "calls": 0,
+      "expected": {
+        "error": "credential_unconfigured"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "network_failure",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": null,
+      "failed": true,
+      "calls": 1,
+      "expected": {
+        "error": "discovery_failed"
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "unknown_shape",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "unexpected",
+        "auth_http_status": 900,
+        "endpoints": {
+          "identity_evidence": {
+            "status": "private",
+            "http_status": -1,
+            "data": {
+              "returned_count": -1
+            }
+          }
+        }
+      },
+      "failed": false,
+      "calls": 1,
+      "expected": {
+        "status": "unknown",
+        "auth_http_status": null,
+        "endpoints": {
+          "openapi": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "features": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "identity_evidence": {
+            "status": "unknown",
+            "http_status": null
+          }
+        },
+        "returned_count": null,
+        "complete": false,
+        "account_identity_verified": false,
+        "ttl_verified": false,
+        "execution_enabled": false
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "empty",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": null,
+      "failed": false,
+      "calls": 1,
+      "expected": {
+        "status": "unknown",
+        "auth_http_status": null,
+        "endpoints": {
+          "openapi": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "features": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "identity_evidence": {
+            "status": "unknown",
+            "http_status": null
+          }
+        },
+        "returned_count": null,
+        "complete": false,
+        "account_identity_verified": false,
+        "ttl_verified": false,
+        "execution_enabled": false
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "blocked",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "blocked",
+        "auth_http_status": 403
+      },
+      "failed": false,
+      "calls": 1,
+      "expected": {
+        "status": "blocked",
+        "auth_http_status": 403,
+        "endpoints": {
+          "openapi": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "features": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "identity_evidence": {
+            "status": "unknown",
+            "http_status": null
+          }
+        },
+        "returned_count": null,
+        "complete": false,
+        "account_identity_verified": false,
+        "ttl_verified": false,
+        "execution_enabled": false
+      }
+    },
+    {
+      "kind": "discovery",
+      "name": "unsafe_count",
+      "identity": {
+        "subject": "fixture-owner",
+        "scopes": [
+          "infra:read"
+        ]
+      },
+      "owner": "fixture-owner",
+      "enabled": true,
+      "credentials_configured": true,
+      "reply": {
+        "status": "partial",
+        "endpoints": {
+          "identity_evidence": {
+            "status": "observed",
+            "data": {
+              "returned_count": 9007199254740992
+            }
+          }
+        }
+      },
+      "failed": false,
+      "calls": 1,
+      "expected": {
+        "status": "partial",
+        "auth_http_status": null,
+        "endpoints": {
+          "openapi": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "features": {
+            "status": "unknown",
+            "http_status": null
+          },
+          "identity_evidence": {
+            "status": "observed",
+            "http_status": null
+          }
+        },
+        "returned_count": null,
+        "complete": false,
+        "account_identity_verified": false,
+        "ttl_verified": false,
+        "execution_enabled": false
+      }
+    }
+  ]
+}

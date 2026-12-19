@@ -1,0 +1,122 @@
+{
+  "as_of": "2026-12-17",
+  "source": "authenticated Cloudflare MCP GET /accounts/{account_id}/subscriptions in prior turn",
+  "oauth_billing_read": "confirmed",
+  "token_secret_name": "CLOUDFLARE_BILLING_TOKEN",
+  "token_status": "live_authenticated_partial",
+  "returned_subscriptions": [
+    {
+      "plan_id": "teams_free",
+      "name": "Teams Free Base",
+      "scope": "account",
+      "included_users": 50,
+      "currency": "USD",
+      "reported_subscription_price": 0,
+      "intent": "PAYGO",
+      "period_start": "2026-12-13T00:00:00Z",
+      "period_end": "2027-01-13T00:00:00Z",
+      "state": "Paid"
+    },
+    {
+      "plan_id": "free",
+      "name": "Cloudflare Free Plan",
+      "scope": "zone",
+      "zone": "kimdat546.cv",
+      "currency": "USD",
+      "reported_subscription_price": 0,
+      "state": "Paid"
+    },
+    {
+      "plan_id": "r2_paid",
+      "name": "R2 Paid",
+      "scope": "account",
+      "currency": "USD",
+      "reported_subscription_price": 0,
+      "intent": "PAYGO",
+      "period_start": "2026-12-13T00:00:00Z",
+      "period_end": "2027-01-13T00:00:00Z",
+      "state": "Paid"
+    },
+    {
+      "plan_id": "free",
+      "name": "Cloudflare Free Plan",
+      "scope": "zone",
+      "zone": "hypercoding.dev",
+      "currency": "USD",
+      "reported_subscription_price": 0,
+      "state": "Paid"
+    },
+    {
+      "plan_id": "free",
+      "name": "Cloudflare Free Plan",
+      "scope": "zone",
+      "zone": "casium.tech",
+      "currency": "USD",
+      "reported_subscription_price": 0,
+      "state": "Paid"
+    }
+  ],
+  "returned_price_sum_usd": 0,
+  "actual_invoice_total_usd": null,
+  "accrued_cost_usd": null,
+  "actual_cash_paid_usd": null,
+  "usage": null,
+  "credits": null,
+  "endpoint_status": {
+    "subscriptions": 200,
+    "billing_usage": 403,
+    "billing_history": 403,
+    "billing_credits": 403,
+    "user_billing_history": 403
+  },
+  "notes": [
+    "R2 PAYGO can accrue usage fees despite zero returned subscription price.",
+    "No Workers or clairesjourney.com subscription record returned; not proof of absence.",
+    "Usage/history/credits denied despite OAuth Billing Read; token not yet tested.",
+    "Snapshot excludes identifiers, external invoice links, payment data and client secrets.",
+    "Dedicated token returned HTTP 200 for four endpoints. Usage normalization failed; exact response shape unknown. History count and credit balance do not establish total invoiced or paid amounts.",
+    "Second probe shows usage result is object with data array and numeric rows. Inner row format not sampled. Parser wrapper mismatch identified, not fixed or verified live."
+  ],
+  "last_live_probe": {
+    "run_id": 50015800381,
+    "at": "2026-12-17T09:00:42.573Z",
+    "endpoint_status": {
+      "subscriptions": {
+        "http": 200,
+        "normalized": true
+      },
+      "usage": {
+        "http": 200,
+        "normalized": false,
+        "error": "invalid_response"
+      },
+      "history": {
+        "http": 200,
+        "normalized": true
+      },
+      "credits": {
+        "http": 200,
+        "normalized": true
+      }
+    },
+    "history_rows_returned": 4,
+    "credit_balance_cents": 0,
+    "credit_currency": null,
+    "usage": null,
+    "usage_diagnostic": {
+      "body_type": "object",
+      "success_type": "boolean",
+      "success_is_true": true,
+      "result_type": "object",
+      "result_count": null,
+      "known_container_types": {
+        "data": "array",
+        "rows": "number",
+        "usage": "undefined",
+        "result": "undefined"
+      },
+      "sample_row_types": [],
+      "known_field_types": []
+    }
+  }
+}

@@ -11,15 +11,16 @@
     },
     {
       "id": "cloudflare",
-      "state": "connected_inventory_billing_denied"
+      "state": "connected_inventory_and_subscriptions_usage_denied"
     },
     {
       "id": "github_billing",
-      "state": "unknown"
+      "state": "token_present_billing_api_denied_403"
     },
     {
       "id": "docker_sandbox",
-      "state": "snapshot_only"
+      "state": "auth_list_verified_phase3d_discovery_prepared_execution_disabled",
+      "console_url": "https://agentic-platform.docker.com/"
     },
     {
       "id": "coolify",
@@ -44,6 +45,10 @@
     {
       "id": "monitoring",
       "state": "not_implemented"
+    },
+    {
+      "id": "cloudflare_billing_token",
+      "state": "wrapper_parser_updated_offline_live_unverified"
     }
   ]
 }

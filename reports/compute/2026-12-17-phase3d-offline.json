@@ -1,0 +1,28 @@
+{
+  "as_of": "2026-12-17",
+  "base": "453aac0c05ea750b689b336c460bb9f0c7794c4c",
+  "status": "offline_pass",
+  "native_node": "22.16.0",
+  "test_cases_passed": 6,
+  "test_cases_failed": 0,
+  "tested_git_blobs": {
+    "discovery.mjs": "885be029049b72e6ee4d91d4ce62c26f5e41bcd5",
+    "shared-model.mjs": "356d81993acaf948d1ae16ff9de9e27d2b516c41",
+    "discovery.test.mjs": "b0f7c2dc5133b82ec06ec8f2f083ee35e4593e79"
+  },
+  "network": "global fetch denied; injected mocks",
+  "docker_api_calls": 0,
+  "workflow_runs": 0,
+  "cloud_resources_created": 0,
+  "credit_consumed_usd": 0,
+  "account_identity_verified": false,
+  "wire_schema_verified": false,
+  "provider_hard_stop_verified": false,
+  "shared_state_deployed": false,
+  "limitations": [
+    "OpenAPI summary only",
+    "account identity corroboration only",
+    "pure coordinator model, no distributed runtime",
+    "hard stop unverified"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "as_of": "2026-12-17",
+  "base": "789e10e293f740346560f94a3fc5ea48b9f1932b",
+  "status": "local_read_only_http_candidate",
+  "tests": {
+    "node": "22.16.0",
+    "passed": 30,
+    "failed": 0,
+    "new_http_tests": 12,
+    "token_tests": 17,
+    "policy_tests": 1,
+    "policy_assertions": 9,
+    "in_process_request_response": true,
+    "real_ephemeral_rsa": true,
+    "fetch_blocked_in_http_tests": true,
+    "source_blobs": {
+      "packages/control-plane/mcp/oauth-verify.mjs": "ffa80d09625fea2bb03d929331e75e4d38ef5a64",
+      "packages/control-plane/mcp/oauth-verify.test.mjs": "952a4697edd7d59b497053cad3c9d1ee50e0d07c",
+      "packages/control-plane/mcp/read-tools.mjs": "bb5dabcc094756f3678ebcf58be60027759d25d5",
+      "packages/control-plane/mcp/read-tools.test.mjs": "cfd768c816ac0c79c244b3c1f47ff45763d93ba2",
+      "packages/control-plane/mcp/worker.mjs": "ef5d6965196f3650883491119198870afffd6f0a",
+      "packages/control-plane/mcp/worker.test.mjs": "859040bcfb42f8ba8315a3dac6aedc53c6ec08fa"
+    }
+  },
+  "supported_protocol_subset": "2025-11-25",
+  "sdk_built": false,
+  "full_protocol_compatibility": false,
+  "authorization_provider_configured": false,
+  "oauth_handshake_verified": false,
+  "worker_runtime_tested": false,
+  "worker_deployed": false,
+  "chatgpt_connected": false,
+  "docker_discovery_enabled": false,
+  "execution_enabled": false,
+  "workers_cost_boundary_verified": false,
+  "cloudflare_writes": 0,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "credit_consumed_usd": 0
+}

@@ -1,0 +1,37 @@
+# INERT Rust-only template. Do not activate without separate owner approval,
+# private repository, reviewed source/action pins, verified budget and scoped secrets.
+# Never emit private billing reports in public CI or upload them automatically.
+name: Cloudflare read-only probe
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type APPROVE_READ_ONLY after review"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: ${{ github.event.repository.private == true && github.ref == 'refs/heads/main' && inputs.confirm == 'APPROVE_READ_ONLY' && github.run_attempt == 1 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_COMMIT_SHA
+        with:
+          ref: REPLACE_WITH_REVIEWED_SOURCE_COMMIT
+          persist-credentials: false
+      - name: Locked offline checks
+        run: |
+          cargo fetch --locked
+          cargo test --workspace --locked --offline
+      - name: Read billing metadata without publishing report
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_BILLING_TOKEN: ${{ secrets.CLOUDFLARE_BILLING_TOKEN }}
+        run: |
+          umask 077
+          report=$(mktemp)
+          trap 'rm -f "$report"' EXIT
+          cargo run --locked --offline -q -p infra-finops-json --bin infra -- finops cloudflare --live > "$report"
+          echo 'Read-only collection completed; report not published.'

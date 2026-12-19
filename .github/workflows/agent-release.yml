@@ -1,0 +1,89 @@
+name: ThinkPad agent release
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Increasing positive build number
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: thinkpad-release
+  cancel-in-progress: false
+env:
+  BUILD: ${{ inputs.build }}
+  ASSET: infra-agent-linux-x86_64
+jobs:
+  build:
+    if: github.repository == 'kimdat546/infrastructure' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.bundle.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: bundle
+        shell: bash
+        run: |
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,9}$ && "$BUILD" -le 4294967295 ]]
+          cargo test --locked -p infra-native --bin infra-agent --bin infra-updater
+          RUSTFLAGS='-C target-feature=+crt-static' cargo build --release --locked --target x86_64-unknown-linux-gnu -p infra-native --bin infra-agent
+          cp target/x86_64-unknown-linux-gnu/release/infra-agent "$ASSET"
+          "./$ASSET" sample lab >/dev/null
+          echo "digest=$(sha256sum "$ASSET" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agent-${{ github.run_id }}-${{ github.run_attempt }}
+          path: infra-agent-linux-x86_64
+          if-no-files-found: error
+          retention-days: 1
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: agent-release
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: agent-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Verify artifact and release sequence
+        env:
+          EXPECTED: ${{ needs.build.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,9}$ && "$BUILD" -le 4294967295 ]]
+          [[ -f "$ASSET" && ! -L "$ASSET" && -s "$ASSET" && $(stat -c%s "$ASSET") -le 8388608 ]]
+          [[ $(sha256sum "$ASSET" | cut -d' ' -f1) == "$EXPECTED" ]]
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' > tags
+          awk -v n="$BUILD" '/^agent-[0-9]+$/ && substr($0,7)+0>=n+0 { exit 1 }' tags
+      - name: Sign without executing downloaded code
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.AGENT_RELEASE_KEY }}
+          PUBLIC_HEX: ${{ vars.AGENT_RELEASE_PUBLIC }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          unset SIGNING_KEY
+          openssl pkey -in "$key" -pubout -out pub.pem
+          actual=$(openssl pkey -pubin -in pub.pem -outform DER | od -An -tx1 -v | tr -d ' \n')
+          [[ "$PUBLIC_HEX" =~ ^[0-9a-f]{64}$ && "$actual" == "302a300506032b6570032100$PUBLIC_HEX" ]]
+          printf 'infra-v1 thinkpad-e480 %s %s %s' "$BUILD" "$(($(date +%s)+604800))" "$(sha256sum "$ASSET" | cut -d' ' -f1)" > body
+          openssl pkeyutl -sign -rawin -inkey "$key" -in body -out signature
+          openssl pkeyutl -verify -rawin -pubin -inkey pub.pem -in body -sigfile signature
+          printf '%s %s' "$(cat body)" "$(od -An -tx1 -v signature | tr -d ' \n')" > manifest.txt
+      - name: Publish new version only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "agent-$BUILD" "$ASSET" manifest.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "ThinkPad agent $BUILD" --notes "Source $GITHUB_SHA. Separate promotion required."

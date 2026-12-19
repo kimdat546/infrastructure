@@ -1,0 +1,526 @@
+use ring::{
+    rand::{SecureRandom, SystemRandom},
+    signature::{ED25519, Ed25519KeyPair, UnparsedPublicKey},
+};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Write},
+    os::unix::fs::OpenOptionsExt,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::{Instant, SystemTime, UNIX_EPOCH},
+};
+
+const NODE: &str = "thinkpad-e480";
+const BASE: &str = "https://telemetry.hypercoding.dev/v1";
+const BOOT: &str = "/opt/infra-pilot/infra-agent";
+const LIMIT: usize = 8 * 1024 * 1024;
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|v| format!("{v:02x}")).collect()
+}
+fn decode<const N: usize>(s: &str) -> Option<[u8; N]> {
+    if s.len() != N * 2 || !s.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let mut a = [0; N];
+    for (i, v) in a.iter_mut().enumerate() {
+        *v = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()?
+    }
+    Some(a)
+}
+fn hash(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+fn verified(raw: &str, key: &[u8; 32], time: Option<u64>) -> Option<(u32, String)> {
+    let (body, sig) = raw.rsplit_once(' ')?;
+    UnparsedPublicKey::new(&ED25519, key)
+        .verify(body.as_bytes(), &decode::<64>(sig)?)
+        .ok()?;
+    let fields: Vec<_> = body.split(' ').collect();
+    let ["infra-v1", NODE, build, expiry, digest] = fields.as_slice() else {
+        return None;
+    };
+    let n = build.parse::<u32>().ok()?;
+    let until = expiry.parse::<u64>().ok()?;
+    if n == 0
+        || n.to_string() != *build
+        || expiry.len() != 10
+        || time.is_some_and(|t| until <= t || until > t + 30 * 86400)
+    {
+        return None;
+    }
+    Some((n, hex(&decode::<32>(digest)?)))
+}
+fn atomic(dir: &Path, name: &str, data: &[u8], mode: u32) -> io::Result<()> {
+    let tmp = dir.join(".new");
+    if tmp.symlink_metadata().is_ok() {
+        fs::remove_file(&tmp)?;
+    }
+    let mut file = OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .mode(mode)
+        .open(&tmp)?;
+    file.write_all(data)?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(tmp, dir.join(name))?;
+    File::open(dir)?.sync_all()
+}
+fn curl() -> Command {
+    let mut c = Command::new("/usr/bin/curl");
+    c.env_clear().args([
+        "-q",
+        "--silent",
+        "--fail",
+        "--proto",
+        "=https",
+        "--proto-redir",
+        "=https",
+        "--connect-timeout",
+        "4",
+        "--max-time",
+        "15",
+    ]);
+    c
+}
+fn get(url: &str, asset: bool) -> Option<Vec<u8>> {
+    let mut c = curl();
+    if asset {
+        c.args([
+            "--location",
+            "--max-redirs",
+            "3",
+            "--max-filesize",
+            "8388608",
+        ]);
+    } else {
+        c.args(["--max-filesize", "512"]);
+    }
+    let mut out = c.args(["--write-out", "%{http_code}", url]).output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let status = out.stdout.split_off(out.stdout.len().checked_sub(3)?);
+    match status.as_slice() {
+        b"200" => Some(out.stdout),
+        b"204" if !asset => Some(vec![]),
+        _ => None,
+    }
+}
+fn envelope(key: &Ed25519KeyPair, event: bool, value: &Value) -> String {
+    let body = value.to_string();
+    let domain = if event {
+        "infra-audit-v1"
+    } else {
+        "infra-agent-v1"
+    };
+    let signature = hex(key.sign(format!("{domain}\n{body}").as_bytes()).as_ref());
+    json!({"body":body,"signature":signature}).to_string()
+}
+fn post(key: &Ed25519KeyPair, event: bool, value: &Value) -> Option<()> {
+    let endpoint = if event { "audit" } else { "samples" };
+    let mut child = curl()
+        .args([
+            "--max-filesize",
+            "1024",
+            "--output",
+            "/dev/null",
+            "--write-out",
+            "%{http_code}",
+            "--header",
+            "Content-Type: application/json",
+            "--data-binary",
+            "@-",
+            &format!("{BASE}/{endpoint}"),
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+    let sent = child
+        .stdin
+        .take()?
+        .write_all(envelope(key, event, value).as_bytes());
+    let out = child.wait_with_output().ok()?;
+    (sent.is_ok() && out.status.success() && out.stdout == b"204").then_some(())
+}
+fn sample(path: &Path) -> Option<Value> {
+    let out = Command::new("/usr/bin/timeout")
+        .env_clear()
+        .args(["-k", "1", "6"])
+        .arg(path)
+        .args(["sample", NODE])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    if !out.status.success() || out.stdout.len() > 1024 {
+        return None;
+    }
+    let v: Value = serde_json::from_slice(&out.stdout).ok()?;
+    if v.as_object()?.len() != 8
+        || v["node"] != NODE
+        || v["schema"] != 1
+        || v["observed"].as_u64()?.abs_diff(now()) > 30
+        || v["cpu_bp"].as_u64()? > 10000
+        || v["uptime_s"].as_u64()? > now()
+    {
+        return None;
+    }
+    for k in ["memory_bytes", "root_bytes", "network_bps"] {
+        let p = v.get(k)?;
+        if k == "network_bps" && p.is_null() {
+            continue;
+        }
+        if p.as_array()?.len() != 2 {
+            return None;
+        }
+        let (a, b) = (p[0].as_u64()?, p[1].as_u64()?);
+        if a.max(b) > 9007199254740991 || (k != "network_bps" && (a == 0 || b > a)) {
+            return None;
+        }
+    }
+    Some(v)
+}
+struct Pilot {
+    dir: PathBuf,
+    boot: PathBuf,
+    key: [u8; 32],
+    state: Value,
+}
+impl Pilot {
+    fn open(dir: PathBuf, boot: PathBuf, key: [u8; 32]) -> io::Result<Self> {
+        let state = match fs::read(dir.join("state.json")) {
+            Ok(v) => serde_json::from_slice(&v)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                json!({"active":0,"previous":0,"high":0,"pending":0,"next":0,"outbox":[]})
+            }
+            Err(e) => return Err(e),
+        };
+        if ["active", "previous", "high", "pending", "next"]
+            .iter()
+            .any(|k| state[k].as_u64().is_none_or(|n| n > u32::MAX as u64))
+            || !state["outbox"].is_array()
+            || state["active"].as_u64() > state["high"].as_u64()
+        {
+            return Err(io::Error::other("invalid state"));
+        }
+        Ok(Self {
+            dir,
+            boot,
+            key,
+            state,
+        })
+    }
+    fn save(&self) -> io::Result<()> {
+        atomic(
+            &self.dir,
+            "state.json",
+            self.state.to_string().as_bytes(),
+            0o600,
+        )
+    }
+    fn num(&self, k: &str) -> u64 {
+        self.state[k].as_u64().unwrap()
+    }
+    fn event(&mut self, code: &str, from: u64, to: u64, start: Instant) -> io::Result<()> {
+        let mut trace = [0u8; 16];
+        SystemRandom::new()
+            .fill(&mut trace)
+            .map_err(|_| io::Error::other("rng"))?;
+        let action = match code {
+            "accepted" | "delivery" | "unavailable" => "sample",
+            "recovered" => "rollback",
+            _ => "update",
+        };
+        let row = json!({"node":NODE,"action":action,"trace":hex(&trace),"code":code,"version":from,"target":to,"observed":now(),"elapsed_ms":start.elapsed().as_millis().min(180000)});
+        eprintln!("{row}");
+        let q = self.state["outbox"].as_array_mut().unwrap();
+        if q.len() >= 128 {
+            q.remove(0);
+            eprintln!("audit backlog exceeded");
+        }
+        q.push(row);
+        self.save()
+    }
+    fn resolve(&self, n: u64) -> Option<PathBuf> {
+        if n == 0 {
+            return Some(self.boot.clone());
+        }
+        let raw = fs::read_to_string(self.dir.join(format!("{n}.manifest"))).ok()?;
+        let (version, digest) = verified(&raw, &self.key, None)?;
+        let path = self.dir.join(format!("{n}.bin"));
+        if u64::from(version) != n
+            || fs::metadata(&path).ok()?.len() > LIMIT as u64
+            || hash(&fs::read(&path).ok()?) != digest
+        {
+            return None;
+        }
+        Some(path)
+    }
+    fn probe(&self, n: u64) -> Option<Value> {
+        sample(&self.resolve(n)?)
+    }
+    fn recover(&mut self) -> io::Result<()> {
+        let pending = self.num("pending");
+        if pending != 0 {
+            self.state["pending"] = json!(0);
+            self.event("interrupted", self.num("active"), pending, Instant::now())?;
+        }
+        // Only remove our own unreferenced numeric slots after committing state.
+        for entry in fs::read_dir(&self.dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let Some((prefix, "bin" | "manifest")) = name.to_str().and_then(|s| s.split_once('.'))
+            else {
+                continue;
+            };
+            if let Ok(n) = prefix.parse::<u32>() {
+                if n.to_string() == prefix
+                    && ![self.num("active"), self.num("previous")].contains(&u64::from(n))
+                {
+                    fs::remove_file(entry.path())?;
+                }
+            }
+        }
+        Ok(())
+    }
+    fn update(
+        &mut self,
+        raw: &str,
+        download: impl FnOnce(u64) -> Option<Vec<u8>>,
+    ) -> io::Result<()> {
+        let start = Instant::now();
+        let active = self.num("active");
+        let Some((version, digest)) = verified(raw, &self.key, Some(now())) else {
+            return self.event("manifest", active, active, start);
+        };
+        let n = u64::from(version);
+        if n <= self.num("high") {
+            return Ok(());
+        }
+        let Some(bytes) = download(n) else {
+            return self.event("download", active, n, start);
+        };
+        if bytes.is_empty() || bytes.len() > LIMIT || hash(&bytes) != digest {
+            return self.event("digest", active, n, start);
+        }
+        atomic(&self.dir, &format!("{n}.bin"), &bytes, 0o700)?;
+        atomic(&self.dir, &format!("{n}.manifest"), raw.as_bytes(), 0o600)?;
+        self.state["high"] = json!(n);
+        self.state["pending"] = json!(n);
+        self.save()?;
+        let ok = self.probe(n).is_some();
+        self.state["pending"] = json!(0);
+        if ok {
+            self.state["previous"] = json!(active);
+            self.state["active"] = json!(n);
+        }
+        self.event(if ok { "installed" } else { "unhealthy" }, active, n, start)
+    }
+    fn healthy(&mut self) -> io::Result<Option<Value>> {
+        let active = self.num("active");
+        let start = Instant::now();
+        if let Some(v) = self.probe(active) {
+            return Ok(Some(v));
+        }
+        for n in [self.num("previous"), 0] {
+            if n != active {
+                if let Some(v) = self.probe(n) {
+                    self.state["active"] = json!(n);
+                    self.state["previous"] = json!(0);
+                    self.event("recovered", active, n, start)?;
+                    return Ok(Some(v));
+                }
+            }
+        }
+        self.event("unavailable", active, active, start)?;
+        Ok(None)
+    }
+    fn tick(&mut self, key: &Ed25519KeyPair) -> io::Result<()> {
+        self.recover()?;
+        if now() >= self.num("next") && !Path::new("/etc/infra-pilot/pause").exists() {
+            self.state["next"] = json!(now() + 3600);
+            self.save()?;
+            let check = Instant::now();
+            match get(&format!("{BASE}/stable/{NODE}"), false) {
+                None => self.event("check", self.num("active"), self.num("active"), check)?,
+                Some(v) if !v.is_empty() => {
+                    self.update(std::str::from_utf8(&v).unwrap_or(""), |n| {
+                        let repo = "https://github.com/kimdat546/infrastructure";
+                        get(
+                            &format!("{repo}/releases/download/agent-{n}/infra-agent-linux-x86_64"),
+                            true,
+                        )
+                    })?
+                }
+                _ => (),
+            }
+        }
+        let start = Instant::now();
+        if let Some(v) = self.healthy()? {
+            let n = self.num("active");
+            let ok = post(key, false, &v).is_some();
+            // Keep transitions and hourly heartbeats. A quiet machine leaves capacity to drain outages.
+            if self.state["delivered"] != ok
+                || now().saturating_sub(self.state["reported"].as_u64().unwrap_or(0)) >= 3600
+            {
+                self.state["delivered"] = json!(ok);
+                self.state["reported"] = json!(now());
+                self.event(if ok { "accepted" } else { "delivery" }, n, n, start)?;
+            }
+        }
+        let q = self.state["outbox"].as_array_mut().unwrap();
+        q.retain(|row| now().saturating_sub(row["observed"].as_u64().unwrap_or(0)) <= 604800);
+        if let Some(mut row) = q.first().cloned() {
+            row["sent"] = json!(now());
+            if post(key, true, &row).is_some() {
+                q.remove(0);
+            }
+        }
+        self.save()
+    }
+}
+pub(super) fn run() -> io::Result<()> {
+    let invalid = || io::Error::other("invalid pilot configuration");
+    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    match args.as_slice() {
+        [cmd, public, manifest, path] if cmd == "verify" => {
+            let key = decode::<32>(public).ok_or_else(invalid)?;
+            let (build, expected) = verified(manifest, &key, Some(now())).ok_or_else(invalid)?;
+            if fs::metadata(path)?.len() > LIMIT as u64 || hash(&fs::read(path)?) != expected {
+                return Err(invalid());
+            }
+            println!("Authenticated ThinkPad build {build}");
+            Ok(())
+        }
+        [cmd, path] if cmd == "probe" => {
+            println!("{}", sample(Path::new(path)).ok_or_else(invalid)?);
+            Ok(())
+        }
+        [cmd] if cmd == "tick" && cfg!(target_arch = "x86_64") => {
+            let dir = PathBuf::from("/var/lib/infra-pilot");
+            let creds =
+                PathBuf::from(std::env::var_os("CREDENTIALS_DIRECTORY").ok_or_else(invalid)?);
+            let seed = decode::<32>(fs::read_to_string(creds.join("device"))?.trim())
+                .ok_or_else(invalid)?;
+            let key = Ed25519KeyPair::from_seed_unchecked(&seed).map_err(|_| invalid())?;
+            let public = decode::<32>(fs::read_to_string("/etc/infra-pilot/release.pub")?.trim())
+                .ok_or_else(invalid)?;
+            Pilot::open(dir, BOOT.into(), public)?.tick(&key)
+        }
+        _ => Err(invalid()),
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ring::signature::KeyPair;
+    struct Fixture {
+        p: Pilot,
+        signer: Ed25519KeyPair,
+        good: Vec<u8>,
+    }
+    impl Drop for Fixture {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.p.dir);
+        }
+    }
+    impl Fixture {
+        fn new() -> Self {
+            let signer = Ed25519KeyPair::from_pkcs8(
+                Ed25519KeyPair::generate_pkcs8(&SystemRandom::new())
+                    .unwrap()
+                    .as_ref(),
+            )
+            .unwrap();
+            let key = signer.public_key().as_ref().try_into().unwrap();
+            let dir = std::env::temp_dir()
+                .join(format!("infra-test-{}", hex(signer.public_key().as_ref())));
+            fs::create_dir(&dir).unwrap();
+            let boot = dir.join("bootstrap");
+            let good=br#"#!/bin/sh
+[ "$1" = sample ] && [ "$2" = thinkpad-e480 ] || exit 1
+echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"cpu_bp\":150,\"memory_bytes\":[10,5],\"root_bytes\":[10,8],\"network_bps\":null,\"uptime_s\":120}"
+"#.to_vec();
+            atomic(&dir, "bootstrap", &good, 0o700).unwrap();
+            Self {
+                p: Pilot::open(dir, boot, key).unwrap(),
+                signer,
+                good,
+            }
+        }
+        fn signed(&self, node: &str, n: u32, until: u64, b: &[u8]) -> String {
+            let body = format!("infra-v1 {node} {n} {until} {}", hash(b));
+            format!("{body} {}", hex(self.signer.sign(body.as_bytes()).as_ref()))
+        }
+        fn install(&mut self, n: u32) {
+            let m = self.signed(NODE, n, now() + 500, &self.good);
+            self.p.update(&m, |_| Some(self.good.clone())).unwrap();
+            assert_eq!(self.p.num("active"), u64::from(n));
+        }
+    }
+    #[test]
+    fn bad_signature_target_expiry_and_forged_payload() {
+        let mut f = Fixture::new();
+        let msg = f.signed(NODE, 1, now() + 500, &f.good);
+        for m in [
+            msg.replace("infra-v1", "infra-v0"),
+            f.signed("vps", 1, now() + 5, &f.good),
+            f.signed(NODE, 1, now() - 1, &f.good),
+            f.signed(NODE, 1, now() + 31 * 86400, &f.good),
+        ] {
+            f.p.update(&m, |_| panic!("must reject before download"))
+                .unwrap();
+        }
+        f.p.update(&msg, |_| None).unwrap();
+        f.p.update(&msg, |_| Some(b"changed".to_vec())).unwrap();
+        assert!(!f.p.dir.join("1.bin").exists());
+        assert_eq!(f.p.num("high"), 0);
+        assert_eq!(f.p.state["outbox"][5]["code"], "digest");
+    }
+    #[test]
+    fn failed_probe_quarantines_and_runtime_failure_rolls_back() {
+        let mut f = Fixture::new();
+        f.install(1);
+        let bad = b"#!/bin/sh\nexit 9\n";
+        let m = f.signed(NODE, 2, now() + 500, bad);
+        f.p.update(&m, |_| Some(bad.to_vec())).unwrap();
+        assert_eq!(f.p.num("active"), 1);
+        f.p.update(&m, |_| panic!()).unwrap();
+        f.install(3);
+        fs::write(f.p.dir.join("3.bin"), b"corrupt").unwrap();
+        assert!(f.p.healthy().unwrap().is_some());
+        assert_eq!(f.p.num("active"), 1);
+        assert_eq!(f.p.num("high"), 3);
+        assert_eq!(f.p.state["outbox"][3]["code"], "recovered");
+        f.p.recover().unwrap();
+        assert!(!f.p.dir.join("3.bin").exists());
+        assert!(f.p.probe(1).is_some());
+    }
+    #[test]
+    fn restart_after_interrupted_activation() {
+        let mut f = Fixture::new();
+        f.install(1);
+        f.p.state["pending"] = json!(4);
+        f.p.state["high"] = json!(4);
+        f.p.save().unwrap();
+        let mut p = Pilot::open(f.p.dir.clone(), f.p.boot.clone(), f.p.key).unwrap();
+        p.recover().unwrap();
+        assert_eq!(p.num("pending"), 0);
+        assert_eq!(p.state["outbox"][1]["code"], "interrupted");
+        let old = f.signed(NODE, 3, now() + 500, &f.good);
+        p.update(&old, |_| panic!()).unwrap();
+        assert_eq!(p.num("active"), 1);
+        assert!(p.healthy().unwrap().is_some());
+    }
+}

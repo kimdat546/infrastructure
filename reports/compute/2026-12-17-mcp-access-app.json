@@ -1,0 +1,52 @@
+{
+  "as_of": "2026-12-17",
+  "base": "3a2802f00a9c77a0ffc5b2dd58feb6a0e796d5c9",
+  "tests": {
+    "node": "22.16.0",
+    "passed": 60,
+    "failed": 0,
+    "blobs": {
+      "packages/control-plane/mcp/oauth-verify.mjs": "ffa80d09625fea2bb03d929331e75e4d38ef5a64",
+      "packages/control-plane/mcp/oauth-verify.test.mjs": "952a4697edd7d59b497053cad3c9d1ee50e0d07c",
+      "packages/control-plane/mcp/read-tools.mjs": "bb5dabcc094756f3678ebcf58be60027759d25d5",
+      "packages/control-plane/mcp/read-tools.test.mjs": "cfd768c816ac0c79c244b3c1f47ff45763d93ba2",
+      "packages/control-plane/mcp/worker.test.mjs": "859040bcfb42f8ba8315a3dac6aedc53c6ec08fa",
+      "packages/control-plane/mcp/access-verify.mjs": "3102b0370441c6ce9aa68ac1f9d09b0919c68d68",
+      "packages/control-plane/mcp/access-verify.test.mjs": "875afb77b9ea56844173bc7c25b7a46c9cdfb0a3",
+      "packages/control-plane/mcp/worker.mjs": "6de129dd804f321f5f03e68ecdfb5a8fefb5ec9e",
+      "packages/control-plane/mcp/access-worker.test.mjs": "011543cea11127d817d1bfb909ba0ec5ee0517cd",
+      "packages/control-plane/mcp/access-jwks.mjs": "dad9c04ccdbb264472dbb3134d3ca0459d602f73",
+      "packages/control-plane/mcp/access-jwks.test.mjs": "4dd473ce88d7586e68a4f498b7f5534cdd463c3f"
+    },
+    "remote_jwks_mocked": true
+  },
+  "worker": {
+    "name": "infra-mcp-dev",
+    "version_id": "6d3b1c4a-0b25-412e-b0b6-b9b53935e49f",
+    "deployment_id": "766d2c63-9ef4-425b-8e45-c6b3b3cc8424",
+    "workers_dev_enabled": false,
+    "previews_enabled": false,
+    "read_enabled": false
+  },
+  "access": {
+    "id": "a9220b27-bcdc-4260-a70b-a28914ca724d",
+    "worker_id": "8f1ff88e05b9440da937c87ea0e8a20d",
+    "managed_oauth_enabled": true,
+    "owner_only_policy_verified": true,
+    "sole_account_admin_verified": true,
+    "idp": "onetimepin",
+    "redirect_allowlist": [
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+      "https://chatgpt.com/connector/oauth/*"
+    ],
+    "access_token_lifetime": "5m",
+    "grant_session": "24h",
+    "localhost_allowed": false,
+    "loopback_allowed": false
+  },
+  "oauth_handshake_verified": false,
+  "actual_jwks_fetched": false,
+  "docker_requests": 0,
+  "workflow_runs": 0,
+  "execution_enabled": false
+}

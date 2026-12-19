@@ -1,0 +1,41 @@
+{
+  "base": "fb42e74e7e7f4453e9696064cef17468355c071e",
+  "as_of": "2026-12-17",
+  "tests": {
+    "node": "22.16.0",
+    "passed": 57,
+    "failed": 0,
+    "previous": 30,
+    "new_verifier": 19,
+    "new_http": 8,
+    "real_ephemeral_rsa": true,
+    "blobs": {
+      "packages/control-plane/mcp/oauth-verify.mjs": "ffa80d09625fea2bb03d929331e75e4d38ef5a64",
+      "packages/control-plane/mcp/oauth-verify.test.mjs": "952a4697edd7d59b497053cad3c9d1ee50e0d07c",
+      "packages/control-plane/mcp/read-tools.mjs": "bb5dabcc094756f3678ebcf58be60027759d25d5",
+      "packages/control-plane/mcp/read-tools.test.mjs": "cfd768c816ac0c79c244b3c1f47ff45763d93ba2",
+      "packages/control-plane/mcp/worker.test.mjs": "859040bcfb42f8ba8315a3dac6aedc53c6ec08fa",
+      "packages/control-plane/mcp/worker.mjs": "88b853445b04294306c33ab67f9b4fedc885cb4a",
+      "packages/control-plane/mcp/access-worker.test.mjs": "3a3619dd168f5d3bb703fc9cc545b99f867b8922",
+      "packages/control-plane/mcp/access-verify.mjs": "3102b0370441c6ce9aa68ac1f9d09b0919c68d68",
+      "packages/control-plane/mcp/access-verify.test.mjs": "875afb77b9ea56844173bc7c25b7a46c9cdfb0a3"
+    }
+  },
+  "cloudflare_read_only": {
+    "organization_present": true,
+    "idp_types": [
+      "onetimepin"
+    ],
+    "existing_app_count": 7,
+    "explicit_target_conflict": false,
+    "workers_subdomain_configured": true,
+    "managed_oauth_api_schema_present": true
+  },
+  "access_app_created": false,
+  "oauth_handshake_verified": false,
+  "worker_runtime_tested": false,
+  "closed_prior_worker_unchanged": true,
+  "execution_enabled": false,
+  "docker_requests": 0,
+  "workflow_runs": 0
+}

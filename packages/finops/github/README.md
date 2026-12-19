@@ -1,0 +1,5 @@
+# GitHub personal billing collector (Rust)
+
+Rust native adapter and explicit CLI: `cargo run --locked --offline -p infra-finops-json --bin infra -- finops github --live` only after owner approval with securely loaded GITHUB_BILLING_USERNAME and GH_BILLING_TOKEN. Optional GITHUB_BILLING_YEAR / GITHUB_BILLING_MONTH default to current UTC month. Never paste tokens or publish reports. Fixed GET usage/summary routes, API version 2026-03-10; no redirects or retries, bounded body and timeout. Summary is supplemental. Previous-only Link does not imply a next page; malformed/unknown relations conservatively mark coverage partial.
+
+Offline full report fixture and injected transport tests: `cargo test --locked --offline -p infra-finops-json`. Preserves reported rows, grouping, reconciled amounts, denial categories and unknowns; currency, quota, cash and invoice remain unverified. Legacy JS removed from active source after offline comparison; live HTTPS and full dependency/security review still pending. See [unified collector](../README.md) and [403 runbook](../../../runbooks/GITHUB_BILLING_403.md).

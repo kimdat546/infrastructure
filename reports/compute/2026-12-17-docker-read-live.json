@@ -1,0 +1,78 @@
+{
+  "as_of": "2026-12-17",
+  "source": "Owner-provided GitHub dashboard screenshots and GitHub Actions run metadata / sanitized job evidence",
+  "kind": "docker_metadata_only_live_probe",
+  "status": "success_partial_inventory",
+  "run_id": 50052500739,
+  "job_id": 154302257697,
+  "run_url": "https://github.com/kimdat546/infrastructure/actions/runs/50052500739",
+  "reviewed_commit": "3dbc2a9a9344cea5c1b50c360c6179a3f9a1c253",
+  "trigger_commit": "373583e1087b689544baabc0dd86f21ce603ee32",
+  "cleanup_commit": "20e096bb71b4392807a5f1c0bb74d31f383f7cdd",
+  "run_attempt": 1,
+  "run_started_at": "2026-12-17T12:26:19Z",
+  "run_updated_at": "2026-12-17T12:26:28Z",
+  "elapsed_wall_seconds_approx": 9,
+  "timeout_minutes": 3,
+  "conclusion": "success",
+  "collected_at": "2026-12-17T12:26:25.429Z",
+  "quota_preflight": {
+    "source": "owner screenshot, 2026-12-17 19:25 displayed local time",
+    "included_compute_usd": 18,
+    "compute_used_usd": 0.2,
+    "remaining_compute_usd": 17.8,
+    "gross_metered_usd": 0.34,
+    "included_discounts_usd": 0.34,
+    "actions_billable_usd": 0,
+    "actions_storage_used_gb": 0,
+    "actions_storage_included_gb": 2,
+    "infrastructure_gross_usd": 0.01,
+    "actions_budget_usd": 0,
+    "hard_stop_display": "Usage blocked",
+    "included_alerts": true,
+    "estimated_job_compute_usd": 0.018,
+    "gate": "passed_based_on_fresh_owner_dashboard"
+  },
+  "native_tests": {
+    "node": "22.23.5",
+    "test_cases_passed": 1,
+    "test_cases_failed": 0,
+    "mock_assertions": 29,
+    "python_inventory_validator": "passed"
+  },
+  "docker": {
+    "configured": {
+      "username": true,
+      "pat": true
+    },
+    "auth_http_status": 200,
+    "list_http_status": 200,
+    "status": "partial",
+    "error": null,
+    "inventory": {
+      "returned_count": 3,
+      "reported_total_count": 3,
+      "next_cursor_present": null,
+      "complete": false,
+      "account_identity_verified": false,
+      "active_count": null,
+      "credit_balance_usd": null
+    }
+  },
+  "controls": {
+    "workflow_runs_started": 1,
+    "sandbox_mutation_requests": 0,
+    "remote_execution_requests": 0,
+    "budget_changed": false,
+    "deployment": false,
+    "workflow_removed": true,
+    "new_paid_resources": 0,
+    "execution_enabled": false
+  },
+  "job_billable_minutes": null,
+  "actual_incremental_cash_cost_usd": null,
+  "notes": [
+    "Quota evidence predates run; billing may lag. Wall-clock duration not billed minutes.",
+    "Metadata count does not prove complete inventory, active count, account identity or current credit. No create/execute/stop/delete performed."
+  ]
+}

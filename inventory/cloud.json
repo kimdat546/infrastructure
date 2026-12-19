@@ -1,12 +1,15 @@
 {
   "as_of": "2026-12-17",
   "github": {
-    "plan": "Pro (owner reported)",
+    "plan": "Pro (owner dashboard screenshot)",
     "accessible_repositories": 100,
     "public": 64,
     "private": 36,
     "scope": "pre-bootstrap scan",
-    "billing_status": "unknown"
+    "billing_status": "refreshed_dashboard_verified_token_present_api_403",
+    "billing_snapshot": "github-billing.json",
+    "dashboard_repository_count": 117,
+    "dashboard_repository_count_as_of": "2026-12-17"
   },
   "vercel": {
     "plan": "Hobby (owner reported)",
@@ -41,7 +44,8 @@
       "personal-finance",
       "rainjar",
       "rainjar-preview",
-      "zptah-landing-preview"
+      "zptah-landing-preview",
+      "infra-mcp-dev"
     ],
     "pages": [
       {
@@ -67,7 +71,20 @@
     ],
     "access_apps": 7,
     "tunnels_returned": 0,
-    "billing_status": "denied_403_billing_read",
-    "usage": null
+    "billing_status": "dedicated_token_http_200_usage_wrapper_mismatch_identified",
+    "usage": null,
+    "billing_snapshot": "cloudflare-billing.json",
+    "workers_plan_owner_reported": "Free",
+    "workers_plan_api_verified": false,
+    "mcp_dev": {
+      "status": "protected_read_only_endpoint_enabled_awaiting_owner_oauth",
+      "workers_dev_enabled": true,
+      "previews_enabled": false,
+      "execution_enabled": false,
+      "source_commit": "93b115b8d7ebb1eeb7d4add3de53a9fc4f5540e2",
+      "access_app_id": "a9220b27-bcdc-4260-a70b-a28914ca724d",
+      "version_id": "cc443296-6260-4df6-8005-7465edde6b83",
+      "live_http_health_verified": false
+    }
   }
 }
