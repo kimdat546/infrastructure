@@ -985,7 +985,7 @@ fn failed_receipt_write_is_reported_as_unconfirmed_and_blocks_replay() {
     h.fake.interrupt_save = Some(h._dir.0.join(format!("{CID}.json.tmp")));
     assert_eq!(
         h.dispatch(&[], CID).unwrap_err(),
-        JobError::Unconfirmed(CID.into())
+        JobError::Unconfirmed(CID.into(), "journal_io_error".into())
     );
     assert_eq!(h.journal.load(CID).unwrap().state, State::Intent);
     assert!(h.dispatch(&[], "m3-0000000000000000").is_err());

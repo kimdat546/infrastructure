@@ -37,7 +37,7 @@ pub enum JobError {
     Preflight(&'static str),
     /// Another active record for this job exists (by correlation id).
     Busy(String),
-    Unconfirmed(String),
+    Unconfirmed(String, String),
     Journal(journal::Error),
 }
 
@@ -46,7 +46,7 @@ impl JobError {
         match self {
             Self::Denied(m) => format!("denied: {m}"),
             Self::Preflight(m) => format!("preflight_failed: {m}"),
-            Self::Unconfirmed(cid) => format!("unconfirmed mutation {cid}"),
+            Self::Unconfirmed(cid, cause) => format!("unconfirmed mutation {cid} ({cause})"),
             Self::Busy(cid) => format!("busy: active record {cid}"),
             Self::Journal(e) => e.code().into(),
         }
@@ -210,12 +210,12 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         }
         self.journal
             .save(&lock, &rec)
-            .map_err(|_| JobError::Unconfirmed(cid.into()))?;
+            .map_err(|e| JobError::Unconfirmed(cid.into(), e.code().into()))?;
         drop(lock);
         if watch && rec.state == State::Running {
             return self
                 .status(job, cid, true)
-                .map_err(|_| JobError::Unconfirmed(cid.into()));
+                .map_err(|e| JobError::Unconfirmed(cid.into(), e.code()));
         }
         Ok(rec)
     }
@@ -365,7 +365,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         rec.note(&detail, self.stamp());
         self.journal
             .save(lock, rec)
-            .map_err(|_| JobError::Unconfirmed(rec.cid.clone()))?;
+            .map_err(|e| JobError::Unconfirmed(rec.cid.clone(), e.code().into()))?;
         Ok(())
     }
 

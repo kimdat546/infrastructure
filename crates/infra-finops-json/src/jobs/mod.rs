@@ -241,8 +241,8 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
     };
     match result {
         Ok(rec) => report(&rec),
-        Err(JobError::Unconfirmed(cid)) => (
-            json!({"status":"unresolved", "cid":cid, "error":"mutation result not confirmed, preserve journal and reconcile"}),
+        Err(JobError::Unconfirmed(cid, cause)) => (
+            json!({"status":"unresolved", "cid":cid, "cause":cause, "error":"mutation result not confirmed, preserve journal and reconcile"}),
             3,
         ),
         Err(JobError::Journal(journal::Error::LockHeld)) if cmd == "status" => {

@@ -155,6 +155,14 @@ pub struct Journal {
 /// A crash drops only the kernel lock, never the durable reservation.
 pub struct LockGuard(File);
 
+impl Drop for LockGuard {
+    fn drop(&mut self) {
+        // Closing our descriptor alone may leave the lock on a copy
+        // inherited during a concurrent fork. Release it before close.
+        let _ = self.0.unlock();
+    }
+}
+
 impl Journal {
     pub fn read_only(root: &Path) -> Self {
         Self { root: root.into() }
@@ -238,7 +246,10 @@ impl Journal {
             .read(true)
             .append(true)
             .open(self.ledger())?;
-        file.try_lock().map_err(|_| Error::LockHeld)?;
+        file.try_lock().map_err(|e| match e {
+            std::fs::TryLockError::WouldBlock => Error::LockHeld,
+            std::fs::TryLockError::Error(_) => Error::Io,
+        })?;
         let guard = LockGuard(file);
         self.check_lock(&guard)?;
         Ok(guard)
@@ -452,6 +463,22 @@ pub(crate) mod tests {
         fs::write(&path, text).unwrap();
         assert_eq!(journal.load(&record.cid).err(), Some(Error::Corrupt));
         assert_eq!(journal.list().err(), Some(Error::Corrupt));
+    }
+
+    #[test]
+    fn writer_release_does_not_wait_for_a_duplicated_descriptor() {
+        let dir = TempDir::new("duplicate-fd");
+        let journal = Journal::init(&dir.0).unwrap();
+        let guard = journal.lock().unwrap();
+        // Simulate a concurrent process launch holding the same open file
+        // description between fork and exec.
+        let inherited = guard.0.try_clone().unwrap();
+        assert_eq!(journal.lock().err(), Some(Error::LockHeld));
+        drop(guard);
+        let second = journal.lock().unwrap();
+        drop(inherited);
+        assert_eq!(journal.lock().err(), Some(Error::LockHeld));
+        drop(second);
     }
 
     #[test]
