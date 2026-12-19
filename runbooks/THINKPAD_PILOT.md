@@ -1,4 +1,4 @@
-# ThinkPad pilot · 2026-12-18
+# ThinkPad pilot · 2026-12-19
 
 ## Live status on 2026-12-19 (installed, observed)
 
@@ -14,7 +14,7 @@ Owner approval 2026-12-19 16:38 ICT ("tự làm hết"). Observed by the agent t
 | Receiver | `infra-telemetry` secrets `THINKPAD_KEY`, `MAC_KEY`, `THINKPAD_RELEASE` (= agent-1 `manifest.txt`, served byte-identical at `/v1/stable/thinkpad-e480`) | versions `df63a70e` (keys), `89ab9b54` (release offer); code unchanged from `4ea1244b` |
 | Timer | `infra-pilot.timer` enabled and active (every 5 min); updater checks the offer hourly | first tick `accepted` at 09:45:02 UTC |
 
-**Bootstrap build deviation.** The installed bootstrap (build 0) and updater are `x86_64-unknown-linux-musl` static-pie binaries cross-built on the Mac from `9c1f762`, not the `x86_64-unknown-linux-gnu` build named below: the Mac has no Linux glibc toolchain and the ThinkPad has no compiler. ring's C/asm is compiled freestanding (`RING_CORE_NOSTDLIBINC`, ring's own cross-build mode) and linked with `rust-lld`; see [Rebuild and verify](#rebuild-and-verify). Same source and trust root; the signed release agent-1 is the CI's gnu build and replaces build 0 at the first hourly update check.
+**Bootstrap build deviation.** The installed bootstrap (build 0) and updater are `x86_64-unknown-linux-musl` static-pie binaries cross-built on the Mac from `9c1f762`, not the `x86_64-unknown-linux-gnu` build named below: the Mac has no Linux glibc toolchain and the ThinkPad has no compiler. ring's C/asm is compiled freestanding (`RING_CORE_NOSTDLIBINC`, ring's own cross-build mode) and linked with `rust-lld`; see [Rebuild and verify](#rebuild-and-verify). Same source and trust root; the signed release agent-1 is the CI's gnu build and is offered to build 0. Activation remains unverified.
 
 **Checks (2026-12-19).** `./install.sh check` as the ordinary user passed. The sample matched native counters at the same time: `/proc/loadavg` 0.08 0.13 0.10 vs `load_x100` `[8,13,10]`; MemTotal 8031408 kB = 8224161792 B; swap `[0, 8480878592]` = SwapTotal, nothing used; root bytes = `df -B1 /`; `temp_dc` 410 vs `coretemp` 41.0 °C; PSI all zero, matching `/proc/pressure/*`; 8 cores. `infra-updater verify` accepted agent-1 with the release public key ("Authenticated ThinkPad build 1") and rejected the same manifest for a different file; `infra-updater probe` accepted the agent-1 binary (schema 2). One service tick: `Result=success`, journal `{"action":"sample","code":"accepted",…,"version":0}`; D1 `machine_status`, `machine_metrics` and `agent_audit` each got the row. Replay: a fresh signed envelope posted twice returned 204 then **409**; a signed envelope with an altered value returned **403**; an altered node label 400; unsigned POST 400. Clock synchronized (timedatectl). Docker, Dify, AdGuard, Tailscale and firewall untouched; no port opened. The old kit `~/infra-pilot-b796167` was left in place, unused.
 
@@ -30,7 +30,7 @@ Earlier state (2026-12-18, Cloudflare steps 1–4, no device keys) is in the [pr
 
 ## Scope
 
-Kit [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) is an offline-tested Linux x86-64 observer and supervisor. No live enrollment, remote execution, Docker access or VPS rollout. On the target, first run only the ordinary-user check described in [the kit](../deploy/thinkpad/HUONG-DAN.md). Compare the sample to native counters taken at the same time. Check clock, HTTPS egress and available memory. Do not send device data to an existing wildcard destination.
+The installed Linux observer and supervisor are limited to telemetry and signed updates. No remote execution, Docker access or VPS rollout. On a new target, run the ordinary-user check before installation.
 
 ## Rebuild and verify
 
@@ -59,15 +59,15 @@ Apple `ar` writes no ELF symbol index (link fails on `ring_core_*` symbols) and 
 
 The local test uses a disposable Ed25519 key and actual Linux binary. It checks manifest interoperability and unit syntax. Mock binaries exercise interruption, broken candidates, active-slot corruption, rollback and downgrade protection. These offline checks do not test live systemd, release fetches or sandbox behavior on the target.
 
-## Cloudflare change plan
+## Cloudflare rollout and verification
 
-1. Obtain explicit approval for production, D1 and exact hostname. Confirm Workers Free allocation, actual remaining allowance and current dashboard version. Record previous version and binding names privately. Preserve existing Access OTP, owner-only JWT checks, secret bindings, HISTORY, STORAGE and no workers.dev or preview URLs. Do not touch the apex, wildcard, other apps or other databases.
-2. Provision an empty dedicated D1 only after approval. Apply apps/telemetry/schema.sql, audit.sql and audit-index.sql separately in that order. The live database now needs the single [telemetry v2 migration](MACHINE_TELEMETRY.md#telemetry-v2-migration) (renames `latest_samples` to `machine_status`, adds `machine_metrics` and `telemetry_meta`, rebuilds `agent_audit` to allow `mac`), applied immediately before deploying the matching receiver and dashboard; it replaces the earlier history.sql/retention-meta.sql step. **[chờ chủ]**: needs the owner's "đồng ý deploy". Bind as MACHINES to both applications. The dashboard uses only SELECT. D1 bindings are write-capable. The standalone receiver has no read path for private data. Do not share provider history. Review edge abuse limits and D1 retention before leaving it enabled.
-3. Use the validated target/telemetry/receiver.js module on a dedicated Worker with compatibility date 2026-07-30. Check route conflicts first. Only attach the exact telemetry.hypercoding.dev custom domain. No device keys initially. Verify HTTPS and denial of unsigned requests. A missing THINKPAD_RELEASE returns HTTP 204 for GET /v1/stable/thinkpad-e480. This public manifest must never contain credentials. The endpoint cannot authorize updates without a valid offline signature.
-4. Apply the private dashboard release process and verify unchanged Access denials including /api/v1/audit. Verified owner session should see the empty audit history. Restore the last known good dashboard version and bindings if acceptance fails. Keep hostname ownership and return a locked response at intake on rollback. Preserve data. Never remove the exact host to expose a wildcard.
-5. **Done 2026-12-19** (see [Live status](#live-status-on-2026-12-19-installed-observed)). Obtain specific server installation approval. Install using the archived instructions. Register only the device **public** hex value as THINKPAD_KEY. First run one service tick and compare Machines, Activity and service journal. Check rejection of a replay and verify time, disk, CPU and RAM. Require owner approval before enabling a timer (given 2026-12-19; timer enabled).
+1. Preserve owner-only Access, inherited bindings, the exact hostnames and disabled preview URLs. The old HISTORY binding has been retired.
+2. [Migration 0002](MACHINE_TELEMETRY.md#telemetry-v2-migration) was applied to the existing D1 database. Both Workers use MACHINES. The dashboard issues SELECT only, although D1 bindings can write. Do not reapply the migration.
+3. The dedicated receiver is live with device keys and a signed offer. Check unsigned request denial and manifest signatures. A missing THINKPAD_RELEASE returns HTTP 204 for GET /v1/stable/thinkpad-e480.
+4. Verify Access redirects without a session. In the owner session compare Machines and Activity with the service journal. Preserve Access and data during recovery.
+5. The timer is enabled. Confirm the hourly updater installed `agent-1` using journal `installed` and state `active:1`.
 
-## Telemetry v2 and the pilot (2026-12-19, source only)
+## Telemetry v2 and the pilot
 
 The agent now emits schema 2 (adds load average, swap, `/proc/pressure` PSI and CPU temperature on Linux; see [fields](MACHINE_TELEMETRY.md#local-observation)). The updater's local probe accepts a candidate that prints a well-formed schema 1 **or** schema 2 sample (same rules as the receiver), so an older agent build stays a valid rollback slot. Order for a live rollout: v2 migration and receiver first, then a new signed agent release; an old receiver rejects schema 2. During the ordinary-user check also compare `load_x100` with `/proc/loadavg`, `psi_bp` with `/proc/pressure/*` and `temp_dc` with `sensors`/`/sys/class/thermal`; these Linux parsers have synthetic fixtures only. The Mac uses its own per-user LaunchAgent ([macOS LaunchAgent](MACHINE_TELEMETRY.md#macos-launchagent)) and is not part of this pilot or its updater.
 
@@ -93,7 +93,7 @@ A healthy day would generate approximately 288 samples, 24 update checks and 24 
 
 ## GitHub Actions signing · supersedes offline release instructions
 
-After reviewing the changes, use a trusted owner terminal with GitHub CLI logged into github.com, Bash and OpenSSL 3. Run `bash scripts/setup_agent_release.sh` once. Requires admin access. It creates a main-only agent-release environment if absent, refuses conflicting branch policies and existing secret, stores the public hex in AGENT_RELEASE_PUBLIC and uploads a fresh PKCS8 Ed25519 key via stdin to AGENT_RELEASE_KEY. The temporary key is removed. No backup is retained. Loss of the environment requires a new key and supervised host trust-root replacement. Retain only the public hex for the installer. Do not generate a second key on the ThinkPad. Protect changes to main and review the workflow before publishing.
+Signing setup completed for `agent-1`. The following instructions apply only to a new environment. After reviewing the changes, use a trusted owner terminal with GitHub CLI logged into github.com, Bash and OpenSSL 3. Run `bash scripts/setup_agent_release.sh` once. Requires admin access. It creates a main-only agent-release environment if absent, refuses conflicting branch policies and existing secret, stores the public hex in AGENT_RELEASE_PUBLIC and uploads a fresh PKCS8 Ed25519 key via stdin to AGENT_RELEASE_KEY. The temporary key is removed. No backup is retained. Loss of the environment requires a new key and supervised host trust-root replacement. Retain only the public hex for the installer. Do not generate a second key on the ThinkPad. Protect changes to main and review the workflow before publishing.
 
 After the reviewed workflow and source reach main, the owner can dispatch ThinkPad agent release with the next positive build number. No push, PR or timer trigger. A read-only build produces the static binary. The separate signer checks its digest, tag sequence and public key, then publishes the asset and manifest.txt. Re-run all jobs after failure. Inspect any partial release before retrying. Verify the release with the trusted updater before separately promoting the signed manifest to THINKPAD_RELEASE. No automatic Cloudflare promotion or VPS target. The Mac is not needed for releases.
 
