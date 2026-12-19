@@ -473,3 +473,35 @@ verified, and no real recovery or restore was performed.
 Record the remaining owner decisions in the M6 checklist and consolidate
 the M1–M6 offline handoff. Documentation only; no code, schedules, live
 approval, execution, credential, ops-branch or seven-day trial changes.
+
+## 2026-12-19 — Secret-free PR CI, billing workflow removal, automation policy (PR #4)
+- Removed `.github/workflows/billing-read-once.yml` and its inventory SHA pin so a merge cannot leave a re-runnable workflow holding `GH_BILLING_TOKEN`. Evidence of [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) (`denied`, exit 2) and the last reviewed workflow remain in git history at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/.github/workflows/billing-read-once.yml). `ops/billing-read-once` is unchanged.
+- Added `.github/workflows/ci.yml` (no secrets, `contents: read`, SHA-pinned actions): rust (fmt, clippy, tests, inventory validate, Wasm), dashboard (check, build, Playwright) and edge (`validate_edge.sh`). `inventory validate` pins `ci.yml` by SHA-256 and still rejects unknown/modified workflows. Committed the locked Miniflare 3 QA runner as `tools/edge-qa-runner`.
+- AGENTS.md: new *Chính sách tự động (owner, 2026-12-19)* replacing separate approval gates; ROADMAP gate lists relabelled as technical checklists; MEMORY.md line added.
+- Local Mac before push: `cargo fmt --check`, `cargo test --locked --workspace`, `infra inventory validate` and `scripts/validate_edge.sh` passed. Workspace clippy fails on macOS only (dead code under `cfg(linux)` in `infra-agent`); Linux CI clippy passed. First CI run failed in the dashboard job (missing generated `demo.json`); fixed by running `prepare-demo.sh` first.
+
+## 2026-12-19 — Session handoff history archived
+SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 detail, FinOps checkpoint, M2 bridge/QA/browser smoke/defensive review, M2 direct private release plan, M3 checkpoint, ThinkPad pilot, resume notes) is preserved at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md). Summary of that history:
+- M4 accepted offline at `bb2d9a8` (infra-core 57/57, infra-finops-json 54/54); M5 at `75b4219` (67/67, 58/58); M6 fixture evidence at `65fd722`/`1299c4b`; M3 at `f816e69` (50/50, 52/52).
+- FinOps offline checkpoint: hotfix `616d5d6`, format-only `4f01c08`; Node 8/8, Svelte check, demo 4/4 and private 5/5 Playwright on Mac.
+- M2 bridge: synthetic in-process FinOps envelope on the owner-only dashboard route; Node 15/15; `validate_edge.sh` passed on Mac at `f1b1395` and `04e9e72` with Miniflare 3.20250718.3 / workerd 1.20250718.0.
+- M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
+- ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
+- Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+- Access IdPs (2026-12-19, branch `access/github-idp`): operator check now accepts a non-empty subset of {onetimepin, github} existing IdPs and fails closed on other types, missing/duplicate ids and empty `allowed_idps`; owner-email policy check unchanged. Node operator tests 9/9 locally. Runbook gains owner steps for GitHub OAuth + passkey login. No Cloudflare configuration changed; no deploy. The pinned operator revision `8fb20c6` predates this and fails closed once GitHub is ticked.
+
+## 2026-12-19 — Telemetry sample history and receiver-driven retention (branch `telemetry/history-retention`)
+- Owner decision: sample history 30 days, audit events 90 days, automatic deletion, no cron (all five free cron triggers are in use).
+- New `apps/telemetry/history.sql` (`sample_history`) and `retention-meta.sql` (`telemetry_meta`); migrations **not applied** to live D1. Receiver appends one history row per accepted sample in the same D1 batch as the unchanged latest-row upsert; signature, replay window and 60 s spacing unchanged.
+- `apps/telemetry/retention.ts`: after signature verification, `ctx.waitUntil` runs a prune guarded by a conditional `telemetry_meta` upsert (≤ once per hour, no double prune), deleting ≤500 expired rows per table per run.
+- Dashboard Worker: read-only `GET /api/v1/machine-history` (hourly averages, seven days, all nodes); no UI yet (TODO in runbook).
+- Tests: `apps/telemetry/retention-qa.ts` (new, in `validate_edge.sh`) and extended `apps/telemetry/test.ts`, `apps/edge/test.ts`. Runbooks record retention, migration order and a D1 usage estimate (~1,150 writes and ~1,400 reads per machine per day versus 100k/5M free). No deploy, no Cloudflare change.
+
+## 2026-12-19 — MCP multi-client support, offline (branch `mcp/multi-client`)
+- `mcp_clients.rs` (new): OAuth 2.1 client policy: loopback (`127.0.0.1`/`localhost`/`[::1]`, any port) plus an exact HTTPS allowlist with one fixed-host `/*` path prefix (ChatGPT connector kept); PKCE S256 only; RFC 8707 resource binding; configured client list; DCR validator off by default (public clients only); RFC 8414 metadata.
+- `mcp_auth.rs`: Access service-token assertions accepted only with an exact `aud`, `type=app`, no `email`, and `common_name` in a configured allowlist (empty by default). Verified identity now carries client id and kind; the 15-minute lifetime cap is unchanged.
+- `mcp_protocol.rs`: protocol versions 2025-11-25/2025-06-18/2025-03-26 with negotiation; root `/.well-known/oauth-protected-resource`; same-origin AS metadata only when configured; per-client `FixedWindow` rate limit (429 + `retry-after`); a per-request `Audit` record with client id. Tools stay read-only and `enabled` stays required.
+- New independently signed fixture `fixtures/migration/mcp-service-tokens.json` (throwaway key, generator `scripts/gen_mcp_service_tokens.sh`); frozen protocol/auth fixtures unchanged and still pass.
+- Runbook `runbooks/MCP_MULTI_CLIENT.md`: client setup and owner-pending Access steps. No deploy, no Access/DNS change, no token created, `read_enabled` untouched.
+- Local Mac: `cargo test --locked --workspace`, fmt, clippy (excluding the known macOS-only `infra-native` dead-code issue) and `inventory validate` passed.
+- Worker source for `infra-mcp-dev`: `mcp_auth`/`mcp_clients`/`mcp_protocol` now compile to Wasm, with RS256 injected (ring on native, Web Crypto in Workers). New crate `infra-mcp-edge` (cdylib, no host imports) and `apps/mcp/{worker,entry,bundle,test}.ts`. The Node test drives the real TS + Wasm adapter with Claude Code/Codex/zptah-shaped requests (protocol 2025-11-25/06-18/03-26), a headless service token, per-client 429, `READ_ENABLED` gating, forged/wrong-aud/not-allowlisted denials and audit lines with no tokens or secrets. Wired into `scripts/validate_edge.sh`; not deployed.

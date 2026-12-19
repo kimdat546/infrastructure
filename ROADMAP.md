@@ -1,6 +1,8 @@
 # Infrastructure — master roadmap
 **2026-12-19 ICT | Canonical scope, priority and acceptance gates.** See [PROJECT_STATE.md](PROJECT_STATE.md) for evidence and [SESSION_HANDOFF.md](SESSION_HANDOFF.md) for next actions.
 
+> **2026-12-19 · Automation policy.** Every "Separate … approval" list below (M2–M6 and linked runbooks) is superseded by [AGENTS.md › Chính sách tự động](AGENTS.md#chính-sách-tự-động-owner-2026-12-19): the agent proceeds and logs, asking first only for real spend/plan upgrade/over-free-tier use, data deletion, internet exposure, new secrets/accounts, or merges to `main`. The lists remain as technical checklists. `billing-read-once.yml` was removed from the tree (evidence of run 50371587506 stays in git history); `ci.yml` runs secret-free PR checks.
+
 ## Mission
 Personal Infrastructure Control Center for the owner and AI coding agents: discover and monitor existing resources; choose safe, cost-effective compute; build, test, deploy, verify and recover projects; preserve technical context across sessions. Target USD 0 incremental cash spend, never infer actual zero from missing data. Reuse available tools first. Rust-first and TypeScript are required architecture, not substitutes for a working product.
 
@@ -81,16 +83,16 @@ releases or authorize a Billing read, Billing activation, or deployment.
   version before approval. After an approved release, verify owner-only Access,
   no-store, legacy v6 compatibility and evidence clearing on denial. Roll back
   on failure. An inventory-only release does not close the real Billing gate.
-  Follow the [direct release handoff](SESSION_HANDOFF.md#m2-direct-private-release-plan-not-executed).
+  Follow the [direct release handoff](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md#m2-direct-private-release-plan-not-executed).
 
-### Separate approval gates (not authorization)
+### M2 technical checklist (formerly separate approval gates)
 
 1. **Real Billing read (blocked; original approval consumed).** The owner
    already used the single approved personal summary GET via the
    [branch-only Actions check](runbooks/GITHUB_BILLING_BRANCH_CHECK.md).
-   Keep `ops/billing-read-once` as-is, overriding the older runbook cleanup
-   step for this run. Do not update, delete or recreate the branch, dispatch
-   or re-run the workflow, retry the request, or access the secret. A future
+   Keep `ops/billing-read-once` as-is. Its workflow file is no longer on
+   review branches (removed 2026-12-19); do not recreate it, retry the
+   request, or access the secret. A future
    read would require owner remediation and fresh approval for the exact
    reviewed revision, personal scope, UTC month and expected zero incremental
    spend. Preserve one summary GET, 10 seconds, 1 MiB, no retries, and
@@ -160,7 +162,7 @@ standard CI does not demonstrate M3's authority, controls or lifecycle.
   or dispatcher credentials must not reach the build runner. One successful
   build alone cannot close these gates.
 
-### Separate M3 owner approvals (not authorization)
+### M3 technical checklist (formerly separate owner approvals)
 
 1. **Review one immutable candidate before any live integration or read.**
    Privately record the exact real account and resources, allowed ref, full
@@ -227,7 +229,7 @@ Historical telemetry evidence does not authorize this milestone's live work.
   Verify least privilege, security, evidence retention and controlled
   withdrawal first. No production release follows from a passing pilot.
 
-### Separate M4 approvals (not authorization)
+### M4 technical checklist (formerly separate approvals)
 
 One read on an existing authorized evidence path is not authority to create
 accounts, read or change credentials, open routes, alter Tailscale/firewall

@@ -7,6 +7,8 @@ Do not delete, update or recreate it, rerun the job, retry the read, or access
 the secret. The procedure below is historical, not an instruction to run or
 perform its old cleanup step. See the [current handoff](../SESSION_HANDOFF.md).
 
+The workflow file `.github/workflows/billing-read-once.yml` was removed from review branches on 2026-12-19 so a merge cannot leave a re-runnable secret-holding workflow; its last reviewed content and the run evidence remain in git history (e.g. [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/.github/workflows/billing-read-once.yml)).
+
 Historical preparation status: prepared for review on top of PR #3 head `1aa7c5f`. No branch
 creation, Actions run, Billing request, secret read, provider change or
 deployment was performed. This replaces the proposed workstation read,
