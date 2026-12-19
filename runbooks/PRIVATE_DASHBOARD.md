@@ -6,7 +6,7 @@
 
 ## Current deployment
 
-Deployed 2026-12-19 09:32 UTC (16:32 ICT) by the agent under the owner's "deploy đi" (15:46 ICT), which covered this Worker's live-data release (PR #17) together with the telemetry v2 migration and receiver (PR #18). Source is `main` at [9c1f762](https://github.com/kimdat546/infrastructure/commit/9c1f762). Worker version **`6266af44-b409-4b28-98f6-cec5f1a27896`** (number 11, tag `9c1f762`) is active at 100%. It went live 15 s after migration `0002` was applied to `infra-machines` (see [telemetry v2 migration](MACHINE_TELEMETRY.md#telemetry-v2-migration)). The modules downloaded from the API after the deploy are byte-identical to the local build. Status: observed via API.
+Deployed 2026-12-19 09:32 UTC (16:32 ICT) by the agent under the owner's "deploy đi" (15:46 ICT), which covered this Worker's live-data release (PR #17) together with the telemetry v2 migration and receiver (PR #18). Source is `main` at [9c1f762](https://github.com/kimdat546/infrastructure/commit/9c1f762). Worker version **`6266af44-b409-4b28-98f6-cec5f1a27896`** (number 11, tag `9c1f762`) is active at 100%. It went live 15 s after migration `0002` was applied to `infra-machines` (see [telemetry v2 migration](MACHINE_TELEMETRY.md#telemetry-v2-migration)). The modules downloaded from the API after the deploy are byte-identical to the local build. Status: observed via API. Caveat: `content/v2` ignores `?version=` and returns the **active** deployment (found later by the M5 staging drill, `b0ba659`). Every comparison here was made while the compared version was the one active at 100%, so the result holds. It was re-checked at ~11:05 UTC with `6266af44` still active and the same three digests.
 
 | Module | Bytes | SHA-256 |
 |---|---|---|
