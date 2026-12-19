@@ -488,3 +488,11 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
 - ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
 - Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+
+## 2026-12-19 — MCP multi-client support, offline (branch `mcp/multi-client`)
+- `mcp_clients.rs` (new): OAuth 2.1 client policy: loopback (`127.0.0.1`/`localhost`/`[::1]`, any port) plus an exact HTTPS allowlist with one fixed-host `/*` path prefix (ChatGPT connector kept); PKCE S256 only; RFC 8707 resource binding; configured client list; DCR validator off by default (public clients only); RFC 8414 metadata.
+- `mcp_auth.rs`: Access service-token assertions accepted only with an exact `aud`, `type=app`, no `email`, and `common_name` in a configured allowlist (empty by default). Verified identity now carries client id and kind; the 15-minute lifetime cap is unchanged.
+- `mcp_protocol.rs`: protocol versions 2025-11-25/2025-06-18/2025-03-26 with negotiation; root `/.well-known/oauth-protected-resource`; same-origin AS metadata only when configured; per-client `FixedWindow` rate limit (429 + `retry-after`); a per-request `Audit` record with client id. Tools stay read-only and `enabled` stays required.
+- New independently signed fixture `fixtures/migration/mcp-service-tokens.json` (throwaway key, generator `scripts/gen_mcp_service_tokens.sh`); frozen protocol/auth fixtures unchanged and still pass.
+- Runbook `runbooks/MCP_MULTI_CLIENT.md`: client setup and owner-pending Access steps. No deploy, no Access/DNS change, no token created, `read_enabled` untouched.
+- Local Mac: `cargo test --locked --workspace`, fmt, clippy (excluding the known macOS-only `infra-native` dead-code issue) and `inventory validate` passed.

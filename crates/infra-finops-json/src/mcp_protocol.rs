@@ -1,13 +1,19 @@
 //! Native, stateless MCP request boundary. No HTTP listener, deployed Worker,
 //! OAuth issuance or live sender. Platform adapters must supply trusted settings,
 //! verified request framing, bounded streamed body and transport deadlines.
-use crate::mcp_auth::{self, Config, Deny, JwksReply, Mode};
+use crate::mcp_auth::{self, ClientKind, Config, Deny, JwksReply, Mode};
+use crate::mcp_clients::{self, AuthServer};
 use crate::mcp_policy::{self, DiscoveryConfig, DiscoveryFailed};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const VERSION: &str = "2025-11-25";
+/// Latest first. Older revisions are accepted for clients that have not moved to
+/// the newest spec yet (Claude Code, Codex, other Streamable HTTP clients).
+const VERSIONS: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const VERSION: &str = VERSIONS[0];
 const META: &str = "/.well-known/oauth-protected-resource/mcp";
+const META_ROOT: &str = "/.well-known/oauth-protected-resource";
+const AS_META: &str = "/.well-known/oauth-authorization-server";
 const MAX_BODY: usize = 16_384;
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 
@@ -32,6 +38,114 @@ pub struct Settings<'a> {
     pub docker_discovery_enabled: bool,
     pub credentials_configured: bool,
     pub diagnostics_enabled: bool,
+    /// Access mode: allowlisted service-token Client IDs for headless agents.
+    pub service_tokens: &'a [&'a str],
+    /// OAuth mode: same-origin authorization server metadata, if one is hosted.
+    pub authorization_server: Option<&'a AuthServer<'a>>,
+    pub dcr_enabled: bool,
+}
+
+/// Per-client admission. Returns `Err(retry_after_seconds)` when limited.
+pub trait RateLimiter {
+    fn admit(&mut self, client_id: &str, now: u64) -> Result<(), u64>;
+}
+
+/// Fixed-window limiter keyed by verified client id with bounded state. In a
+/// Worker this is per-isolate (best effort); a global limiter is an adapter choice.
+pub struct FixedWindow {
+    limit: u32,
+    window: u64,
+    max_clients: usize,
+    overrides: BTreeMap<String, u32>,
+    state: BTreeMap<String, (u64, u32)>,
+}
+impl FixedWindow {
+    pub fn new(limit: u32, window_secs: u64, max_clients: usize) -> Option<Self> {
+        (limit > 0 && (1..=3600).contains(&window_secs) && (1..=4096).contains(&max_clients)).then(
+            || Self {
+                limit,
+                window: window_secs,
+                max_clients,
+                overrides: BTreeMap::new(),
+                state: BTreeMap::new(),
+            },
+        )
+    }
+    /// Per-client limit (e.g. lower for a headless service token).
+    pub fn with_override(mut self, client_id: &str, limit: u32) -> Option<Self> {
+        (limit > 0 && mcp_auth::client_identifier(client_id) && self.overrides.len() < 64).then(
+            || {
+                self.overrides.insert(client_id.to_owned(), limit);
+                self
+            },
+        )
+    }
+}
+impl RateLimiter for FixedWindow {
+    fn admit(&mut self, client_id: &str, now: u64) -> Result<(), u64> {
+        let start = now - now % self.window;
+        let retry = start + self.window - now;
+        let limit = self.overrides.get(client_id).copied().unwrap_or(self.limit);
+        if !self.state.contains_key(client_id) && self.state.len() >= self.max_clients {
+            self.state.retain(|_, (s, _)| *s == start);
+            if self.state.len() >= self.max_clients {
+                return Err(retry); // fail closed rather than evicting active clients
+            }
+        }
+        let entry = self.state.entry(client_id.to_owned()).or_insert((start, 0));
+        if entry.0 != start {
+            *entry = (start, 0);
+        }
+        if entry.1 >= limit {
+            return Err(retry);
+        }
+        entry.1 += 1;
+        Ok(())
+    }
+}
+
+/// One record per request. Contains only bounded enums and the signed client id;
+/// never tokens, headers, bodies or tool output.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Audit {
+    pub at: u64,
+    pub client_id: Option<String>,
+    pub client_kind: Option<ClientKind>,
+    pub http_method: &'static str,
+    pub route: &'static str,
+    pub rpc_method: Option<&'static str>,
+    pub tool: Option<&'static str>,
+    pub status: u16,
+    pub outcome: &'static str,
+}
+impl Audit {
+    pub fn to_json(&self) -> Value {
+        json!({"at":self.at,"client_id":self.client_id,
+            "client_kind":self.client_kind.map(ClientKind::as_str).unwrap_or("unauthenticated"),
+            "http_method":self.http_method,"route":self.route,"rpc_method":self.rpc_method,
+            "tool":self.tool,"status":self.status,"outcome":self.outcome})
+    }
+}
+fn known_http(m: &str) -> &'static str {
+    match m {
+        "GET" => "GET",
+        "POST" => "POST",
+        "DELETE" => "DELETE",
+        "PUT" => "PUT",
+        "OPTIONS" => "OPTIONS",
+        _ => "OTHER",
+    }
+}
+fn known_rpc(m: &str) -> &'static str {
+    match m {
+        "initialize" => "initialize",
+        "ping" => "ping",
+        "tools/list" => "tools/list",
+        "tools/call" => "tools/call",
+        "notifications/initialized" => "notifications/initialized",
+        m if m.starts_with("notifications/") => "notifications/other",
+        _ => "unknown",
+    }
 }
 
 pub struct Request<'a> {
@@ -47,6 +161,8 @@ pub struct Response {
     pub body: Option<Value>,
     /// Internal fixed enum only; never serialized in HTTP response.
     pub diagnostic: Option<Deny>,
+    /// Sink-only record for the adapter's audit log; never sent to the client.
+    pub audit: Audit,
 }
 
 fn response(status: u16, body: Option<Value>) -> Response {
@@ -65,6 +181,7 @@ fn response(status: u16, body: Option<Value>) -> Response {
         headers,
         body,
         diagnostic: None,
+        audit: Audit::default(),
     }
 }
 fn problem(status: u16, code: &str) -> Response {
@@ -163,8 +280,45 @@ pub fn handle(
     s: &Settings<'_>,
     request: &Request<'_>,
     now: u64,
+    limiter: &mut dyn RateLimiter,
     fetch_jwks: impl FnOnce(&str) -> Option<JwksReply>,
     discover: impl FnOnce() -> Result<Value, DiscoveryFailed>,
+) -> Response {
+    let mut audit = Audit {
+        at: now,
+        http_method: known_http(request.method),
+        route: "other",
+        ..Audit::default()
+    };
+    let mut r = inner(s, request, now, limiter, fetch_jwks, discover, &mut audit);
+    audit.status = r.status;
+    audit.outcome = match r.status {
+        429 => "rate_limited",
+        401 => "unauthorized",
+        503 => "not_configured",
+        200 if r.body.as_ref().is_some_and(|b| b.get("error").is_some()) => "rpc_error",
+        200 if r
+            .body
+            .as_ref()
+            .is_some_and(|b| b["result"]["isError"] == true) =>
+        {
+            "tool_error"
+        }
+        200..=299 => "ok",
+        _ => "rejected",
+    };
+    r.audit = audit;
+    r
+}
+
+fn inner(
+    s: &Settings<'_>,
+    request: &Request<'_>,
+    now: u64,
+    limiter: &mut dyn RateLimiter,
+    fetch_jwks: impl FnOnce(&str) -> Option<JwksReply>,
+    discover: impl FnOnce() -> Result<Value, DiscoveryFailed>,
+    audit: &mut Audit,
 ) -> Response {
     let Some(origin) = origin_of(s.resource).filter(|_| s.enabled) else {
         return problem(503, "not_configured");
@@ -176,8 +330,17 @@ pub fn handle(
         audience: s.audience,
         owner: s.owner,
         jwks: static_keys,
+        service_tokens: s.service_tokens,
     };
+    let as_meta = s.authorization_server.map(|a| {
+        (a.issuer.trim_end_matches('/') == origin && a.issuer == s.issuer)
+            .then(|| mcp_clients::authorization_server_metadata(a, s.dcr_enabled))
+            .flatten()
+    });
     if !mcp_auth::config_valid(&config, now)
+        || (s.mode == Mode::Access && (s.authorization_server.is_some() || s.dcr_enabled))
+        || matches!(as_meta, Some(None))
+        || (s.dcr_enabled && s.authorization_server.is_none())
         || (s.mode == Mode::OAuth && s.audience != s.resource)
         || (s.remote_jwks && s.mode != Mode::Access)
         || (!s.remote_jwks
@@ -202,7 +365,8 @@ pub fn handle(
     if path.contains(['?', '#']) {
         return problem(404, "not_found");
     }
-    if s.mode == Mode::OAuth && path == META && request.method == "GET" {
+    if s.mode == Mode::OAuth && matches!(path, META | META_ROOT) && request.method == "GET" {
+        audit.route = "metadata";
         return response(
             200,
             Some(
@@ -211,9 +375,14 @@ pub fn handle(
             ),
         );
     }
+    if let (Mode::OAuth, AS_META, "GET", Some(Some(m))) = (s.mode, path, request.method, &as_meta) {
+        audit.route = "metadata";
+        return response(200, Some(m.clone()));
+    }
     if path != "/mcp" {
         return problem(404, "not_found");
     }
+    audit.route = "mcp";
     let authorization = if s.mode == Mode::Access {
         get("cf-access-jwt-assertion")
     } else {
@@ -237,6 +406,14 @@ pub fn handle(
         Err(reason) => return challenge(s, origin, reason),
     };
     let identity = verified.read_identity();
+    audit.client_id = Some(verified.client_id().to_owned());
+    audit.client_kind = Some(verified.kind());
+    if let Err(retry) = limiter.admit(verified.client_id(), now) {
+        let mut r = problem(429, "rate_limited");
+        r.headers
+            .insert("retry-after".into(), retry.max(1).to_string());
+        return r;
+    }
     if request.method != "POST" {
         let mut r = response(405, None);
         r.headers.insert("allow".into(), "POST".into());
@@ -246,7 +423,7 @@ pub fn handle(
         return problem(400, "sessions_unsupported");
     }
     let version = get("mcp-protocol-version");
-    if version.is_some_and(|v| v != VERSION) {
+    if version.is_some_and(|v| !VERSIONS.contains(&v)) {
         return problem(400, "unsupported_protocol");
     }
     if get("content-type").map(media).as_deref() != Some("application/json") {
@@ -278,6 +455,7 @@ pub fn handle(
     else {
         return rpc_error(400, &Value::Null, -32600, "Invalid Request");
     };
+    audit.rpc_method = Some(known_rpc(method));
     let Some(id) = msg.get("id") else {
         return if method.starts_with("notifications/") {
             response(202, None)
@@ -293,16 +471,24 @@ pub fn handle(
         return rpc_error(400, &Value::Null, -32600, "Invalid Request");
     }
     if method == "initialize" {
-        if !msg["params"].is_object() || !msg["params"]["protocolVersion"].is_string() {
+        let Some(requested) = msg["params"]["protocolVersion"]
+            .as_str()
+            .filter(|_| msg["params"].is_object())
+        else {
             return invalid_params(id);
-        }
+        };
+        // Spec negotiation: echo a supported version, otherwise offer the latest.
+        let negotiated = VERSIONS
+            .iter()
+            .find(|v| **v == requested)
+            .unwrap_or(&VERSION);
         return rpc(
             id,
-            json!({"protocolVersion":VERSION,"capabilities":{"tools":{"listChanged":false}},
+            json!({"protocolVersion":negotiated,"capabilities":{"tools":{"listChanged":false}},
             "serverInfo":{"name":"infrastructure-mcp","version":"0.1.0"}}),
         );
     }
-    if version != Some(VERSION) {
+    if version.is_none() {
         return problem(400, "protocol_header_required");
     }
     match method {
@@ -325,6 +511,11 @@ pub fn handle(
             else {
                 return invalid_params(id);
             };
+            audit.tool = Some(if name == "get_system_status" {
+                "get_system_status"
+            } else {
+                "docker_discovery_summary"
+            });
             if params
                 .keys()
                 .any(|k| !matches!(k.as_str(), "name" | "arguments" | "_meta"))
@@ -425,6 +616,9 @@ mod tests {
                 docker_discovery_enabled: c["docker_discovery"] == true,
                 credentials_configured: c["credentials"] == true,
                 diagnostics_enabled: c["diagnostics"] == true,
+                service_tokens: &[],
+                authorization_server: None,
+                dcr_enabled: false,
             };
             let headers: Vec<_> = c["headers"]
                 .as_object()
@@ -440,10 +634,12 @@ mod tests {
             };
             let mut jwks_calls = 0;
             let mut discovery_calls = 0;
+            let mut limiter = FixedWindow::new(1000, 60, 16).unwrap();
             let r = handle(
                 &settings,
                 &req,
                 100000,
+                &mut limiter,
                 |url| {
                     jwks_calls += 1;
                     assert_eq!(
@@ -479,5 +675,418 @@ mod tests {
             );
             assert!(!actual.to_string().contains("fixture-secret"));
         }
+    }
+
+    fn fixture(name: &str) -> Value {
+        serde_json::from_str(match name {
+            "signed" => include_str!("../../../fixtures/migration/mcp-signed-tokens.json"),
+            _ => include_str!("../../../fixtures/migration/mcp-service-tokens.json"),
+        })
+        .unwrap()
+    }
+    fn svc_token(name: &str) -> String {
+        fixture("service")["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == name)
+            .unwrap()["token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+    const AUD: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const ALLOW: [&str; 1] = ["allowed-svc.access"];
+    fn access_settings<'a>(jwks: &'a Value) -> Settings<'a> {
+        Settings {
+            enabled: true,
+            mode: Mode::Access,
+            profile: Profile::ReadOnly,
+            resource: "https://resource.example/mcp",
+            issuer: "https://fixture.cloudflareaccess.com",
+            audience: AUD,
+            owner: "fixture@example.test",
+            jwks: Some(jwks),
+            remote_jwks: false,
+            docker_read_enabled: false,
+            docker_discovery_enabled: false,
+            credentials_configured: false,
+            diagnostics_enabled: false,
+            service_tokens: &ALLOW,
+            authorization_server: None,
+            dcr_enabled: false,
+        }
+    }
+    fn call(
+        s: &Settings<'_>,
+        limiter: &mut dyn RateLimiter,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+        now: u64,
+    ) -> Response {
+        let target = format!("https://resource.example{path}");
+        let req = Request {
+            method,
+            target: &target,
+            headers,
+            body: Some(body.as_bytes()),
+        };
+        handle(
+            s,
+            &req,
+            now,
+            limiter,
+            |_| panic!("no remote jwks"),
+            || panic!("discovery must stay disabled"),
+        )
+    }
+    fn rpc_headers<'a>(
+        auth_key: &'a str,
+        token: &'a str,
+        version: &'a str,
+    ) -> Vec<(&'a str, &'a str)> {
+        vec![
+            (auth_key, token),
+            ("content-type", "application/json"),
+            ("accept", "application/json, text/event-stream"),
+            ("mcp-protocol-version", version),
+        ]
+    }
+    const LIST: &str = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    const STATUS: &str =
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_system_status"}}"#;
+
+    #[test]
+    fn headless_service_token_is_read_only_and_audited() {
+        let f = fixture("service");
+        let jwks = json!({"keys":[f["jwk"]]});
+        let s = access_settings(&jwks);
+        let mut lim = FixedWindow::new(100, 60, 16).unwrap();
+        let ok = svc_token("service_ok");
+        let h = rpc_headers("cf-access-jwt-assertion", &ok, VERSION);
+        let r = call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+        assert_eq!(r.status, 200);
+        let tools = r.body.as_ref().unwrap()["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .clone();
+        assert_eq!(tools.len(), 2);
+        for t in &tools {
+            assert_eq!(t["annotations"]["readOnlyHint"], true);
+            assert_eq!(t["annotations"]["destructiveHint"], false);
+        }
+        assert_eq!(r.audit.client_id.as_deref(), Some("allowed-svc.access"));
+        assert_eq!(r.audit.client_kind, Some(ClientKind::AccessService));
+        assert_eq!(
+            (r.audit.route, r.audit.rpc_method, r.audit.outcome),
+            ("mcp", Some("tools/list"), "ok")
+        );
+        let r = call(&s, &mut lim, "POST", "/mcp", &h, STATUS, 100000);
+        assert_eq!(r.audit.tool, Some("get_system_status"));
+        let text = r.body.as_ref().unwrap()["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(text.contains("\"execution_enabled\":false"));
+        // Write/exec style tools do not exist for any client.
+        for name in ["run_command", "docker_exec", "write_file"] {
+            let body = format!(
+                r#"{{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{{"name":"{name}"}}}}"#
+            );
+            let r = call(&s, &mut lim, "POST", "/mcp", &h, &body, 100000);
+            assert_eq!(r.body.as_ref().unwrap()["error"]["code"], -32602, "{name}");
+            assert_eq!(r.audit.outcome, "rpc_error");
+            assert_eq!(r.audit.tool, None);
+        }
+        // Wrong aud, not allowlisted, ambiguous email+common_name: 401, unauthenticated audit.
+        for bad in [
+            "service_wrong_aud",
+            "service_not_allowlisted",
+            "service_with_email",
+            "service_long_lived",
+        ] {
+            let t = svc_token(bad);
+            let h = rpc_headers("cf-access-jwt-assertion", &t, VERSION);
+            let r = call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+            assert_eq!(r.status, 401, "{bad}");
+            assert_eq!(r.audit.client_id, None, "{bad}");
+            assert_eq!(r.audit.outcome, "unauthorized");
+            assert_eq!(r.audit.to_json()["client_kind"], "unauthenticated");
+        }
+        // A raw service-token secret header is never treated as identity.
+        let h = vec![
+            ("cf-access-client-id", "allowed-svc.access"),
+            ("cf-access-client-secret", "fixture-secret"),
+            ("content-type", "application/json"),
+            ("accept", "application/json, text/event-stream"),
+            ("mcp-protocol-version", VERSION),
+        ];
+        let r = call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+        assert_eq!(r.status, 401);
+        assert!(!format!("{:?}", r.audit).contains("fixture-secret"));
+        // Empty allowlist (the default) closes the headless path.
+        let closed = Settings {
+            service_tokens: &[],
+            ..access_settings(&jwks)
+        };
+        let h = rpc_headers("cf-access-jwt-assertion", &ok, VERSION);
+        assert_eq!(
+            call(&closed, &mut lim, "POST", "/mcp", &h, LIST, 100000).status,
+            401
+        );
+        // read_enabled=false keeps every client closed.
+        let off = Settings {
+            enabled: false,
+            ..access_settings(&jwks)
+        };
+        let r = call(&off, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+        assert_eq!((r.status, r.audit.outcome), (503, "not_configured"));
+        // Interactive owner session still works alongside service tokens.
+        let user = svc_token("user_client_claim");
+        let h = rpc_headers("cf-access-jwt-assertion", &user, VERSION);
+        let r = call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+        assert_eq!(r.status, 200);
+        assert_eq!(r.audit.client_id.as_deref(), Some("claude-code"));
+        assert_eq!(r.audit.client_kind, Some(ClientKind::AccessUser));
+    }
+
+    #[test]
+    fn rate_limit_is_per_client_with_retry_after_and_audit() {
+        let f = fixture("service");
+        let jwks = json!({"keys":[f["jwk"]]});
+        let s = access_settings(&jwks);
+        let mut lim = FixedWindow::new(2, 60, 16)
+            .unwrap()
+            .with_override("allowed-svc.access", 1)
+            .unwrap();
+        let svc = svc_token("service_ok");
+        let user = svc_token("user_ok");
+        let hs = rpc_headers("cf-access-jwt-assertion", &svc, VERSION);
+        let hu = rpc_headers("cf-access-jwt-assertion", &user, VERSION);
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hs, LIST, 100000).status,
+            200
+        );
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, LIST, 100001);
+        assert_eq!(r.status, 429);
+        assert_eq!(r.body, Some(json!({"error":"rate_limited"})));
+        assert_eq!(r.headers["retry-after"], "19"); // window 99960..100020
+        assert_eq!(r.audit.client_id.as_deref(), Some("allowed-svc.access"));
+        assert_eq!(r.audit.outcome, "rate_limited");
+        // The user client has its own budget (default 2).
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hu, LIST, 100001).status,
+            200
+        );
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hu, LIST, 100002).status,
+            200
+        );
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hu, LIST, 100003).status,
+            429
+        );
+        // Next window resets.
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hs, LIST, 100020).status,
+            200
+        );
+        // Unauthenticated requests never consume a client budget.
+        let mut tight = FixedWindow::new(1, 60, 1).unwrap();
+        let bad = svc_token("service_wrong_aud");
+        let hb = rpc_headers("cf-access-jwt-assertion", &bad, VERSION);
+        for _ in 0..3 {
+            assert_eq!(
+                call(&s, &mut tight, "POST", "/mcp", &hb, LIST, 100000).status,
+                401
+            );
+        }
+        assert_eq!(
+            call(&s, &mut tight, "POST", "/mcp", &hs, LIST, 100000).status,
+            200
+        );
+        // State is bounded: a full table denies new clients instead of evicting active ones.
+        assert_eq!(
+            call(&s, &mut tight, "POST", "/mcp", &hu, LIST, 100000).status,
+            429
+        );
+    }
+
+    #[test]
+    fn fixed_window_validation_and_eviction() {
+        assert!(FixedWindow::new(0, 60, 1).is_none());
+        assert!(FixedWindow::new(1, 0, 1).is_none());
+        assert!(FixedWindow::new(1, 3601, 1).is_none());
+        assert!(FixedWindow::new(1, 60, 0).is_none());
+        assert!(
+            FixedWindow::new(1, 60, 1)
+                .unwrap()
+                .with_override("bad id", 1)
+                .is_none()
+        );
+        assert!(
+            FixedWindow::new(1, 60, 1)
+                .unwrap()
+                .with_override("ok", 0)
+                .is_none()
+        );
+        let mut w = FixedWindow::new(1, 10, 1).unwrap();
+        assert_eq!(w.admit("a", 100), Ok(()));
+        assert_eq!(w.admit("b", 105), Err(5));
+        // Expired windows are evicted before denying.
+        assert_eq!(w.admit("b", 110), Ok(()));
+        assert_eq!(w.admit("b", 119), Err(1));
+    }
+
+    #[test]
+    fn multi_client_protocol_versions_and_oauth_audit() {
+        let signed = fixture("signed");
+        let jwks = json!({"keys":[signed["jwk"]]});
+        let s = Settings {
+            mode: Mode::OAuth,
+            issuer: "https://issuer.example/",
+            audience: "https://resource.example/mcp",
+            owner: "fixture-owner",
+            service_tokens: &[],
+            ..access_settings(&jwks)
+        };
+        let bearer = format!("Bearer {}", signed["oauth"].as_str().unwrap());
+        let mut lim = FixedWindow::new(100, 60, 16).unwrap();
+        for (requested, expected) in [
+            ("2025-11-25", "2025-11-25"),
+            ("2025-06-18", "2025-06-18"),
+            ("2025-03-26", "2025-03-26"),
+            ("2024-11-05", "2025-11-25"),
+        ] {
+            let h = rpc_headers("authorization", &bearer, VERSION);
+            let body = format!(
+                r#"{{"jsonrpc":"2.0","id":1,"method":"initialize","params":{{"protocolVersion":"{requested}","capabilities":{{}},"clientInfo":{{"name":"x","version":"1"}}}}}}"#
+            );
+            let r = call(&s, &mut lim, "POST", "/mcp", &h, &body, 100000);
+            assert_eq!(
+                r.body.as_ref().unwrap()["result"]["protocolVersion"],
+                expected
+            );
+            assert_eq!(r.audit.rpc_method, Some("initialize"));
+        }
+        for v in ["2025-06-18", "2025-03-26"] {
+            let h = rpc_headers("authorization", &bearer, v);
+            let r = call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000);
+            assert_eq!(r.status, 200, "{v}");
+            assert_eq!(r.audit.client_id.as_deref(), Some("fixture-client"));
+            assert_eq!(r.audit.client_kind, Some(ClientKind::OAuth));
+        }
+        let h = rpc_headers("authorization", &bearer, "2024-11-05");
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &h, LIST, 100000).status,
+            400
+        );
+        // Audit never contains the bearer token or its parts.
+        let r = call(
+            &s,
+            &mut lim,
+            "POST",
+            "/mcp",
+            &rpc_headers("authorization", &bearer, VERSION),
+            STATUS,
+            100000,
+        );
+        let audit = r.audit.to_json().to_string();
+        for part in signed["oauth"].as_str().unwrap().split('.') {
+            assert!(!audit.contains(part));
+        }
+        // Service tokens are rejected in OAuth mode configuration.
+        let mixed = Settings {
+            service_tokens: &ALLOW,
+            ..s
+        };
+        assert_eq!(
+            call(&mixed, &mut lim, "POST", "/mcp", &h, LIST, 100000).status,
+            503
+        );
+    }
+
+    #[test]
+    fn oauth_discovery_metadata_for_generic_clients() {
+        let signed = fixture("signed");
+        let jwks = json!({"keys":[signed["jwk"]]});
+        let base = Settings {
+            mode: Mode::OAuth,
+            issuer: "https://resource.example",
+            audience: "https://resource.example/mcp",
+            owner: "fixture-owner",
+            service_tokens: &[],
+            ..access_settings(&jwks)
+        };
+        let mut lim = FixedWindow::new(100, 60, 16).unwrap();
+        for path in [META, META_ROOT] {
+            let r = call(&base, &mut lim, "GET", path, &[], "", 100000);
+            assert_eq!(r.status, 200, "{path}");
+            assert_eq!(
+                r.body.as_ref().unwrap()["resource"],
+                "https://resource.example/mcp"
+            );
+            assert_eq!(r.audit.route, "metadata");
+        }
+        // No AS metadata unless a same-origin authorization server is configured.
+        assert_eq!(
+            call(&base, &mut lim, "GET", AS_META, &[], "", 100000).status,
+            404
+        );
+        let a = AuthServer {
+            issuer: "https://resource.example",
+            authorization_endpoint: "https://resource.example/authorize",
+            token_endpoint: "https://resource.example/token",
+            registration_endpoint: Some("https://resource.example/register"),
+        };
+        let with_as = Settings {
+            authorization_server: Some(&a),
+            dcr_enabled: true,
+            ..base
+        };
+        let r = call(&with_as, &mut lim, "GET", AS_META, &[], "", 100000);
+        assert_eq!(r.status, 200);
+        let m = r.body.unwrap();
+        assert_eq!(m["code_challenge_methods_supported"], json!(["S256"]));
+        assert_eq!(
+            m["registration_endpoint"],
+            "https://resource.example/register"
+        );
+        // Cross-origin AS or DCR without an AS is a configuration error.
+        let other = AuthServer {
+            issuer: "https://other.example",
+            ..a
+        };
+        let bad = Settings {
+            authorization_server: Some(&other),
+            issuer: "https://other.example",
+            ..with_as
+        };
+        assert_eq!(
+            call(&bad, &mut lim, "GET", AS_META, &[], "", 100000).status,
+            503
+        );
+        let bad = Settings {
+            authorization_server: None,
+            ..with_as
+        };
+        assert_eq!(
+            call(&bad, &mut lim, "GET", META, &[], "", 100000).status,
+            503
+        );
+        // Access mode cannot host an AS (Access is the authorization server).
+        let bad = Settings {
+            mode: Mode::Access,
+            issuer: "https://fixture.cloudflareaccess.com",
+            audience: AUD,
+            owner: "fixture@example.test",
+            ..with_as
+        };
+        assert_eq!(
+            call(&bad, &mut lim, "GET", META, &[], "", 100000).status,
+            503
+        );
     }
 }

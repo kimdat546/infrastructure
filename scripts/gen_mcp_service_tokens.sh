@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Generates fixtures/migration/mcp-service-tokens.json: synthetic Cloudflare
+# Access assertions signed by a throwaway RSA key that is deleted on exit.
+# Only the public JWK and signed synthetic tokens are written. Each run creates
+# a new key, so expected results never come from the Rust code under test.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+openssl genrsa -out "$tmp/k.pem" 2048 2>/dev/null
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+hex2b64url() { xxd -r -p | b64url; }
+n=$(openssl rsa -in "$tmp/k.pem" -noout -modulus | cut -d= -f2 | hex2b64url)
+sign() { # $1 header json, $2 payload json
+  local h p s
+  h=$(printf '%s' "$1" | b64url)
+  p=$(printf '%s' "$2" | b64url)
+  s=$(printf '%s.%s' "$h" "$p" | openssl dgst -sha256 -sign "$tmp/k.pem" | b64url)
+  printf '%s.%s.%s' "$h" "$p" "$s"
+}
+H='{"alg":"RS256","typ":"JWT","kid":"svc-fixture-key"}'
+ISS='"iss":"https://fixture.cloudflareaccess.com"'
+A=$(printf 'a%.0s' $(seq 64)); B=$(printf 'b%.0s' $(seq 64))
+T='"iat":99990,"nbf":99990,"exp":100300'
+case_line() { # name accepted kind client payload
+  printf '    {"name":"%s","accepted":%s,"kind":"%s","client_id":%s,"token":"%s"}' \
+    "$1" "$2" "$3" "$4" "$(sign "$H" "$5")"
+}
+{
+  printf '{\n  "source": "scripts/gen_mcp_service_tokens.sh (throwaway key, deleted)",\n'
+  printf '  "service_allowlist": ["allowed-svc.access"],\n  "owner": "fixture@example.test",\n'
+  printf '  "jwk": {"kty":"RSA","n":"%s","e":"AQAB","kid":"svc-fixture-key","alg":"RS256","use":"sig"},\n' "$n"
+  printf '  "cases": [\n'
+  case_line service_ok true service '"allowed-svc.access"' "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_not_allowlisted false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"other-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_wrong_aud false none null "{$ISS,\"aud\":[\"$B\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_aud_string false none null "{$ISS,\"aud\":\"$A\",\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_wrong_issuer false none null "{\"iss\":\"https://other.cloudflareaccess.com\",\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_with_email false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"email\":\"fixture@example.test\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_org_type false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"org\",$T}"; printf ',\n'
+  case_line service_long_lived false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",\"iat\":99990,\"nbf\":99990,\"exp\":186400}"; printf ',\n'
+  case_line service_expired false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",\"iat\":99000,\"nbf\":99000,\"exp\":99900}"; printf ',\n'
+  case_line service_empty_cn false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line user_ok true user null "{$ISS,\"aud\":[\"$A\"],\"email\":\"fixture@example.test\",\"sub\":\"user-id\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line user_client_claim true user '"claude-code"' "{$ISS,\"aud\":[\"$A\"],\"email\":\"fixture@example.test\",\"sub\":\"user-id\",\"client_id\":\"claude-code\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line user_wrong_email false none null "{$ISS,\"aud\":[\"$A\"],\"email\":\"other@example.test\",\"sub\":\"user-id\",\"type\":\"app\",$T}"
+  printf '\n  ]\n}\n'
+} > fixtures/migration/mcp-service-tokens.json
+printf '%s\n' 'wrote fixtures/migration/mcp-service-tokens.json'

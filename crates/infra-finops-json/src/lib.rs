@@ -408,4 +408,7 @@ pub mod mcp_policy;
 pub mod mcp_auth;
 
 #[cfg(not(target_arch = "wasm32"))]
+pub mod mcp_clients;
+
+#[cfg(not(target_arch = "wasm32"))]
 pub mod mcp_protocol;
