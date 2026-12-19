@@ -245,12 +245,19 @@ impl Clock for FakeClock {
     }
 }
 
+// Only the simulated API exercises a future enabled lifecycle.
+fn simulated_job(name: &str) -> Job {
+    let mut job = policy::load(POLICY, name).unwrap();
+    job.execution_enabled = true;
+    job
+}
+
 fn core_job() -> Job {
-    policy::load(POLICY, "m3-core-test").unwrap()
+    simulated_job("m3-core-test")
 }
 
 fn job() -> Job {
-    policy::load(POLICY, "m3-probe").unwrap()
+    simulated_job("m3-probe")
 }
 
 struct Harness {
@@ -286,6 +293,27 @@ impl Harness {
         let job = job();
         self.engine()
             .dispatch(&job, "main", inputs, Some(5), cid, true)
+    }
+}
+
+#[test]
+fn paused_policy_refuses_both_tasks_even_with_private_logs() {
+    for name in ["m3-probe", "m3-core-test"] {
+        let task = policy::load(POLICY, name).unwrap();
+        let mut h = Harness::new("paused");
+        assert_eq!(
+            h.engine().dispatch(&task, "main", &[], None, CID, true),
+            Err(JobError::Denied("workflow execution paused"))
+        );
+        assert!(h.fake.log.is_empty());
+        assert!(h.journal.list().unwrap().is_empty());
+        assert!(
+            task.check_request("main", &[("execution_enabled".into(), "true".into())])
+                .is_err()
+        );
+        let mut policy: Value = serde_json::from_slice(POLICY).unwrap();
+        policy["jobs"][name]["execution_enabled"] = true.into();
+        assert!(policy::load(&serde_json::to_vec(&policy).unwrap(), name).is_err());
     }
 }
 
@@ -371,6 +399,138 @@ fn deadline_cancels_only_our_run() {
         "/repos/kimdat546/infrastructure/actions/runs/77/cancel"
     );
     assert_eq!(h.fake.posts().len(), 2);
+}
+
+#[test]
+fn deadline_race_preserves_timeout_when_run_finishes_before_cancel() {
+    let mut h = Harness::new("deadline-race");
+    let task = core_job();
+    let pending = h
+        .engine()
+        .dispatch(&task, "main", &[], Some(1), CID, false)
+        .unwrap();
+    h.clock.0 = pending.deadline_unix;
+    // The first poll finds a live run at the deadline. The pre-cancel
+    // identity check returns a terminal run, before any cancel POST.
+    h.fake.statuses = VecDeque::from([("in_progress", None), ("completed", Some("success"))]);
+    let done = h.engine().status(&task, CID, true).unwrap();
+    assert_eq!(done.state, State::Completed);
+    assert_eq!(done.conclusion.as_deref(), Some("success"));
+    assert_eq!(done.jobs_verified, Some(true));
+    assert!(!done.cancel_requested);
+    assert_eq!(h.fake.posts().len(), 1);
+    assert_eq!(exit_code(&done), 4);
+    assert!(done.timed_out);
+    assert_eq!(h.journal.load(CID).unwrap(), done);
+}
+
+#[test]
+fn deadline_survives_failed_account_or_attempt_check_and_restart() {
+    for mode in ["account", "attempt"] {
+        let mut h = Harness::new("deadline-restart");
+        let pending = h
+            .engine()
+            .dispatch(&job(), "main", &[], None, CID, false)
+            .unwrap();
+        h.clock.0 = pending.deadline_unix + 1;
+        if mode == "account" {
+            h.fake.unavailable = "/user";
+        } else {
+            h.fake.drift_after = 1;
+        }
+        let stopped = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!(stopped.state, State::Unresolved);
+        assert!(!stopped.cancel_requested);
+        h.journal = Journal::open(&h._dir.0).unwrap();
+        assert!(h.journal.load(CID).unwrap().timed_out);
+        assert!(matches!(
+            h.dispatch(&[], "m3-0000000000000000"),
+            Err(JobError::Busy(_))
+        ));
+        h.fake.unavailable = "never";
+        h.fake.drift_after = usize::MAX;
+        h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+        let done = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert_eq!(exit_code(&done), 4);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn deadline_is_durable_before_the_next_api_request() {
+    let mut h = Harness::new("deadline-crash");
+    let pending = h
+        .engine()
+        .dispatch(&job(), "main", &[], None, CID, false)
+        .unwrap();
+    h.clock.0 = pending.deadline_unix;
+    h.fake.edit = |path, _| {
+        if path == "/user" {
+            panic!("simulate interruption before account response");
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        h.engine().status(&job(), CID, true)
+    }));
+    assert!(result.is_err());
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    let persisted = h.journal.load(CID).unwrap();
+    assert!(persisted.timed_out && !persisted.cancel_requested);
+    assert_eq!(exit_code(&persisted), 4);
+    h.fake.edit = |_, _| {};
+    h.clock.0 -= 10;
+    h.fake.statuses = VecDeque::from([("in_progress", None)]);
+    let done = h.engine().status(&job(), CID, true).unwrap();
+    assert!(done.timed_out && done.cancel_requested);
+    assert_eq!(done.conclusion.as_deref(), Some("cancelled"));
+    assert_eq!(exit_code(&done), 4);
+    assert_eq!(h.fake.posts().len(), 2);
+    assert!(h.fake.posts()[1].ends_with("/77/cancel"));
+}
+
+#[test]
+fn deadline_single_poll_records_timeout_without_cancelling() {
+    let mut h = Harness::new("deadline-single");
+    let pending = h
+        .engine()
+        .dispatch(&job(), "main", &[], None, CID, false)
+        .unwrap();
+    h.fake.statuses = VecDeque::from([("in_progress", None)]);
+    h.clock.0 = pending.deadline_unix - 1;
+    let before = h.engine().status(&job(), CID, false).unwrap();
+    assert!(!before.timed_out);
+    // Status itself hasn't changed, so the deadline alone must cause a save.
+    h.clock.0 = pending.deadline_unix;
+    let active = h.engine().status(&job(), CID, false).unwrap();
+    assert!(active.timed_out && !active.cancel_requested);
+    assert!(h.journal.load(CID).unwrap().timed_out);
+    h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+    assert_eq!(
+        exit_code(&h.engine().status(&job(), CID, false).unwrap()),
+        4
+    );
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn provider_timeout_survives_interrupted_evidence_read() {
+    let mut h = Harness::new("provider-timeout");
+    h.fake.statuses = VecDeque::from([("completed", Some("timed_out"))]);
+    h.fake.edit = |path, _| {
+        if path.starts_with("/actions/runs/77/attempts/1/jobs?") {
+            panic!("interrupted terminal verification");
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.dispatch(&[], CID)));
+    assert!(result.is_err());
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    assert!(h.journal.load(CID).unwrap().timed_out);
+    h.fake.edit = |_, _| {};
+    let done = h.engine().status(&job(), CID, true).unwrap();
+    assert_eq!(done.state, State::Completed);
+    assert_eq!(exit_code(&done), 4);
+    assert_eq!(h.fake.posts().len(), 1);
 }
 
 #[test]
@@ -844,9 +1004,54 @@ fn missing_evidence_recovers_only_on_fresh_verified_reads() {
 }
 
 #[test]
+fn skipped_workflow_or_job_is_never_a_success_receipt() {
+    for task in [job(), core_job()] {
+        for scope in ["workflow", "job"] {
+            let mut h = Harness::new("skipped");
+            if scope == "workflow" {
+                h.fake.statuses = VecDeque::from([("completed", Some("skipped"))]);
+            } else {
+                // An aggregate success can hide a skipped job with no runner.
+                h.fake.edit = |path, body| {
+                    if path.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                        body["jobs"][0]["conclusion"] = "skipped".into();
+                        body["jobs"][0]["labels"] = json!([]);
+                        body["jobs"][0]["steps"] = json!([]);
+                    }
+                };
+            }
+            let rec = h
+                .engine()
+                .dispatch(&task, "main", &[], None, CID, true)
+                .unwrap();
+            assert_eq!(rec.state, State::Unresolved);
+            assert_eq!(rec.jobs_verified, Some(false));
+            assert!(rec.detail.as_deref().unwrap().contains("skipped"));
+            assert_eq!(exit_code(&rec), 3);
+            assert_eq!(h.journal.load(CID).unwrap(), rec);
+            assert!(matches!(
+                h.dispatch(&[], "m3-0000000000000000"),
+                Err(JobError::Busy(_))
+            ));
+            assert_eq!(h.fake.posts().len(), 1);
+        }
+    }
+}
+
+#[test]
 fn incomplete_job_artifacts_or_charge_never_report_success() {
     type Edit = fn(&str, &mut Value);
-    let cases: [Edit; 8] = [
+    let cases: [Edit; 10] = [
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                *v = json!({"total_count":0, "jobs":[]})
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["steps"][1]["conclusion"] = "skipped".into()
+            }
+        },
         |p, v| {
             if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
                 v["total_count"] = 2.into()

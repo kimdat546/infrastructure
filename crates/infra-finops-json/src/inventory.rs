@@ -18,11 +18,11 @@ const RELEASE_WORKFLOW_SHA256: &str =
 // ci.yml requires updating this digest; unknown workflows stay rejected.
 pub(crate) const CI_WORKFLOW_SHA256: &str =
     "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
-// Bounded M3 probe and pinned infra-core unit tests (workflow_dispatch only, permissions {}).
+// Paused M3 probe and pinned infra-core unit tests (workflow_dispatch only, permissions {}).
 // Must equal workflow_sha256 in policies/jobs.json; editing either needs both.
 const M3_PROBE_WORKFLOW: &str = "m3-probe.yml";
 pub(crate) const M3_PROBE_WORKFLOW_SHA256: &str =
-    "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14";
+    "c24d062c5daac7d76e6f7dd71a2f46d1fe672a89f325116ca198725154ed9099";
 const FILES: [&str; 8] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -416,6 +416,32 @@ mod tests {
     }
 
     #[test]
+    fn m3_both_tasks_are_blocked_before_runner_allocation() {
+        let text = std::str::from_utf8(PROBE_BYTES).unwrap();
+        // Both tasks share the only job. Check its entire condition, so
+        // neither an extra job nor an input-dependent OR can bypass it.
+        let jobs = text.split_once("\njobs:\n").unwrap().1;
+        let keys: Vec<_> = jobs
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with("    "))
+            .collect();
+        assert_eq!(keys, ["  probe:"]);
+        let (guard, _) = jobs.split_once("\n    name:").unwrap();
+        assert_eq!(
+            guard,
+            "  probe:
+    if: >-
+      false &&
+      github.repository_id == '1500336467' && github.actor_id == '71895607' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.sha == inputs.expected_sha && github.event.repository.visibility == 'public'"
+        );
+        assert_eq!(jobs.matches("\n    if:").count(), 1);
+        assert_eq!(jobs.matches("\n    runs-on:").count(), 1);
+        assert!(text.contains("        options: [probe, core-test]\n"));
+    }
+
+    #[test]
     fn m3_probe_is_pinned_harmless_and_matches_job_policy() {
         assert_eq!(
             format!("{:x}", Sha256::digest(PROBE_BYTES)),
@@ -432,12 +458,6 @@ mod tests {
         );
         let text = std::str::from_utf8(PROBE_BYTES).unwrap();
         for guard in [
-            "github.ref == 'refs/heads/main'",
-            "github.run_attempt == '1'",
-            "github.sha == inputs.expected_sha",
-            "github.event.repository.visibility == 'public'",
-            "github.actor_id == '71895607'",
-            "github.repository_id == '1500336467'",
             "runs-on: ubuntu-24.04",
             "rustc --edition=2024 --test lib.rs -o core-tests",
             "timeout 60s env -i ./core-tests --test-threads=1",

@@ -30,6 +30,7 @@ pub struct Job {
     pub inputs: BTreeMap<String, InputSpec>,
     pub expected_jobs: Vec<String>,
     pub require_public_repo: bool,
+    pub execution_enabled: bool,
     pub max_minutes: u64,
     pub task: String,
 }
@@ -110,6 +111,10 @@ pub fn load(bytes: &[u8], name: &str) -> Result<Job, &'static str> {
         return Err("unsupported job policy version");
     }
     for (job_name, job) in &mut file.jobs {
+        // Enabling execution requires a reviewed change to the workflow and CLI.
+        if job.execution_enabled {
+            return Err("workflow execution must stay paused");
+        }
         job.name = job_name.clone();
         job.validate()?;
     }

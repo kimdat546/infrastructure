@@ -144,6 +144,7 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
                 json!({"status": "ok", "records": records.iter().map(|r| json!({
                     "cid": r.cid, "job": r.job, "state": r.state, "ref": r.ref_name,
                     "run_id": r.run_id, "conclusion": r.conclusion, "created_at": r.created_at,
+                    "jobs_verified": r.jobs_verified, "timed_out": r.timed_out, "exit": exit_code(r),
                 })).collect::<Vec<_>>()}),
                 0,
             ),
@@ -200,6 +201,9 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
             Err(e) => return failure(&e.code()),
         };
         let mut blockers = vec![];
+        if !job.execution_enabled {
+            blockers.push("workflow_execution_paused");
+        }
         if !evidence.reviewed {
             blockers.push("workflow_digest_mismatch");
         }

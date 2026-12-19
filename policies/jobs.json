@@ -1,11 +1,11 @@
 {
   "version": 2,
-  "description": "Only these main jobs share the reviewed dispatch workflow. Public Actions logs block launch under ROADMAP.",
+  "description": "Both main-only tasks, including the original probe, are paused until logs are private and the workflow can verify an exclusive reservation.",
   "jobs": {
     "m3-probe": {
       "repo": "kimdat546/infrastructure",
       "workflow": ".github/workflows/m3-probe.yml",
-      "workflow_sha256": "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14",
+      "workflow_sha256": "c24d062c5daac7d76e6f7dd71a2f46d1fe672a89f325116ca198725154ed9099",
       "allowed_refs": [
         "main"
       ],
@@ -20,13 +20,14 @@
         "probe"
       ],
       "require_public_repo": true,
+      "execution_enabled": false,
       "max_minutes": 5,
       "task": "probe"
     },
     "m3-core-test": {
       "repo": "kimdat546/infrastructure",
       "workflow": ".github/workflows/m3-probe.yml",
-      "workflow_sha256": "400205bbae0c1bea519331394e4a371cac04730f248e3da6ff58b089e8943d14",
+      "workflow_sha256": "c24d062c5daac7d76e6f7dd71a2f46d1fe672a89f325116ca198725154ed9099",
       "allowed_refs": [
         "main"
       ],
@@ -36,6 +37,7 @@
         "core-test"
       ],
       "require_public_repo": true,
+      "execution_enabled": false,
       "max_minutes": 5,
       "task": "core-test"
     }

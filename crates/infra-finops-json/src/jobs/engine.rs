@@ -99,6 +99,9 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         let mut inputs = job
             .check_request(ref_name, inputs)
             .map_err(JobError::Denied)?;
+        if !job.execution_enabled {
+            return Err(JobError::Denied("workflow execution paused"));
+        }
         let minutes = timeout_minutes.unwrap_or(job.max_minutes);
         if minutes == 0 || minutes > job.max_minutes {
             return Err(JobError::Denied("timeout outside reviewed bound"));
@@ -270,9 +273,15 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         rec.jobs_verified = Some(false);
         rec.artifacts_verified = false;
         rec.quota["observed_billable_ms"] = Value::Null;
+        if rec.conclusion.as_deref() == Some("skipped") {
+            return Err("workflow skipped, no verified execution");
+        }
         let jobs = self
             .get_json(&format!("{path}/attempts/1/jobs?per_page=2"))
             .map_err(|_| "job evidence unavailable")?;
+        if jobs["total_count"] == 0 {
+            return Err("no job execution reported");
+        }
         let j = &jobs["jobs"][0];
         let jid = j["id"]
             .as_u64()
@@ -286,11 +295,18 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
             || j["head_branch"] != "main"
             || j["status"] != "completed"
             || j["name"] != job.task
-            || j["labels"] != json!(["ubuntu-24.04"])
-            || j["conclusion"].as_str() != rec.conclusion.as_deref()
             || rec.job_id.is_some_and(|prior| prior != jid)
         {
-            return Err("job identity or result mismatch");
+            return Err("job identity mismatch");
+        }
+        // A workflow-level success does not prove its guarded job ran.
+        if j["conclusion"] == "skipped" {
+            return Err("job skipped, no verified execution");
+        }
+        if j["labels"] != json!(["ubuntu-24.04"])
+            || j["conclusion"].as_str() != rec.conclusion.as_deref()
+        {
+            return Err("job runner or result mismatch");
         }
         if j["conclusion"] == "success" {
             let steps = j["steps"].as_array().ok_or("missing step evidence")?;
@@ -342,6 +358,29 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
             return Err("terminal result changed");
         }
         Ok(())
+    }
+
+    fn finish(
+        &mut self,
+        job: &Job,
+        lock: &LockGuard,
+        mut rec: Record,
+        id: u64,
+        run: &Value,
+    ) -> Result<Record, JobError> {
+        rec.run_status = Some("completed".into());
+        rec.conclusion = run["conclusion"].as_str().map(String::from);
+        if run["conclusion"] == "timed_out" && !rec.timed_out {
+            rec.timed_out = true;
+            rec.note("provider reported timeout", self.stamp());
+            self.journal.save(lock, &rec)?;
+        }
+        match self.verify_terminal(job, &mut rec, id) {
+            Ok(()) => rec.transition(State::Completed, "terminal evidence verified", self.stamp()),
+            Err(reason) => rec.transition(State::Unresolved, reason, self.stamp()),
+        }
+        self.journal.save(lock, &rec)?;
+        Ok(rec)
     }
 
     fn request_cancel(
@@ -432,28 +471,30 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
                     return Ok(rec);
                 }
             };
-            let changed =
-                rec.run_status.as_deref() != run["status"].as_str() || rec.state != State::Running;
             rec.run_attempt = Some(1);
-            rec.run_status = run["status"].as_str().map(String::from);
-            rec.conclusion = run["conclusion"].as_str().map(String::from);
             if run["status"] == "completed" {
-                rec.timed_out |= run["conclusion"] == "timed_out";
-                match self.verify_terminal(job, &mut rec, id) {
-                    Ok(()) => {
-                        rec.transition(State::Completed, "terminal evidence verified", self.stamp())
-                    }
-                    Err(reason) => rec.transition(State::Unresolved, reason, self.stamp()),
-                }
-                self.journal.save(&lock, &rec)?;
-                return Ok(rec);
+                return self.finish(job, &lock, rec, id, &run);
             }
-            let now = self.clock.now();
-            if changed {
-                rec.transition(State::Running, "active run verified", self.stamp());
+
+            // Once a verified run is still active at the deadline, persist
+            // that fact before any more I/O with GitHub, even on a single poll.
+            let expired = !rec.timed_out && self.clock.now() >= rec.deadline_unix;
+            if expired
+                || rec.state != State::Running
+                || rec.run_status.as_deref() != run["status"].as_str()
+            {
+                rec.run_status = run["status"].as_str().map(String::from);
+                rec.conclusion = None;
+                rec.timed_out |= expired;
+                let detail = if expired {
+                    "deadline reached with active run"
+                } else {
+                    "active run verified"
+                };
+                rec.transition(State::Running, detail, self.stamp());
                 self.journal.save(&lock, &rec)?;
             }
-            if !rec.cancel_requested && (cancel || (watch && now >= rec.deadline_unix)) {
+            if !rec.cancel_requested && (cancel || (watch && rec.timed_out)) {
                 let account = self.get_json("/user");
                 if !account.is_ok_and(|a| a["id"] == OWNER && a["login"] == "kimdat546") {
                     rec.transition(
@@ -467,7 +508,9 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
                 // A restarted CLI may have different credentials. Re-read the
                 // attempt after that check and before committing the cancel.
                 match self.owned_run(&rec, id) {
-                    Ok(current) if current["status"] == "completed" => continue,
+                    Ok(current) if current["status"] == "completed" => {
+                        return self.finish(job, &lock, rec, id, &current);
+                    }
                     Ok(_) => {}
                     Err(reason) => {
                         rec.transition(State::Unresolved, reason, self.stamp());
@@ -475,7 +518,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
                         return Ok(rec);
                     }
                 }
-                rec.timed_out = self.clock.now() >= rec.deadline_unix;
+                rec.timed_out |= self.clock.now() >= rec.deadline_unix;
                 self.request_cancel(&lock, &mut rec, id)?;
             }
             cancel = false;

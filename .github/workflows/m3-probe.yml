@@ -26,9 +26,12 @@ permissions: {}
 concurrency:
   group: m3-probe
   cancel-in-progress: false
+# Pause both tasks before runner allocation. Public logs and the lack of
+# a verifiable reservation cannot be fixed by any dispatch input.
 jobs:
   probe:
     if: >-
+      false &&
       github.repository_id == '1500336467' && github.actor_id == '71895607' &&
       github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
       github.sha == inputs.expected_sha && github.event.repository.visibility == 'public'
