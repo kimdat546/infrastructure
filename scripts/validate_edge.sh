@@ -38,3 +38,4 @@ cargo build --locked --offline -p infra-edge --bin prepare-observation
 tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \
   --outDir target/sync apps/edge/sync/refresh.ts apps/edge/sync/operator.ts
 node --test apps/edge/sync/refresh.test.ts apps/edge/sync/operator.test.ts
+node --test apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts
