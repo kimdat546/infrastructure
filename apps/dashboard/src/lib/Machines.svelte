@@ -1,6 +1,6 @@
 <script lang="ts">
   import {onMount} from 'svelte';
-  import {hosts,parseSample,type Sample} from './machine';
+  import {hosts,parseSample,reading,type Reading,type Sample} from './machine';
   import {devices,extra} from './operations';
   const names={vps:'VPS','thinkpad-e480':'ThinkPad E480',mac:'Mac',lab:'Local test'};
   let remote=$state<Sample[]>([]);
@@ -18,6 +18,21 @@
     return [
       {name:'CPU',pct:s.cpu_bp===null?null:s.cpu_bp/100,value:'Sampled utilization'},
       capacity('Memory',s.memory_bytes),capacity('Root disk',s.root_bytes)
+    ];
+  };
+  // Schema 2 overload signals; schema 1 samples show Unknown. Pressure uses the 60-second window.
+  const pct=(bp:number)=>fmt(bp/100)+'%';
+  const overload=(r:Reading)=>{
+    const p=r.psi_bp;
+    const psi=p&&[p.cpu&&'CPU '+pct(p.cpu[1]),p.memory&&'memory '+pct(p.memory[1]),p.io&&'IO '+pct(p.io[1])].filter(Boolean).join(' · ');
+    const heat=r.thermal??(r.temp_dc===null?null:fmt(r.temp_dc/10)+' °C');
+    return [
+      {name:'Load',value:r.load_x100?r.load_x100.map(n=>(n/100).toFixed(2)).join(' / '):'Unknown',warn:false},
+      {name:'Swap',value:r.swap_bytes?bytes(r.swap_bytes[0])+' of '+bytes(r.swap_bytes[1]):'Unknown',warn:false},
+      {name:'Pressure',value:r.mem_pressure?'Memory '+r.mem_pressure:psi||'Unknown',
+        warn:r.mem_pressure==='warn'||r.mem_pressure==='critical'||(p?.memory?.[1]??0)>=1000},
+      {name:'Thermal',value:(heat??'Unknown')+(r.cpu_limit_pct!==null&&r.cpu_limit_pct<100?' · CPU limited to '+r.cpu_limit_pct+'%':''),
+        warn:r.thermal==='serious'||r.thermal==='critical'||(r.cpu_limit_pct??100)<100}
     ];
   };
   async function openFile(event:Event){
@@ -69,6 +84,9 @@
           {/each}
           <p>Uptime · {sample.uptime_s===null?'Unknown':Math.floor(sample.uptime_s/86400)+'d '+Math.floor(sample.uptime_s%86400/3600)+'h '+Math.floor(sample.uptime_s%3600/60)+'m'}</p>
           <p>Network · {sample.network_bps?bytes(sample.network_bps[0])+'/s in · '+bytes(sample.network_bps[1])+'/s out':'Unknown'}</p>
+          {#each overload(reading(sample)) as signal}
+            <p class:warn={signal.warn}>{signal.name} · {signal.value}</p>
+          {/each}
           {#if file}<button onclick={()=>local=local.filter(x=>x.node!==id)}>Remove preview</button>{/if}
         {:else}
           <p class="muted">No sample received</p>

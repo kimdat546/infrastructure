@@ -1,0 +1,2 @@
+some avg10=42.10 avg60=30.01 avg300=15.00 total=98765432
+full avg10=10.50 avg60=7.00 avg300=3.25 total=1234567

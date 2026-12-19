@@ -87,7 +87,7 @@ export async function supplemental(path:string,env:Env,ctx?:WaitUntil){
   }
   if(path==='/api/v1/machines'){
     if(!env.MACHINES)return json(null);
-    const rows=await env.MACHINES.prepare('SELECT node, observed, payload FROM latest_samples ORDER BY node LIMIT 4').all();
+    const rows=await env.MACHINES.prepare('SELECT node, observed, payload FROM machine_status ORDER BY node LIMIT 4').all();
     return json(devices(rows.results.map(r=>{
       if(typeof r.payload!=='string'||r.payload.length>1024)throw Error();
       const x=JSON.parse(r.payload);
@@ -105,25 +105,35 @@ export async function supplemental(path:string,env:Env,ctx?:WaitUntil){
   return json(observations([[live.inventory[0],live.inventory[19],live.inventory[20]]],now));
 }
 
-// Read-only hourly averages for the last seven days, every node, from sample_history.
+// Read-only hourly aggregates for the last seven days, every node, from machine_metrics.
 // At most 3 nodes x 169 hours; reads about 288 rows per node per day of window.
+// Averages describe sustained load; worst-of-hour values (max temperature, pressure level and
+// thermal state, min CPU speed limit) keep short overloads visible. Schema 1 rows give null.
 export const historyHours=7*24;
+const avg=(expr:string,name:string)=>`CAST(round(avg(${expr})) AS INTEGER) AS ${name},`;
 const historySql='SELECT node,observed/3600*3600 AS hour,count(*) AS samples,'+
-  'CAST(round(avg(cpu_bp)) AS INTEGER) AS cpu_bp,'+
-  'CAST(round(avg(memory_total-memory_available)) AS INTEGER) AS memory_used,'+
-  'CAST(round(avg(memory_total)) AS INTEGER) AS memory_total,'+
-  'CAST(round(avg(root_total-root_available)) AS INTEGER) AS root_used,'+
-  'CAST(round(avg(root_total)) AS INTEGER) AS root_total,'+
-  'CAST(round(avg(rx_bps)) AS INTEGER) AS rx_bps,CAST(round(avg(tx_bps)) AS INTEGER) AS tx_bps '+
-  'FROM sample_history WHERE observed>=? GROUP BY node,hour ORDER BY node,hour LIMIT 600';
-const historyFields=['cpu_bp','memory_used','memory_total','root_used','root_total','rx_bps','tx_bps'] as const;
+  avg('cpu_bp','cpu_bp')+avg('memory_total-memory_available','memory_used')+avg('memory_total','memory_total')+
+  avg('root_total-root_available','root_used')+avg('root_total','root_total')+avg('rx_bps','rx_bps')+avg('tx_bps','tx_bps')+
+  avg('load1_x100','load1_x100')+avg('swap_used','swap_used')+avg('swap_total','swap_total')+
+  avg('psi_cpu_bp','psi_cpu_bp')+avg('psi_memory_bp','psi_memory_bp')+avg('psi_memory_full_bp','psi_memory_full_bp')+
+  avg('psi_io_bp','psi_io_bp')+
+  'max(temp_dc) AS temp_dc_max,max(mem_pressure) AS mem_pressure_max,max(thermal) AS thermal_max,min(cpu_limit_pct) AS cpu_limit_min '+
+  'FROM machine_metrics WHERE observed>=? GROUP BY node,hour ORDER BY node,hour LIMIT 600';
+const historyFields=['cpu_bp','memory_used','memory_total','root_used','root_total','rx_bps','tx_bps',
+  'load1_x100','swap_used','swap_total','psi_cpu_bp','psi_memory_bp','psi_memory_full_bp','psi_io_bp',
+  'temp_dc_max','mem_pressure_max','thermal_max','cpu_limit_min'] as const;
+const historyLimits:Partial<Record<typeof historyFields[number],[number,number]>>={temp_dc_max:[-400,1500],
+  mem_pressure_max:[0,2],thermal_max:[0,3],cpu_limit_min:[0,100]};
 export async function machineHistory(db:QueryDB,now:number){
   const since=now-now%3600-historyHours*3600;
   const rows=await db.prepare(historySql).bind(since).all();
   return rows.results.map(r=>{
     if(!hosts.includes(r.node as never)||!Number.isSafeInteger(r.hour)||(r.hour as number)<since||(r.hour as number)>now+60||
        !Number.isSafeInteger(r.samples)||(r.samples as number)<1||(r.samples as number)>60)throw Error();
-    for(const k of historyFields)if(r[k]!==null&&!(Number.isSafeInteger(r[k])&&(r[k] as number)>=0))throw Error();
+    for(const k of historyFields){
+      const [lo,hi]=historyLimits[k]??[0,Number.MAX_SAFE_INTEGER];
+      if(r[k]!==null&&!(Number.isSafeInteger(r[k])&&(r[k] as number)>=lo&&(r[k] as number)<=hi))throw Error();
+    }
     return Object.fromEntries(['node','hour','samples',...historyFields].map(k=>[k,r[k]]));
   });
 }

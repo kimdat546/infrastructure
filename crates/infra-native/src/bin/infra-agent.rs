@@ -51,27 +51,100 @@ fn rates(before: (u64, u64), after: (u64, u64), elapsed: Duration) -> Option<(u6
     Some((rate(rx)?, rate(tx)?))
 }
 
+/// Decimal text such as `3.57` as hundredths, bounded so a hostile value cannot overflow the payload.
+fn centi(s: &str) -> Option<u64> {
+    let x = s.trim().parse::<f64>().ok()?;
+    (x.is_finite() && (0.0..=1_000_000.0).contains(&x)).then(|| (x * 100.0).round() as u64)
+}
+/// Three load averages (1, 5, 15 minutes) in hundredths. Linux `/proc/loadavg`, macOS `vm.loadavg`.
+fn loads(s: &str) -> Option<[u64; 3]> {
+    let mut f = s
+        .trim()
+        .trim_start_matches('{')
+        .trim_end_matches('}')
+        .split_whitespace();
+    let mut out = [0u64; 3];
+    for v in &mut out {
+        *v = centi(f.next()?)?;
+    }
+    Some(out)
+}
+
 #[cfg(any(target_os = "linux", test))]
 mod linux {
     #[cfg(target_os = "linux")]
     use super::*;
+    fn kib(s: &str, key: &str) -> Option<u64> {
+        s.lines().find_map(|l| {
+            let mut f = l.split_whitespace();
+            if f.next()? != key {
+                return None;
+            }
+            let v = f.next()?.parse::<u64>().ok()?;
+            if f.next()? != "kB" {
+                return None;
+            }
+            v.checked_mul(1024)
+        })
+    }
     pub fn memory(s: &str) -> Option<(u64, u64)> {
-        let read = |key| {
-            s.lines().find_map(|l| {
-                let mut f = l.split_whitespace();
-                if f.next()? != key {
-                    return None;
-                }
-                let v = f.next()?.parse::<u64>().ok()?;
-                if f.next()? != "kB" {
-                    return None;
-                }
-                v.checked_mul(1024)
-            })
-        };
-        let total = read("MemTotal:")?;
-        let free = read("MemAvailable:")?;
+        let total = kib(s, "MemTotal:")?;
+        let free = kib(s, "MemAvailable:")?;
         (total > 0 && free <= total).then_some((total, free))
+    }
+    /// Swap as `[used, total]` bytes. A host without swap reports `[0, 0]`.
+    pub fn swap(s: &str) -> Option<(u64, u64)> {
+        let total = kib(s, "SwapTotal:")?;
+        let free = kib(s, "SwapFree:")?;
+        Some((total.checked_sub(free)?, total))
+    }
+    /// Pressure stall information: `some` avg10/avg60/avg300 and, when asked, `full` too, in basis points.
+    pub fn psi(s: &str, full: bool) -> Option<Vec<u64>> {
+        let line = |kind: &str| -> Option<[u64; 3]> {
+            let mut f = s
+                .lines()
+                .find(|l| l.split_whitespace().next() == Some(kind))?
+                .split_whitespace()
+                .skip(1);
+            let mut out = [0u64; 3];
+            for (v, key) in out.iter_mut().zip(["avg10=", "avg60=", "avg300="]) {
+                let x = f.next()?.strip_prefix(key)?.parse::<f64>().ok()?;
+                if !(0.0..=100.0).contains(&x) {
+                    return None;
+                }
+                *v = (x * 100.0).round() as u64;
+            }
+            Some(out)
+        };
+        let mut v = line("some")?.to_vec();
+        if full {
+            v.extend(line("full")?);
+        }
+        Some(v)
+    }
+    /// Sensors that describe the CPU package or cores. Board, battery and NVMe sensors are ignored.
+    pub fn cpu_sensor(label: &str) -> bool {
+        let label = label.to_ascii_lowercase();
+        match label.split_once(':') {
+            Some(("hwmon", name)) => matches!(
+                name,
+                "coretemp" | "k10temp" | "zenpower" | "cpu_thermal" | "cpu-thermal" | "soc_thermal"
+            ),
+            Some(("zone", kind)) => {
+                kind.starts_with("x86_pkg_temp") || kind.contains("cpu") || kind.contains("soc")
+            }
+            _ => false,
+        }
+    }
+    /// Highest plausible CPU reading in tenths of a degree Celsius from (label, millidegree text) pairs.
+    pub fn temperature(readings: &[(String, String)]) -> Option<i64> {
+        readings
+            .iter()
+            .filter(|(label, _)| cpu_sensor(label))
+            .filter_map(|(_, v)| v.trim().parse::<i64>().ok())
+            .filter(|m| (-40_000..=150_000).contains(m))
+            .max()
+            .map(|m| (m + 50).div_euclid(100))
     }
     pub fn cpu(s: &str) -> Option<(u64, u64)> {
         // Guest time is already included in user/nice. I/O wait is separate from busy.
@@ -126,7 +199,7 @@ mod linux {
         Some((sum(a)?, sum(b)?))
     }
     #[cfg(target_os = "linux")]
-    fn proc(path: &str) -> Option<String> {
+    fn proc(path: impl AsRef<std::path::Path>) -> Option<String> {
         let mut s = String::new();
         std::fs::File::open(path)
             .ok()?
@@ -134,6 +207,46 @@ mod linux {
             .read_to_string(&mut s)
             .ok()?;
         (s.len() <= MAX as usize).then_some(s)
+    }
+    /// Bounded, unprivileged sysfs walk. Missing directories (containers, VMs) give no readings.
+    #[cfg(target_os = "linux")]
+    fn sensors() -> Vec<(String, String)> {
+        let dir = |p: &str| {
+            std::fs::read_dir(p)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .take(64)
+                .map(|e| e.path())
+        };
+        let mut out = Vec::new();
+        for d in dir("/sys/class/hwmon") {
+            let Some(name) = proc(d.join("name")) else {
+                continue;
+            };
+            let label = format!("hwmon:{}", name.trim());
+            if !cpu_sensor(&label) {
+                continue;
+            }
+            for i in 1..=32 {
+                if let Some(v) = proc(d.join(format!("temp{i}_input"))) {
+                    out.push((label.clone(), v));
+                }
+            }
+        }
+        for d in dir("/sys/class/thermal") {
+            if !d
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("thermal_zone"))
+            {
+                continue;
+            }
+            if let (Some(kind), Some(v)) = (proc(d.join("type")), proc(d.join("temp"))) {
+                out.push((format!("zone:{}", kind.trim()), v));
+            }
+        }
+        out
     }
     #[cfg(target_os = "linux")]
     pub fn sample() -> Sample {
@@ -154,11 +267,30 @@ mod linux {
             .and_then(|(x, y)| counters(&x, &y))
             .and_then(|(x, y)| rates(x, y, elapsed));
         let uptime = proc("/proc/uptime").and_then(|s| s.split('.').next()?.parse().ok());
+        let meminfo = proc("/proc/meminfo");
+        let pressure = |name: &str, full: bool| {
+            proc(format!("/proc/pressure/{name}")).and_then(|s| psi(&s, full))
+        };
+        let (c, m, i) = (
+            pressure("cpu", false),
+            pressure("memory", true),
+            pressure("io", true),
+        );
+        let psi = if c.is_none() && m.is_none() && i.is_none() {
+            Value::Null
+        } else {
+            json!({"cpu":c,"memory":m,"io":i})
+        };
         Sample {
             cpu,
             network,
             uptime,
-            memory: proc("/proc/meminfo").and_then(|s| memory(&s)),
+            memory: meminfo.as_deref().and_then(memory),
+            swap: meminfo.as_deref().and_then(swap),
+            load: proc("/proc/loadavg").and_then(|s| loads(&s)),
+            psi,
+            temp: temperature(&sensors()),
+            ..Sample::default()
         }
     }
 }
@@ -180,6 +312,7 @@ mod mac {
             .contains(&idle)
             .then(|| ((100.0 - idle) * 100.0).round() as u64)
     }
+    /// Available approximates free + inactive + speculative pages; all are reclaimable without swapping.
     pub fn memory(s: &str, total: u64) -> Option<(u64, u64)> {
         let size = s
             .lines()
@@ -201,14 +334,17 @@ mod mac {
         };
         let free = pages("Pages free:")?
             .checked_add(pages("Pages inactive:")?)?
+            .checked_add(pages("Pages speculative:").unwrap_or(0))?
             .checked_mul(size)?;
         (size > 0 && total > 0 && free <= total).then_some((total, free))
     }
+    /// Sum of `en*` link-row byte counters. Counters are read from the end of the row because a
+    /// link row without a hardware address has one column fewer than the header.
     pub fn net(s: &str) -> Option<(u64, u64)> {
         let mut lines = s.lines();
-        let header = lines.next()?;
-        let column = |key| header.split_whitespace().position(|x| x == key);
-        let (rx, tx) = (column("Ibytes")?, column("Obytes")?);
+        let header: Vec<_> = lines.next()?.split_whitespace().collect();
+        let tail = |key| Some(header.len() - header.iter().position(|x| *x == key)?);
+        let (rx, tx) = (tail("Ibytes")?, tail("Obytes")?);
         let mut seen = false;
         let (mut r, mut t) = (0u64, 0u64);
         for line in lines {
@@ -216,15 +352,61 @@ mod mac {
             if !f.first()?.starts_with("en") || !f.get(2)?.starts_with("<Link#") {
                 continue;
             }
-            // A link row with no address has one fewer column. Skip ambiguous rows.
-            if f.len() != header.split_whitespace().count() {
+            if f.len() + 1 < header.len() || f.len() > header.len() {
                 return None;
             }
-            r = r.checked_add(f.get(rx)?.parse().ok()?)?;
-            t = t.checked_add(f.get(tx)?.parse().ok()?)?;
+            r = r.checked_add(f.get(f.len() - rx)?.parse().ok()?)?;
+            t = t.checked_add(f.get(f.len() - tx)?.parse().ok()?)?;
             seen = true;
         }
         seen.then_some((r, t))
+    }
+    /// `vm.swapusage` as `[used, total]` bytes, e.g. `total = 2048.00M  used = 1024.50M  free = ...`.
+    pub fn swap(s: &str) -> Option<(u64, u64)> {
+        let field = |name: &str| -> Option<u64> {
+            let v = s
+                .split(&format!("{name} = "))
+                .nth(1)?
+                .split_whitespace()
+                .next()?;
+            let unit = match v.chars().last()? {
+                'K' => 1024.0,
+                'M' => 1_048_576.0,
+                'G' => 1_073_741_824.0,
+                _ => return None,
+            };
+            let x = v[..v.len() - 1].parse::<f64>().ok()?;
+            (x.is_finite() && (0.0..1e9).contains(&x)).then(|| (x * unit).round() as u64)
+        };
+        let (total, used) = (field("total")?, field("used")?);
+        (used <= total).then_some((used, total))
+    }
+    /// `kern.memorystatus_vm_pressure_level`: 1 normal, 2 warn, 4 critical (the Activity Monitor colors).
+    pub fn pressure(s: &str) -> Option<&'static str> {
+        match s.trim() {
+            "1" => Some("normal"),
+            "2" => Some("warn"),
+            "4" => Some("critical"),
+            _ => None,
+        }
+    }
+    /// `NSProcessInfo.thermalState` raw value.
+    pub fn thermal(s: &str) -> Option<&'static str> {
+        match s.trim() {
+            "0" => Some("nominal"),
+            "1" => Some("fair"),
+            "2" => Some("serious"),
+            "3" => Some("critical"),
+            _ => None,
+        }
+    }
+    /// `pmset -g therm` reports `CPU_Speed_Limit = N` only after a thermal or power event.
+    pub fn speed_limit(s: &str) -> Option<u64> {
+        let v = s.lines().find_map(|l| {
+            let (k, v) = l.split_once('=')?;
+            (k.trim() == "CPU_Speed_Limit").then(|| v.trim().parse::<u64>().ok())?
+        })?;
+        (v <= 100).then_some(v)
     }
     #[cfg(target_os = "macos")]
     pub fn sample() -> Sample {
@@ -248,21 +430,47 @@ mod mac {
         let network = a
             .zip(counters())
             .and_then(|(x, y)| rates(x, y, start.elapsed()));
+        // JavaScript for Automation reads Foundation without privileges or unsafe FFI in this crate.
+        let thermal_state = command(
+            "/usr/bin/osascript",
+            &[
+                "-l",
+                "JavaScript",
+                "-e",
+                "ObjC.import('Foundation'); $.NSProcessInfo.processInfo.thermalState",
+            ],
+        );
         Sample {
             cpu,
             network,
             uptime,
             memory,
+            load: cmd("vm.loadavg").and_then(|s| loads(&s)),
+            swap: cmd("vm.swapusage").and_then(|s| swap(&s)),
+            mem_pressure: cmd("kern.memorystatus_vm_pressure_level").and_then(|s| pressure(&s)),
+            thermal: thermal_state.and_then(|s| thermal(&s)),
+            cpu_limit: command("/usr/bin/pmset", &["-g", "therm"]).and_then(|s| speed_limit(&s)),
+            ..Sample::default()
         }
     }
 }
 
+#[derive(Default)]
 struct Sample {
     cpu: Option<u64>,
     memory: Option<(u64, u64)>,
     uptime: Option<u64>,
     network: Option<(u64, u64)>,
+    load: Option<[u64; 3]>,
+    swap: Option<(u64, u64)>,
+    psi: Value,
+    temp: Option<i64>,
+    mem_pressure: Option<&'static str>,
+    thermal: Option<&'static str>,
+    cpu_limit: Option<u64>,
 }
+/// Body cap shared with the receiver (`parseSample`) and the D1 `machine_status` CHECK.
+const BODY_MAX: usize = 1024;
 fn now() -> Option<u64> {
     Some(SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_secs())
 }
@@ -278,20 +486,16 @@ fn observe(node: &str) -> Option<Value> {
     #[cfg(target_os = "macos")]
     let s = mac::sample();
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
-    let s = Sample {
-        cpu: None,
-        memory: None,
-        uptime: None,
-        network: None,
-    };
+    let s = Sample::default();
     let root = command("/bin/df", &["-Pk", "/"]).and_then(|s| disk(&s));
     if s.memory.is_none() && s.cpu.is_none() && s.uptime.is_none() {
         return None;
     }
-    Some(
-        json!({"schema":1,"node":node,"observed":now()?,"cpu_bp":s.cpu,
-        "memory_bytes":s.memory,"root_bytes":root,"uptime_s":s.uptime,"network_bps":s.network}),
-    )
+    let v = json!({"schema":2,"node":node,"observed":now()?,"cpu_bp":s.cpu,
+        "memory_bytes":s.memory,"root_bytes":root,"uptime_s":s.uptime,"network_bps":s.network,
+        "load_x100":s.load,"swap_bytes":s.swap,"psi_bp":s.psi,"temp_dc":s.temp,
+        "mem_pressure":s.mem_pressure,"thermal":s.thermal,"cpu_limit_pct":s.cpu_limit});
+    (v.to_string().len() <= BODY_MAX).then_some(v)
 }
 fn keypair() -> Option<ring::signature::Ed25519KeyPair> {
     let mut input = String::new();
@@ -387,6 +591,16 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    macro_rules! mac_fixture {
+        ($name:literal) => {
+            include_str!(concat!("../../tests/fixtures/macos/", $name))
+        };
+    }
+    macro_rules! linux_fixture {
+        ($name:literal) => {
+            include_str!(concat!("../../tests/fixtures/linux/", $name))
+        };
+    }
     #[test]
     fn mac_fixtures() {
         assert_eq!(
@@ -405,6 +619,143 @@ mod tests {
                 "Name Mtu Network Address Ipkts Ierrs Ibytes Opkts Oerrs Obytes Coll\nen0 1500 <Link#1> fixed 4 0 240 5 0 360 0"
             ),
             Some((240, 360))
+        );
+        // A link row with no hardware address has one fewer column and is still counted.
+        assert_eq!(
+            mac::net(
+                "Name Mtu Network Address Ipkts Ierrs Ibytes Opkts Oerrs Obytes Coll\nen0 1500 <Link#1> fixed 4 0 240 5 0 360 0\nen9 1500 <Link#9> 1 0 10 1 0 20 0"
+            ),
+            Some((250, 380))
+        );
+        assert_eq!(
+            mac::net(
+                "Name Mtu Network Address Ipkts Ierrs Ibytes Opkts Oerrs Obytes Coll\nen0 1500 <Link#1> 1 0"
+            ),
+            None
+        );
+    }
+    /// Captured on the owner's Apple Silicon Mac (macOS 26, 2026-12-19). Hardware and IP addresses
+    /// in the netstat capture are replaced with documentation values; no host names or serials.
+    #[test]
+    fn mac_real_captures() {
+        let total: u64 = mac_fixture!("sysctl-hw.memsize.txt")
+            .trim()
+            .parse()
+            .unwrap();
+        assert_eq!(total, 25_769_803_776);
+        let (t, free) = mac::memory(mac_fixture!("vm_stat.txt"), total).unwrap();
+        assert_eq!(t, total);
+        assert_eq!(free, (4118 + 464_504 + 7841) * 16384);
+        assert_eq!(mac::cpu(mac_fixture!("top.txt")), Some(1580));
+        assert_eq!(
+            mac::net(mac_fixture!("netstat-ibn.txt")),
+            Some((7_067_493_812, 1_361_163_765))
+        );
+        assert_eq!(
+            loads(mac_fixture!("sysctl-vm.loadavg.txt")),
+            Some([350, 370, 364])
+        );
+        assert_eq!(
+            mac::swap(mac_fixture!("sysctl-vm.swapusage.txt")),
+            Some((0, 0))
+        );
+        assert_eq!(
+            mac::pressure(mac_fixture!("sysctl-pressure-level.txt")),
+            Some("normal")
+        );
+        assert_eq!(
+            mac::thermal(mac_fixture!("thermal-state.txt")),
+            Some("nominal")
+        );
+        assert_eq!(mac::speed_limit(mac_fixture!("pmset-therm.txt")), None);
+        assert_eq!(
+            disk(mac_fixture!("df.txt")),
+            Some((239_362_496 * 1024, 41_354_056 * 1024))
+        );
+    }
+    #[test]
+    fn mac_overload_values() {
+        assert_eq!(
+            mac::swap("total = 2048.00M  used = 1035.25M  free = 1012.75M  (encrypted)"),
+            Some((1_085_538_304, 2_147_483_648))
+        );
+        assert_eq!(
+            mac::swap("total = 3.00G  used = 1.50G  free = 1.50G  (encrypted)"),
+            Some((1_610_612_736, 3_221_225_472))
+        );
+        assert_eq!(mac::swap("total = 1.00M  used = 2.00M  free = 0.00M"), None);
+        assert_eq!(mac::swap("total = 1.00X  used = 0.00M"), None);
+        assert_eq!(mac::pressure("2\n"), Some("warn"));
+        assert_eq!(mac::pressure("4"), Some("critical"));
+        assert_eq!(mac::pressure("3"), None);
+        for (raw, state) in [("1", "fair"), ("2", "serious"), ("3", "critical")] {
+            assert_eq!(mac::thermal(raw), Some(state));
+        }
+        assert_eq!(mac::thermal("4"), None);
+        assert_eq!(
+            mac::speed_limit(mac_fixture!("pmset-therm-limited.txt")),
+            Some(70)
+        );
+        assert_eq!(mac::speed_limit("CPU_Speed_Limit \t= 101"), None);
+    }
+    #[test]
+    fn linux_pressure_load_swap_and_temperature() {
+        assert_eq!(
+            linux::psi(linux_fixture!("pressure-cpu.txt"), false),
+            Some(vec![1234, 875, 512])
+        );
+        assert_eq!(
+            linux::psi(linux_fixture!("pressure-memory.txt"), true),
+            Some(vec![4210, 3001, 1500, 1050, 700, 325])
+        );
+        assert_eq!(
+            linux::psi(linux_fixture!("pressure-io.txt"), true),
+            Some(vec![0, 12, 30, 0, 5, 10])
+        );
+        assert_eq!(
+            linux::psi("full avg10=0.00 avg60=0.00 avg300=0.00 total=0", false),
+            None
+        );
+        assert_eq!(
+            linux::psi("some avg10=101.00 avg60=0.00 avg300=0.00 total=0", false),
+            None
+        );
+        assert_eq!(
+            linux::psi("some avg10=1.00 avg60=0.00 avg300=0.00 total=0", true),
+            None
+        );
+        assert_eq!(loads(linux_fixture!("loadavg.txt")), Some([352, 287, 240]));
+        assert_eq!(loads("1.0 2.0"), None);
+        assert_eq!(loads("-1 0 0"), None);
+        let meminfo = linux_fixture!("meminfo.txt");
+        assert_eq!(
+            linux::memory(meminfo),
+            Some((8_003_584 * 1024, 2_097_152 * 1024))
+        );
+        assert_eq!(
+            linux::swap(meminfo),
+            Some((1_048_576 * 1024, 2_097_148 * 1024))
+        );
+        assert_eq!(linux::swap("SwapTotal: 0 kB\nSwapFree: 0 kB"), Some((0, 0)));
+        assert_eq!(linux::swap("SwapTotal: 1 kB\nSwapFree: 2 kB"), None);
+        let readings: Vec<(String, String)> = linux_fixture!("thermal.txt")
+            .lines()
+            .filter_map(|l| {
+                let (label, v) = l.rsplit_once(' ')?;
+                Some((label.to_owned(), v.to_owned()))
+            })
+            .collect();
+        // x86_pkg_temp 61.0 °C and coretemp 64.55 °C count; acpitz, NVMe and battery do not.
+        assert_eq!(linux::temperature(&readings), Some(646));
+        assert!(linux::cpu_sensor("zone:x86_pkg_temp"));
+        assert!(linux::cpu_sensor("hwmon:k10temp"));
+        assert!(linux::cpu_sensor("zone:cpu-thermal"));
+        assert!(!linux::cpu_sensor("zone:acpitz"));
+        assert!(!linux::cpu_sensor("hwmon:nvme"));
+        assert_eq!(linux::temperature(&[]), None);
+        assert_eq!(
+            linux::temperature(&[("hwmon:coretemp".into(), "200000".into())]),
+            None
         );
     }
     #[test]

@@ -6,13 +6,23 @@
 
 ## Current deployment
 
-The owner confirmed sign-in on the original release. [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) is active at 100%. The raw SHA-256 digests match the reviewed modules.
+Deployed 2026-12-19 08:50 UTC (15:50 ICT) by the agent, after the owner said "deploy đi" at 15:46 ICT for this Worker only. Source is `main` at [2ba7cbe](https://github.com/kimdat546/infrastructure/commit/2ba7cbe), which includes PR #12 (7-day Access JWT limit) and PR #13 (PWA). Worker version **`f675f850-06e3-4e24-b21b-717cdd38506c`** (number 10, tag `2ba7cbe`) is active at 100%. The modules downloaded from the API after the deploy are byte-identical to the local build. Status: observed via API.
 
-| Module | SHA-256 |
-|---|---|
-| api.wasm | `f12e1429825cecec67f19f75058d57da67643a2a6fd452781ec7785d2c84b142` |
-| assets.js | `7aeec93ac0aa8661d69342a96dd48cd25019387129f84b5ffa8a199e1d258afe` |
-| worker.js | `bb98a45dd1b071169650af9deb4ab3b180e1985c9408bd650777942b3177d4b0` |
+| Module | Bytes | SHA-256 |
+|---|---|---|
+| api.wasm | 132018 | `2ac6068e63891d06c35cb8b9ed1a90e48dd201bb4c3e91b2da56824986c8cf92` |
+| assets.js | 270186 | `742377035348b7e4e9c982ab7c79cdc449417f26f3fdc8d737fe230087275689` |
+| worker.js | 28414 | `e783bab51d7b846ce87666271887e9670b25cc2237833ce53c8b645aae0adbc9` |
+
+`assets.js` packages 42 files: 8 route pages, the `_app` build, the manifest, the service worker, the offline page and CSS, and the icons. The release is still three modules with the ES module entry `worker.js`.
+
+- **Rollback target:** version `2d835858-9374-48e7-ab57-2056dc06a099` (number 9). It serves the `b796167` modules (digests under [Previous b796167 deployment](#previous-b796167-deployment)) with the same bindings. It was created by `wrangler secret` at 08:38 UTC the same day. Roll back with `wrangler versions deploy 2d835858-9374-48e7-ab57-2056dc06a099@100% --name infra-dashboard`. **If Session Duration has already been set to 7 days, first set it back to 15 minutes** (see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes)).
+- **How it was uploaded:** `POST /workers/scripts/infra-dashboard/versions` with `main_module` `worker.js`, `compatibility_date` `2026-07-30` and no flags. All 8 bindings were `{"type":"inherit"}`, so no secret value was read or re-entered. Then `wrangler versions deploy <id>@100%`. The new version's bindings and runtime settings are identical to the previous version's (JSON compared).
+- **Bindings (names and types only):** D1 `HISTORY` (`infra-dashboard-history`) and D1 `MACHINES`. Secret text `AUDIENCE`, `ISSUER`, `OWNER`, `STORAGE`, `CF_READ_TOKEN` and `GH_READ_TOKEN`. No plain vars. The owner added the last two secrets on 2026-12-19 through `wrangler secret`. No code at `2ba7cbe` reads them. They are inherited unused.
+- **Unchanged:** custom domain `infra.hypercoding.dev` (production) is the only domain. There are no zone routes. workers.dev and previews are disabled. `usage_model` is `standard`, logpush is off, and there is no tail consumer, observability setting or placement. No Access, DNS, route, D1 or other Worker change was made.
+- **Tests before the upload (macOS, Node 24.24.0):** the dashboard CI job (`prepare-demo`, `check`, `build`, `npm test`) passed 10/10 Playwright tests, including the 6 PWA tests. `scripts/validate_edge.sh` exited 0: signed HTTP covered 8 pages, 24 assets and 2 endpoints, Workerd with Chromium covered all eight routes, and the node tests passed 18/18 and 14/14. The Linux VPS `/proc` gate was **NOT RUN** on macOS, as documented.
+- **Live checks without login (after the deploy):** `/`, `/finops/`, `/api/v1/machines`, `/api/v1/session` and `/api/v1/activity` returned **302** to `kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev`. So did `/manifest.webmanifest`, `/service-worker.js`, `/icons/icon-192.png` and `/offline.html`, and the response body was Cloudflare's 302 page. A bogus `CF_Authorization` cookie, a bogus `Cf-Access-Jwt-Assertion` header and a POST also got 302. The PWA files sit behind Access, as designed. The browser fetches them with the session cookie (`crossorigin="use-credentials"`). The bypass fallback is not needed unless install fails.
+- **Not verified by the agent:** an authenticated sign-in. The agent has no session. The owner should open the dashboard once and confirm Overview loads with the current 15-minute session.
 
 The dashboard adds four read-only endpoints behind the same origin, Access and assertion checks. All reject query parameters and non-GET methods. No extra module was added. Rolldown bundles the shared validators into the Worker entry point while the separate receiver runs on its own exact hostname.
 
@@ -85,6 +95,16 @@ Rollback: redeploy the previous version with its `HISTORY` binding. Until step 6
 ### Access configuration checklist
 Check in Zero Trust after any Access change (this replaces the retired operator check): exactly one self-hosted application for `infra.hypercoding.dev` with one destination; `allowed_idps` a non-empty, duplicate-free list of existing providers of type one-time PIN and/or GitHub (never empty = "all IdPs"); session duration 15 minutes or 7 days (168 h); HttpOnly cookie on; no OPTIONS preflight bypass; no WARP authentication; exactly one Allow policy with one owner email; the Workers custom domain for that hostname enabled, pointing at `infra-dashboard`, previews off; the workers.dev subdomain and previews off.
 
+## Previous b796167 deployment
+
+[b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) served from 2026-12-18 until 2026-12-19 08:50 UTC. Its last version was `2d835858-9374-48e7-ab57-2056dc06a099`. Modules downloaded just before the 2ba7cbe deploy matched these digests. The owner confirmed sign-in on the original release.
+
+| Module | SHA-256 |
+|---|---|
+| api.wasm | `f12e1429825cecec67f19f75058d57da67643a2a6fd452781ec7785d2c84b142` |
+| assets.js | `7aeec93ac0aa8661d69342a96dd48cd25019387129f84b5ffa8a199e1d258afe` |
+| worker.js | `bb98a45dd1b071169650af9deb4ab3b180e1985c9408bd650777942b3177d4b0` |
+
 ## Previous v5 deployment
 
 The owner confirmed sign-in on the original release. [bfc7f40](https://github.com/kimdat546/infrastructure/commit/bfc7f402e1bc0a2ed0dd1526396ec858ef9ebbfe) served the previous release. Downloaded Worker modules matched the following SHA-256 digests.
@@ -139,7 +159,7 @@ Rollback: untick GitHub on the app. OTP keeps working. No Worker, DNS or D1 chan
 
 ## Access session length: 7 days with fresh re-auth for writes
 
-Status (2026-12-19): source only on branch `feat/access-session-7d`. Nothing deployed and no Cloudflare change made. Owner decision: the dashboard Access session becomes 7 days so that the dashboard works as an installed phone PWA. With 15-minute sessions the PWA is unusable. As in zptah, the session is long but sensitive actions require a fresh sign-in.
+Status (2026-12-19): merged in PR #12 and **deployed** with `main` 2ba7cbe as version `f675f850` (see [Current deployment](#current-deployment)). Session Duration is still 15 minutes; no Access change made. Owner decision: the dashboard Access session becomes 7 days so that the dashboard works as an installed phone PWA. With 15-minute sessions the PWA is unusable. As in zptah, the session is long but sensitive actions require a fresh sign-in.
 
 - **Read routes.** `apps/edge/worker-http.ts` accepts an Access application assertion with `exp - iat` up to `MAX_ACCESS_LIFETIME_SECONDS` = 604800 (7 days). Previously the limit was 900 s. Signature, `iss`, `aud`, owner `email`, `type`, `sub`, `common_name`, `nbf`/`exp`/`iat` and the no-clock-skew rule are unchanged. A private read still withholds its bytes if the assertion expires while the read is pending.
 - **Billing lease.** The synthetic `github_billing_view` lease stays capped at 15 minutes, even with a 7-day session.
@@ -150,15 +170,15 @@ Status (2026-12-19): source only on branch `feat/access-session-7d`. Nothing dep
 Owner steps (order matters):
 
 1. **[agent, done in source]** The PR with the 7-day Worker passes CI.
-2. **[chờ chủ]** Merge it and deploy that Worker version through the normal release steps. Verify that the active version at 100% matches the reviewed digests and that sign-in still works with the current 15-minute session.
-3. **[chờ chủ] Only after step 2:** in Zero Trust → Access → Applications → `infra.hypercoding.dev` → Session Duration, choose **7 days** (`168h`) and save. Leave policy, IdPs, cookies and destinations unchanged. Do not do this before the deploy: the old Worker rejects any assertion living longer than 900 s, which locks the owner out of the dashboard (every request returns 401).
-4. **[chờ chủ] Verify.** Sign in again in a private window and load Overview and the PWA. Confirm with the [Access configuration checklist](#access-configuration-checklist) that the session duration is `15m` or `168h` and nothing else changed.
+2. **[done 2026-12-19 08:50 UTC, agent, owner-approved]** Merged (PR #12) and deployed as version `f675f850-06e3-4e24-b21b-717cdd38506c` at 100%. Active digests match the reviewed build and unauthenticated requests still get 302 to Access. **[chờ chủ]** Confirm once that sign-in still works with the current 15-minute session.
+3. **[done 2026-12-19 ~16:05 ICT, agent via the Zero Trust dashboard, owner-requested]** Session Duration set to **1 week** (`168h`) and saved. The owner then added a GitHub identity provider (GitHub OAuth app, callback `https://kimdat546.cloudflareaccess.com/cdn-cgi/access/callback`) and the app now allows One-time PIN and GitHub. Policy, cookies and destinations unchanged.
+4. **[done 2026-12-19]** The owner signed in with GitHub on iPhone and reached the dashboard. Known iOS quirk: after GitHub the PWA/Safari context can show Cloudflare's *Invalid login session* page because the login-state cookie lives in a different browsing context; tapping *URL of your application* continues signed in. Use One-time PIN inside the installed PWA to avoid it.
 
 Rollback: set Session Duration back to 15 minutes first. The new Worker accepts both values. Only then roll back the Worker, if needed. Rolling back the Worker while 7-day sessions are live returns 401 until the session is shortened again.
 
 ## Install as an app (PWA)
 
-Status (2026-12-19): source only, on branch `feat/dashboard-pwa`. Nothing is deployed, and no Cloudflare, Access or DNS setting has changed. The installed app becomes available after the owner deploys a release that contains this change.
+Status (2026-12-19): merged in PR #13 and **deployed** with `main` 2ba7cbe as version `f675f850` (see [Current deployment](#current-deployment)). No Access or DNS setting has changed. Unauthenticated requests for the manifest, service worker and icons get 302 to Access, as designed. Installation on a phone needs an owner session and has not been tested live.
 
 ### What ships
 - `apps/dashboard/static/manifest.webmanifest`: name *Infrastructure Control Center*, short name *Infra*, `start_url` and `scope` `/`, `display: standalone`, theme `#F7F6EE` and background `#E2E4D8` (DESIGN.md light surface and canvas). The page's `theme-color` meta tags follow light/dark (`#F7F6EE` / `#292C27`) and the in-app theme choice.
@@ -190,7 +210,7 @@ Status (2026-12-19): source only, on branch `feat/dashboard-pwa`. Nothing is dep
 - Offline, the app opens the offline page (*You're offline*) and shows no evidence. *Try again* reloads once the connection is back.
 
 ### Session length in the installed app
-The owner decided on a 7-day dashboard Access session ([section above](#access-session-length-7-days-with-fresh-re-auth-for-writes), PR #12). The Worker accepts it once deployed, and Session Duration is changed only after that deploy. Until both steps are done, the session lasts about 15 minutes. In the installed app that means frequent re-logins, and with email OTP each one needs a new code.
+The owner decided on a 7-day dashboard Access session ([section above](#access-session-length-7-days-with-fresh-re-auth-for-writes), PR #12). The Worker accepting it was deployed on 2026-12-19 (version `f675f850`). Session Duration is the remaining owner step. Until both steps are done, the session lasts about 15 minutes. In the installed app that means frequent re-logins, and with email OTP each one needs a new code.
 - Recommended in any case: GitHub login with a passkey (see *Login methods* above). Re-login is then one tap plus Face ID / fingerprint.
 - The service worker handles expiry the same way for 15-minute and 7-day sessions: Access redirect → one full-page navigation to the login inside the app.
 - `requireFreshAuth` (`401 reauth_required`) is reserved for future write routes. The service worker does not handle it today. When the first write route ships, its UI must turn that response into a full-page navigation through Access, as that section describes.
@@ -215,7 +235,7 @@ An installed PWA can receive Web Push notifications, including on iOS 16.4+ when
 - A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes today; the owner decided on 7 days (2026-12-19), applied only after the Worker that accepts it is deployed, see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes). The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
 - Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. Outbound requests from the Worker: the public Access signing-key endpoint, plus the read-only provider APIs `api.cloudflare.com` and `api.github.com` for [live data](#live-provider-data-option-a) (no redirects followed, bounded bodies and timeouts).
-- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `CF_READ_TOKEN` and `GH_READ_TOKEN` are read-only provider tokens (secret text). `HISTORY` is no longer bound after the live data release. Never copy binding values or private rows into Git, logs or builds.
+- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `CF_READ_TOKEN` and `GH_READ_TOKEN` are read-only provider tokens (secret text). `MACHINES` is the telemetry D1 binding (read only by the Worker code). `HISTORY` is no longer bound after the live data release. Never copy binding values or private rows into Git, logs or builds.
 - `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second key expiry. It verifies assertions with the shared `mcp_auth` verifier, which keeps the MCP 15-minute lifetime cap, so this loopback origin does not accept 7-day dashboard sessions. This native process is not part of the Worker deployment.
 
 ## Reproduce locally
