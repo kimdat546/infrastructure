@@ -325,14 +325,13 @@ fn github_summary_json(
         {
             return None;
         }
-        if let Some(period) = v.get("timePeriod").filter(|p| !p.is_null()) {
-            if period.get("year").and_then(Value::as_u64) != Some(u64::from(year))
+        if let Some(period) = v.get("timePeriod").filter(|p| !p.is_null())
+            && (period.get("year").and_then(Value::as_u64) != Some(u64::from(year))
                 || period
                     .get("month")
-                    .is_some_and(|m| m.as_u64() != Some(u64::from(month)))
-            {
-                return None;
-            }
+                    .is_some_and(|m| m.as_u64() != Some(u64::from(month))))
+        {
+            return None;
         }
         let rows = v.get_mut("usageItems")?.as_array_mut()?;
         if rows.len() > MAX_ROWS {
