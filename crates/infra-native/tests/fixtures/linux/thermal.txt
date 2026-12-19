@@ -1,0 +1,7 @@
+zone:acpitz 72000
+zone:x86_pkg_temp 61000
+hwmon:coretemp 64550
+hwmon:coretemp 58000
+hwmon:nvme 70850
+hwmon:BAT0 31000
+hwmon:thinkpad 80000

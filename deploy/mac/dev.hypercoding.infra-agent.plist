@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Per-user LaunchAgent template. install.sh replaces @ROOT@ and @LOG@ with absolute paths in the
+     user's home directory; launchd does not expand ~. No root, no daemon, no listener. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.hypercoding.infra-agent</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>@ROOT@/infra-agent</string>
+    <string>push</string>
+    <string>mac</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>INFRA_TELEMETRY_URL</key>
+    <string>https://telemetry.hypercoding.dev/v1/samples</string>
+  </dict>
+  <!-- The device seed reaches the agent on stdin only; it never appears in arguments or environment. -->
+  <key>StandardInPath</key>
+  <string>@ROOT@/device.key</string>
+  <key>StandardOutPath</key>
+  <string>/dev/null</string>
+  <key>StandardErrorPath</key>
+  <string>@LOG@</string>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>ProcessType</key>
+  <string>Background</string>
+  <key>LowPriorityIO</key>
+  <true/>
+  <key>Nice</key>
+  <integer>10</integer>
+  <key>ExitTimeOut</key>
+  <integer>20</integer>
+</dict>
+</plist>

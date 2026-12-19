@@ -12,12 +12,12 @@ export const reasons={
   accepted:'The receiver acknowledged the signed sample.',
   check:'The release endpoint did not respond as expected.'
 };
-export type Audit={node:'thinkpad-e480'|'vps';trace:string;observed:number;sent:number;
+export type Audit={node:'thinkpad-e480'|'vps'|'mac';trace:string;observed:number;sent:number;
  action:'update'|'rollback'|'sample';code:keyof typeof reasons;version:number;target:number;elapsed_ms:number};
 export function audit(input:unknown,now:number):Audit{
   const a=input as Audit;
   if(!a || Object.keys(a).sort().join(',')!=='action,code,elapsed_ms,node,observed,sent,target,trace,version' ||
-    !['thinkpad-e480','vps'].includes(a.node)||typeof a.trace!=='string'||!/^[a-f0-9]{32}$/.test(a.trace)||
+    !['thinkpad-e480','vps','mac'].includes(a.node)||typeof a.trace!=='string'||!/^[a-f0-9]{32}$/.test(a.trace)||
     typeof a.code!=='string'||!Object.hasOwn(reasons,a.code)||
     a.action!==(['accepted','delivery','unavailable'].includes(a.code)?'sample':a.code==='recovered'?'rollback':'update')||
     ![a.observed,a.sent,a.target,a.version,a.elapsed_ms].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295)||

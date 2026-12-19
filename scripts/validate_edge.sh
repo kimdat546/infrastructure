@@ -32,6 +32,8 @@ node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts
 node apps/telemetry/retention-qa.ts
+node apps/telemetry/migrate-qa.ts
+node --test apps/telemetry/qa-samples.test.ts
 node apps/edge/test.ts
 node apps/edge/finops-browser.ts
 cargo build --locked --offline -p infra-edge --bin prepare-observation

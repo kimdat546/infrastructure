@@ -167,30 +167,88 @@ fn sample(path: &Path) -> Option<Value> {
         return None;
     }
     let v: Value = serde_json::from_slice(&out.stdout).ok()?;
-    if v.as_object()?.len() != 8
-        || v["node"] != NODE
-        || v["schema"] != 1
-        || v["observed"].as_u64()?.abs_diff(now()) > 30
-        || v["cpu_bp"].as_u64()? > 10000
-        || v["uptime_s"].as_u64()? > now()
-    {
-        return None;
-    }
-    for k in ["memory_bytes", "root_bytes", "network_bps"] {
-        let p = v.get(k)?;
-        if k == "network_bps" && p.is_null() {
-            continue;
-        }
-        if p.as_array()?.len() != 2 {
-            return None;
-        }
-        let (a, b) = (p[0].as_u64()?, p[1].as_u64()?);
-        if a.max(b) > 9007199254740991 || (k != "network_bps" && (a == 0 || b > a)) {
-            return None;
-        }
-    }
-    Some(v)
+    valid_sample(&v, now()).then_some(v)
 }
+/// Mirrors the receiver's schema 1 and schema 2 rules so a candidate binary that emits a sample the
+/// receiver would reject never passes the local probe.
+fn valid_sample(v: &Value, now: u64) -> bool {
+    let check = || -> Option<bool> {
+        let schema = v["schema"].as_u64()?;
+        let keys = match schema {
+            1 => 8,
+            2 => 15,
+            _ => return None,
+        };
+        if v.as_object()?.len() != keys
+            || v["node"] != NODE
+            || v["observed"].as_u64()?.abs_diff(now) > 30
+            || v["cpu_bp"].as_u64()? > 10000
+            || v["uptime_s"].as_u64()? > now
+        {
+            return None;
+        }
+        let pair = |k: &str| -> Option<(u64, u64)> {
+            let p = v.get(k)?.as_array()?;
+            let (a, b) = (p.first()?.as_u64()?, p.get(1)?.as_u64()?);
+            (p.len() == 2 && a.max(b) <= SAFE).then_some((a, b))
+        };
+        for k in ["memory_bytes", "root_bytes", "network_bps"] {
+            if k == "network_bps" && v[k].is_null() {
+                continue;
+            }
+            let (a, b) = pair(k)?;
+            if k != "network_bps" && (a == 0 || b > a) {
+                return None;
+            }
+        }
+        if schema == 1 {
+            return Some(true);
+        }
+        let null_or = |k: &str, ok: &dyn Fn(&Value) -> Option<bool>| {
+            v[k].is_null() || ok(&v[k]) == Some(true)
+        };
+        let load = |x: &Value| {
+            let a = x.as_array()?;
+            Some(
+                a.len() == 3
+                    && a.iter()
+                        .all(|n| n.as_u64().is_some_and(|n| n <= 100_000_000)),
+            )
+        };
+        let swap = |_: &Value| pair("swap_bytes").map(|(used, total)| used <= total);
+        let psi = |x: &Value| {
+            let o = x.as_object()?;
+            let list = |k: &str, n: usize| {
+                let p = &o.get(k)?;
+                if p.is_null() {
+                    return Some(true);
+                }
+                let a = p.as_array()?;
+                Some(a.len() == n && a.iter().all(|b| b.as_u64().is_some_and(|b| b <= 10000)))
+            };
+            Some(o.len() == 3 && list("cpu", 3)? && list("memory", 6)? && list("io", 6)?)
+        };
+        let temp = |x: &Value| x.as_i64().map(|t| (-400..=1500).contains(&t));
+        let word = |options: &'static [&'static str]| {
+            move |x: &Value| x.as_str().map(|s| options.contains(&s))
+        };
+        let limit = |x: &Value| x.as_u64().map(|n| n <= 100);
+        Some(
+            null_or("load_x100", &load)
+                && null_or("swap_bytes", &swap)
+                && null_or("psi_bp", &psi)
+                && null_or("temp_dc", &temp)
+                && null_or("mem_pressure", &word(&["normal", "warn", "critical"]))
+                && null_or(
+                    "thermal",
+                    &word(&["nominal", "fair", "serious", "critical"]),
+                )
+                && null_or("cpu_limit_pct", &limit),
+        )
+    };
+    check() == Some(true)
+}
+const SAFE: u64 = 9_007_199_254_740_991;
 struct Pilot {
     dir: PathBuf,
     boot: PathBuf,
@@ -468,6 +526,46 @@ echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"c
             self.p.update(&m, |_| Some(self.good.clone())).unwrap();
             assert_eq!(self.p.num("active"), u64::from(n));
         }
+    }
+    #[test]
+    fn probe_accepts_schema_one_and_two_only_when_well_formed() {
+        let t = now();
+        let v1 = json!({"schema":1,"node":NODE,"observed":t,"cpu_bp":150,"memory_bytes":[10,5],
+            "root_bytes":[10,8],"network_bps":null,"uptime_s":120});
+        assert!(valid_sample(&v1, t));
+        let mut v2 = v1.clone();
+        let extra = json!({"schema":2,"load_x100":[352,287,240],"swap_bytes":[1,2],
+            "psi_bp":{"cpu":[1,2,3],"memory":[1,2,3,0,0,0],"io":null},"temp_dc":646,
+            "mem_pressure":null,"thermal":null,"cpu_limit_pct":null});
+        v2.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        assert!(valid_sample(&v2, t));
+        let mut nulls = v2.clone();
+        for k in ["load_x100", "swap_bytes", "psi_bp", "temp_dc"] {
+            nulls[k] = Value::Null;
+        }
+        assert!(valid_sample(&nulls, t));
+        for (k, bad) in [
+            ("schema", json!(3)),
+            ("swap_bytes", json!([3, 2])),
+            ("load_x100", json!([1, 2])),
+            ("psi_bp", json!({"cpu":[10001,0,0],"memory":null,"io":null})),
+            ("psi_bp", json!({"cpu":null,"memory":[1,2,3],"io":null})),
+            ("temp_dc", json!(2000)),
+            ("thermal", json!("hot")),
+            ("cpu_limit_pct", json!(101)),
+        ] {
+            let mut x = v2.clone();
+            x[k] = bad;
+            assert!(!valid_sample(&x, t), "{k}");
+        }
+        let mut v1_extra = v1.clone();
+        v1_extra["temp_dc"] = json!(1);
+        assert!(!valid_sample(&v1_extra, t));
+        let mut v2_missing = v2.clone();
+        v2_missing.as_object_mut().unwrap().remove("thermal");
+        assert!(!valid_sample(&v2_missing, t));
     }
     #[test]
     fn bad_signature_target_expiry_and_forged_payload() {
