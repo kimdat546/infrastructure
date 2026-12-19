@@ -16,6 +16,29 @@ const ROUTES: [&str; 8] = [
     "/activity/",
     "/policies/",
 ];
+// PWA files (runbooks/PRIVATE_DASHBOARD.md#install-as-an-app-pwa). Optional so older
+// artifacts still load; each must be a regular file inside the build root.
+const PWA_FILES: [(&str, &str); 10] = [
+    ("/manifest.webmanifest", "application/manifest+json"),
+    ("/service-worker.js", "text/javascript; charset=utf-8"),
+    ("/offline.html", "text/html; charset=utf-8"),
+    ("/offline.css", "text/css; charset=utf-8"),
+    ("/icons/icon-192.png", "image/png"),
+    ("/icons/icon-512.png", "image/png"),
+    ("/icons/maskable-192.png", "image/png"),
+    ("/icons/maskable-512.png", "image/png"),
+    ("/icons/apple-touch-icon.png", "image/png"),
+    ("/icons/favicon-32.png", "image/png"),
+];
+const OFFLINE: &str = "/offline.html";
+const SERVICE_WORKER: &str = "/service-worker.js";
+// frame-ancestors is enforced in the HTTP header, not the meta policy.
+const ASSET_CSP: &str =
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'";
+const HTML_CSP: &str = "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; worker-src 'self'; manifest-src 'self'";
+// The service worker's own policy governs its fetch() calls: same-origin only.
+const WORKER_CSP: &str =
+    "default-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
 const MAX_FILE: usize = 4 * 1024 * 1024;
 const MAX_TOTAL: usize = 32 * 1024 * 1024;
 const MAX_ENTRIES: usize = 512;
@@ -64,6 +87,14 @@ impl StaticAssets {
             }
         }
         result.walk_app(&root.join("_app"), "/_app", 0)?;
+        for (url, mime) in PWA_FILES {
+            let path = root.join(url.trim_start_matches('/'));
+            match fs::symlink_metadata(&path) {
+                Ok(_) => result.insert(url.to_owned(), &path, mime)?,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+                Err(_) => return None,
+            }
+        }
         if !result.files.keys().any(|p| p.ends_with(".js")) {
             return None;
         }
@@ -88,7 +119,15 @@ impl StaticAssets {
         if bytes.len() > MAX_FILE {
             return None;
         }
-        if mime.starts_with("text/html") {
+        if url == OFFLINE {
+            // Static, data-free offline shell: strict own CSP and no scripts.
+            let html = std::str::from_utf8(&bytes).ok()?;
+            if !html.contains("content=\"default-src 'none'; style-src 'self'; img-src 'self'")
+                || html.to_ascii_lowercase().contains("<script")
+            {
+                return None;
+            }
+        } else if mime.starts_with("text/html") {
             let html = std::str::from_utf8(&bytes).ok()?;
             // Build provenance guard, not an authenticity proof: deploy only reviewed artifacts.
             if !html.contains("name=\"infra-build\" content=\"private-read-only\"")
@@ -154,18 +193,22 @@ impl StaticAssets {
         let asset = self.files.get(path)?;
         let mut response = Response::new(Body::from(asset.content.clone()));
         *response.status_mut() = StatusCode::OK;
+        let (cache, csp) = if path == SERVICE_WORKER {
+            // Revalidated on every update check so a release is picked up promptly.
+            ("private, no-cache", WORKER_CSP)
+        } else if asset.mime.starts_with("text/html") {
+            ("private, no-store", HTML_CSP)
+        } else {
+            ("private, no-store", ASSET_CSP)
+        };
         for (key, value) in [
             ("content-type", asset.mime),
-            ("cache-control", "private, no-store"),
+            ("cache-control", cache),
             ("x-content-type-options", "nosniff"),
             ("referrer-policy", "no-referrer"),
             ("x-frame-options", "DENY"),
             // Script/style policy is generated as a hash-based meta CSP by SvelteKit.
-            // frame-ancestors is enforced in the HTTP header, not the meta policy.
-            (
-                "content-security-policy",
-                "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
-            ),
+            ("content-security-policy", csp),
         ] {
             response
                 .headers_mut()
@@ -283,6 +326,46 @@ mod tests {
         let root = build_fixture();
         std::os::unix::fs::symlink("start.js", root.0.join("_app/immutable/entry/link.js"))
             .unwrap();
+        assert!(StaticAssets::load(&root.0).is_none());
+    }
+    #[test]
+    fn pwa_files_load_with_worker_and_html_headers() {
+        let root = build_fixture();
+        fs::create_dir_all(root.0.join("icons")).unwrap();
+        fs::write(root.0.join("manifest.webmanifest"), br#"{"name":"Infra"}"#).unwrap();
+        fs::write(root.0.join("service-worker.js"), b"self;").unwrap();
+        fs::write(root.0.join("icons/icon-192.png"), b"\x89PNG").unwrap();
+        let offline = root.0.join("offline.html");
+        fs::write(&offline, r#"<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'self'; img-src 'self'"><h1>Offline</h1>"#).unwrap();
+        let assets = StaticAssets::load(&root.0).unwrap();
+        let sw = assets.get("/service-worker.js").unwrap();
+        assert_eq!(sw.headers()["cache-control"], "private, no-cache");
+        assert!(
+            sw.headers()["content-security-policy"]
+                .to_str()
+                .unwrap()
+                .starts_with("default-src 'none'; connect-src 'self'")
+        );
+        let page = assets.get("/").unwrap();
+        assert_eq!(page.headers()["cache-control"], "private, no-store");
+        assert!(
+            page.headers()["content-security-policy"]
+                .to_str()
+                .unwrap()
+                .ends_with("worker-src 'self'; manifest-src 'self'")
+        );
+        assert_eq!(
+            assets.get("/manifest.webmanifest").unwrap().headers()["content-type"],
+            "application/manifest+json"
+        );
+        assert_eq!(
+            assets.get("/icons/icon-192.png").unwrap().headers()["content-type"],
+            "image/png"
+        );
+        assert!(assets.get("/offline.html").is_some());
+        assert!(assets.get("/icons/icon-512.png").is_none());
+        // The offline page must stay script-free.
+        fs::write(&offline, r#"<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'self'; img-src 'self'"><script>1</script>"#).unwrap();
         assert!(StaticAssets::load(&root.0).is_none());
     }
     #[test]

@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [sveltekit({
     adapter: adapter(),
     prerender: { entries: ['*'] },
+    // Registered by src/lib/pwa.ts so updates wait for an explicit reload prompt.
+    serviceWorker: { register: false },
     csp: {
       mode: 'hash',
       directives: {
@@ -17,6 +19,9 @@ export default defineConfig({
         'style-src-attr': ['unsafe-hashes', 'sha256-S8qMpvofolR8Mpjy4kQvEm7m1q8clzU4dfDH0AmvZjo='],
         'connect-src': ['self'],
         'img-src': ['self', 'data:'],
+        // PWA: same-origin manifest (fetched with Access cookies) and service worker only.
+        'manifest-src': ['self'],
+        'worker-src': ['self'],
         'object-src': ['none'],
         'base-uri': ['none'],
         'form-action': ['none']

@@ -181,13 +181,28 @@ try {
   assert.equal(latest.policy.new_jobs_allowed,false);
   assert.equal('traffic' in expanded,false);
   const files=JSON.parse(readFileSync(root+'/assets.js','utf8').slice('export default '.length,-2));
+  for(const path of ['/manifest.webmanifest','/service-worker.js','/offline.html','/offline.css',
+    '/icons/icon-192.png','/icons/icon-512.png','/icons/maskable-192.png','/icons/maskable-512.png','/icons/apple-touch-icon.png'])
+    assert(path in files,path);
   for(const path of Object.keys(files)){
     assert.equal((await send(path,'')).status,401);
     const r=await send(path);
     assert.equal(r.status,200);
-    assert.match(r.headers.get('cache-control'),/no-store/);
-    assert.equal(await r.text(),files[path][1]);
+    const [mime,body,encoding]=files[path];
+    assert.equal(r.headers.get('content-type'),mime);
+    const csp=r.headers.get('content-security-policy');
+    assert.match(csp,/frame-ancestors 'none'/);
+    if(path==='/service-worker.js'){
+      // Revalidated on every update check; its own fetch() calls are same-origin only.
+      assert.equal(r.headers.get('cache-control'),'private, no-cache');
+      assert.match(csp,/default-src 'none'; connect-src 'self'/);
+    } else assert.match(r.headers.get('cache-control'),/no-store/);
+    if(mime.startsWith('text/html')) assert.match(csp,/worker-src 'self'; manifest-src 'self'/);
+    if(encoding==='base64') assert(Buffer.from(await r.arrayBuffer()).equals(Buffer.from(body,'base64')),path);
+    else assert.equal(await r.text(),body);
   }
+  assert.match(files['/manifest.webmanifest'][0],/^application\/manifest\+json/);
+  assert.equal(files['/icons/icon-512.png'][0],'image/png');
   assert.equal(calls,4);
   console.log('Workerd signed API, JWKS errors, denial and asset checks passed');
   const browser=await chromium.launch();

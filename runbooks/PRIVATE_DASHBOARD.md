@@ -143,6 +143,59 @@ Owner steps:
 
 Rollback: untick GitHub on the app. OTP keeps working. No Worker, DNS or D1 change is involved.
 
+## Install as an app (PWA)
+
+Status (2026-12-19): source only, on branch `feat/dashboard-pwa`. Nothing is deployed, and no Cloudflare, Access or DNS setting has changed. The installed app becomes available after the owner deploys a release that contains this change.
+
+### What ships
+- `apps/dashboard/static/manifest.webmanifest`: name *Infrastructure Control Center*, short name *Infra*, `start_url` and `scope` `/`, `display: standalone`, theme `#F7F6EE` and background `#E2E4D8` (DESIGN.md light surface and canvas). The page's `theme-color` meta tags follow light/dark (`#F7F6EE` / `#292C27`) and the in-app theme choice.
+- Icons generated in-repo by `apps/dashboard/scripts/generate-icons.ts` (no dependencies, deterministic): `icon-192/512` (any), `maskable-192/512` (opaque, mark inside the safe zone), `apple-touch-icon` (180, opaque) and `favicon-32`. Regenerate with `npm run icons`. `npm run check` fails if the committed PNGs drift from the generator.
+- iOS meta tags: `apple-mobile-web-app-capable`, `apple-mobile-web-app-title` *Infra*, status bar style `default` (dark text on the light bar), `viewport-fit=cover`. The layout pads by `env(safe-area-inset-*)` so the notch, rounded corners and home indicator do not cover content. In a normal browser tab these insets are 0, so the browser layout is unchanged.
+- Service worker `src/service-worker/index.ts`, served at `/service-worker.js`:
+  - Caches only the data-free static shell: hashed `/_app/immutable/*` build files, PWA icons, the manifest and the offline page. The cache is versioned by build (`infra-shell-<version>`). Old `infra-shell-*` caches are deleted on activate.
+  - Never caches `/api/*`, route HTML (which renders evidence) or any redirected response. Precaching uses `redirect: 'error'`, so an Access login page can never be stored as a shell file.
+  - Navigations always go to the network. When the network fails, the worker shows `/offline.html`, a static page with no scripts and no data.
+  - Expired Access session: on a navigation, the Access redirect goes straight back to the browser, which follows it as a full-page navigation to the login page. On an API read, the worker observes the redirect instead of following it. It returns `401 {"error":"access_session_expired"}` and tells the page, which reloads once so that Access can show its login. The reload is rate-limited to once per minute, so a persistent denial cannot loop. The page keeps its *Access denied* state instead.
+  - Updates: a new worker installs and waits. The page shows *New version available · Reload*. Only that button sends `SKIP_WAITING` and reloads the page. The page checks for updates whenever the app returns to the foreground.
+- Headers (Worker `apps/edge/worker-http.ts`, and the local `infra-api` mirror):
+  - Every response keeps `frame-ancestors 'none'`, `nosniff`, `no-referrer` and `DENY`.
+  - HTML also allows `worker-src 'self'; manifest-src 'self'`. SvelteKit's hash-based meta CSP adds `manifest-src 'self'; worker-src 'self'` as well.
+  - `/service-worker.js` is served `private, no-cache` with its own policy `default-src 'none'; connect-src 'self'`.
+  - All other static and API responses stay `private, no-store`. Cache Storage ignores HTTP caching, so `no-store` does not stop the worker's explicit shell precache.
+
+### Access compatibility
+- The manifest is linked with `crossorigin="use-credentials"`, so the browser sends the `CF_Authorization` cookie and Access lets it through like any page request. The worker script, its update checks and the icons are same-origin requests that carry the cookie by default.
+- **Fallback owner step, only if a browser still fails to load the manifest or icons, or to register the worker behind Access** (symptoms: no install prompt, or *Manifest: Line: 1, column: 1, Syntax error* because the Access login HTML was returned). In Zero Trust → Access → Applications, add a separate self-hosted application, or a policy with action **Bypass**, whose destinations are only `infra.hypercoding.dev/manifest.webmanifest`, `infra.hypercoding.dev/service-worker.js` and `infra.hypercoding.dev/icons/*`. These files contain no data.
+  - Keep the main app, its owner-email Allow policy and every other path unchanged. Never bypass `/`, `/_app/*` or `/api/*`.
+  - Bypassed requests carry no Access JWT, so today's Worker returns 401 for them. A small, reviewed Worker change that serves exactly those public paths without the JWT would have to ship with the bypass.
+  - The agent makes neither change. Both are owner decisions.
+
+### Install on a phone
+- **iPhone/iPad (Safari):** open `https://infra.hypercoding.dev`, sign in through Access, then tap **Share → Add to Home Screen → Add**. The icon is named *Infra*.
+- **Android (Chrome):** open the site, sign in, then tap **⋮ → Install app** (or *Add to Home screen → Install*).
+- **Separate login inside the app.** An installed app on iOS has its own cookie jar: the Safari sign-in does not carry over, so the first launch shows the Access login again inside the app. Android usually shares Chrome's cookies, but it can also ask again. When the session expires, the app reloads into the Access login automatically (see above).
+- Offline, the app opens the offline page (*You're offline*) and shows no evidence. *Try again* reloads once the connection is back.
+
+### Session length (owner decision, not changed)
+The current Access session lasts about 15 minutes, and the Worker rejects application tokens that live longer than 900 s (`exp − iat > 900` in `apps/edge/worker-http.ts`). In an installed app this means frequent re-logins, and with email OTP each one needs a new code, which gets tiresome.
+- Recommended: GitHub login with a passkey (see *Login methods* above). Re-login is then one tap plus Face ID / fingerprint.
+- Optional: a longer session. The Access application session duration and the Worker's 900-second limit must change together, in one reviewed change. Otherwise every token from the longer session fails with 401. A longer session also widens the window in which a stolen device or cookie works, so pick the shortest duration that is tolerable.
+
+### Later: Web Push
+An installed PWA can receive Web Push notifications, including on iOS 16.4+ when the app is installed to the Home Screen. Alerts such as credit thresholds or a failed health check could use this later. That would need VAPID keys (a new secret), a subscription store and a sender, and the free-tier cost would have to be checked. It is new scope and needs separate owner approval.
+
+### Verify (offline)
+`cd apps/dashboard && npm run check && npm run build && npm test`. The Playwright file `e2e/pwa.spec.ts` checks:
+- the manifest fields and Chromium's manifest parser, plus the link's `crossorigin`;
+- the iOS meta tags;
+- that the icons are reachable PNGs of the declared sizes, and that maskable and Apple icons are opaque;
+- that the worker registers and caches only shell paths (no `/api`, no route HTML);
+- the offline page;
+- the single re-authentication on an Access redirect, and no second reload within a minute;
+- that the update prompt waits for the click and that old caches are cleaned.
+
+`scripts/validate_edge.sh` checks the Worker and `infra-api` headers and the bytes of each PWA file.
+
 ## Trust boundaries
 
 - A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes. The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
