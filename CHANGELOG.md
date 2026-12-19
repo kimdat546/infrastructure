@@ -460,3 +460,16 @@ protected-service impact, plus rollback and bounded stateful recovery
 evidence. No placement is selected or executed. Direct Rust checks passed
 (69 unit, including 5 new, and 3 parity); workspace rustfmt passed. Locked
 offline CLI and process checks could not start without cached `ring`.
+
+### 2026-12-19 · Accept the M6 offline fixture checkpoint
+
+The owner reported a clean apply and Mac PASS at PR #3 `65fd722`:
+infra-core 72/72, infra-finops-json 60/60 including
+`placement_evidence_cli`, `placement review --fixture`, inventory validation
+and Rust formatting. The checked fixture covers one explicitly scoped
+proposal; no workload was moved, no account balance or actual costs were
+verified, and no real recovery or restore was performed.
+
+Record the remaining owner decisions in the M6 checklist and consolidate
+the M1–M6 offline handoff. Documentation only; no code, schedules, live
+approval, execution, credential, ops-branch or seven-day trial changes.
