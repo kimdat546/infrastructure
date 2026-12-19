@@ -5,6 +5,8 @@
   import { page } from '$app/state';
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { dev } from '$app/env';
+  import { registerPwa } from '../lib/pwa';
   import type { Snippet } from 'svelte';
   let { children }: { children: Snippet } = $props();
   let theme = $state('system');
@@ -22,6 +24,12 @@
   const icons: Record<string,string> = {grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',cpu:'M7 7h10v10H7z M10 3v4 M14 3v4 M10 17v4 M14 17v4 M3 10h4 M3 14h4 M17 10h4 M17 14h4',server:'M3 4h18v6H3z M3 14h18v6H3z M7 7h1 M7 17h1',folder:'M3 5h7l2 3h9v12H3z',network:'M9 3h6v5H9z M3 16h6v5H3z M15 16h6v5h-6z M12 8v4 M6 16v-4h12v4',wallet:'M3 5h17v15H3z M20 11h-6v5h6',activity:'M2 12h5l3-8 4 16 3-8h5',shield:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z'};
   onMount(()=>{try{const saved=localStorage.getItem('infra-theme');if(saved==='light'||saved==='dark')theme=saved;}catch{}});
   $effect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('infra-theme',theme);}catch{}});
+  let applyUpdate = $state<(()=>void)|null>(null);
+  let updating = $state(false);
+  onMount(()=>dev?undefined:registerPwa({onUpdate:(apply)=>{applyUpdate=apply;}}));
+  // Standalone status bar follows the in-app theme choice, not only the system scheme.
+  $effect(()=>{const colors:Record<string,string>={light:'#F7F6EE',dark:'#292C27'};for(const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')){const own=m.media.includes('dark')?'#292C27':'#F7F6EE';m.content=colors[theme]??own;}});
+  function reloadForUpdate(){if(!applyUpdate||updating)return;updating=true;applyUpdate();}
   function openPalette(){ search=''; palette.showModal(); }
   function shortcut(e:KeyboardEvent){if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!palette.open)openPalette();}}
   function select(href:string){palette.close();void goto(href);}
@@ -49,6 +57,13 @@
     <footer>Infrastructure · Contract v1 · {privateBuild ? "Private API read-only" : "Synthetic preview only"}</footer>
   </div>
 </div>
+{#if applyUpdate}
+  <div class="update-prompt" role="status" aria-live="polite">
+    <span><strong>New version available.</strong> Reload to use it.</span>
+    <button type="button" class="primary" disabled={updating} onclick={reloadForUpdate}>{updating?'Reloading…':'Reload'}</button>
+    <button type="button" disabled={updating} onclick={()=>applyUpdate=null}>Later</button>
+  </div>
+{/if}
 <dialog bind:this={palette} onclose={()=>opener?.focus()} aria-labelledby="palette-title">
   <div class="dialog-head"><h2 id="palette-title">Find a page</h2><button type="button" onclick={()=>palette.close()}>Close</button></div>
   <label>Search pages <input bind:value={search} placeholder="Find a workspace page" /></label>

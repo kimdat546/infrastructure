@@ -4,7 +4,22 @@ import {billingView,type MonthlySummary} from '../dashboard/src/lib/github-billi
 import {decode,type Compared} from '../dashboard/src/lib/private-api';
 
 export interface AccessEnv { ISSUER:string; AUDIENCE:string; OWNER:string }
-export type AssetMap = Record<string, [string, string]>;
+// [mime, body] for text; [mime, base64 body, 'base64'] for binary files such as PNG icons.
+export type AssetMap = Record<string, [string, string] | [string, string, 'base64']>;
+// Static responses: header CSP adds frame-ancestors (not allowed in the meta policy). HTML also
+// allows the same-origin manifest and service worker; the SvelteKit meta CSP covers the rest.
+const assetCsp="frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'";
+const htmlCsp=assetCsp+"; worker-src 'self'; manifest-src 'self'";
+// The service worker's own policy governs its fetch() calls: same-origin only.
+const workerCsp="default-src 'none'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'";
+export function assetResponse(path:string,[mime,body,encoding]:AssetMap[string]):Response {
+  const headers:Record<string,string>={...common,'content-type':mime,
+    'content-security-policy':path==='/service-worker.js'?workerCsp:mime.startsWith('text/html')?htmlCsp:assetCsp};
+  // Revalidate the worker script on every update check so a release is picked up promptly.
+  if (path==='/service-worker.js') headers['cache-control']='private, no-cache';
+  const bytes=encoding==='base64'?Uint8Array.from(atob(body),c=>c.charCodeAt(0)):body;
+  return new Response(bytes,{headers});
+}
 const maxInventoryBytes=32_768;
 const v6 = 'application/vnd.infra.inventory.v6+json';
 type KeyMap = Map<string, CryptoKey>;
@@ -252,9 +267,7 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
         if (['/api/v1/audit','/api/v1/machines','/api/v1/machine-history','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
           return withinGrant(await supplemental(url.pathname,env),auth);
         if (!Object.hasOwn(assets,url.pathname)) return deny(404);
-        const [mime,body]=assets[url.pathname];
-        return withinGrant(new Response(body,{headers:{...common, 'content-type':mime,
-          'content-security-policy':"frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"}}),auth);
+        return withinGrant(assetResponse(url.pathname,assets[url.pathname]),auth);
       } catch { return deny(503); }
     }
   };

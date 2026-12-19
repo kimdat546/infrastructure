@@ -2,9 +2,8 @@
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md) (incl. *Chính sách tự động*), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md). History: [CHANGELOG.md](CHANGELOG.md) and the [previous full handoff at `1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md).
 
 ## Branches and PRs (observed via gh, 2026-12-19)
-- PRs #1–#12 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12 — [chờ chủ] deploy first, then set Access Session Duration to 7 days, see [runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
+- PRs #1–#13 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13 — [chờ chủ] deploy first, then set Access Session Duration to 7 days, see [runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
 - `cleanup/remove-redundant` → `main`: removes M3–M6 fixtures, dead code, the Docker simulation chain and stale runbooks per [docs/cleanup-candidates-2026-12-19.md](docs/cleanup-candidates-2026-12-19.md). Merge is owner-only.
-- Open elsewhere: PR #13 `feat/dashboard-pwa` (another session). Do not touch `apps/dashboard` PWA or `apps/edge/worker-http.ts` from this branch.
 - Remote branches: 55 merged/one-shot branches deleted 2026-12-19 (list + tip SHAs in CHANGELOG). Kept: `main`, `ops/billing-read-once` (evidence of run 50371587506; do not delete or push), `feat/*`, `cleanup/*`, and `phase-r/docker-rust-final-check`, `phase-r/mcp-policy-1`, `phase-r/mcp-policy-2`, `phase-r/private-static-1` (superseded, owner decides).
 
 ## Telemetry history/retention (2026-12-19, [PR #7](https://github.com/kimdat546/infrastructure/pull/7), merged)
