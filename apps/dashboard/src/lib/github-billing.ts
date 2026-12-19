@@ -110,7 +110,15 @@ async function readJson(r:Response, max:number):Promise<unknown> {
   } finally { reader.releaseLock(); }
 }
 
-// Same scoped endpoint, one read, no provider collection or second request.
+export class DashboardHttpError extends Error {
+  readonly retryable: boolean;
+  constructor(response: Response) {
+    super('API unavailable');
+    this.retryable = [502, 503, 504].includes(response.status) && !response.headers.has('retry-after');
+  }
+}
+
+// Same scoped endpoint, one read per attempt. Never fetch a second endpoint.
 // The current v6 runtime returns plain inventory. The negotiated wrapper is
 // an offline candidate and is never reconstructed from the demo or the detail API.
 export async function privateView<T>(finops:boolean, signal:AbortSignal, inventory:(v:unknown)=>T,
@@ -119,8 +127,10 @@ export async function privateView<T>(finops:boolean, signal:AbortSignal, invento
   if (finops) headers.set('X-Infra-View','finops-v1');
   const r = await fetcher('/api/v1/dashboard',{headers,credentials:'same-origin',cache:'no-store',redirect:'error',signal});
   if (r.status === 401 || r.status === 403) throw Error('Access denied');
-  if (!r.ok || r.redirected || r.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
-    throw Error('API unavailable');
+  if (r.redirected) throw Error('Access denied');
+  if (!r.ok) throw new DashboardHttpError(r);
+  if (r.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json')
+    throw Error('Invalid API evidence');
   const input = await readJson(r,finops ? 1_048_576 : 32_768);
   if (finops && fields(input,['inventory','github_billing_view'])) {
     if (!r.headers.get('cache-control')?.split(',').some(v => v.trim().toLowerCase() === 'no-store'))

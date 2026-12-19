@@ -629,3 +629,11 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Reconciled [milestone acceptance](ROADMAP.md), [current evidence](PROJECT_STATE.md), handoff and runbooks with main at `9c3ee35`. Linked retired runbooks to their historical copies.
 - Distinguished the recorded staging drill from owner-reported production use. Signed-in reads, ThinkPad update and production retention remain unverified.
 - Offline inventory validation passed. Documentation only, no deployment or provider changes.
+
+## 2026-12-19 — Dashboard first load
+
+- Wrangler confirmed version `6266af44` (source `9c1f762`). The owner reported initial failure and later success. Cloudflare aggregates support a client timeout but cannot prove the browser aborted that particular read. Direct navigation negotiates schema 2 while Overview requests v6.
+- Before the fix, a local Chromium run with a six-second synthetic provider delay aborted at 5,001 ms. The isolated collector and Wasm renderer returned valid v6 at 6,007 ms. The warm read took 1 ms with no extra provider calls. HTTP 503 and malformed responses also produced the old generic error.
+- The UI now allows 30 seconds total, including one delayed retry for early 502/503/504 responses without Retry-After. Denials, redirects, ambiguous fetch failures, invalid data and cancellations do not retry. Navigation clears evidence and cancels pending work.
+- After the fix, Chromium displayed the same synthetic cold load at first attempt (v6 ready in 6,010 ms). Private build and checks passed, as did 32 Node tests, 10 private browser tests and the signed workerd suite with cold and warm cache checks. Playwright used an isolated loopback port because the default was busy. A paused-clock navigation test initially stalled until the test advanced SvelteKit's navigation frame.
+- No production deployment or live cache changes.
