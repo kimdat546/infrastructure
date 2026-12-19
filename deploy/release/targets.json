@@ -1,0 +1,391 @@
+{
+  "schema": "infra-release-targets-v1",
+  "_comment": "M5 release targets (runbooks/RELEASE.md). Account is pinned by SHA-256 only; the raw id comes from INFRA_CF_ACCOUNT_ID. Binding lists are names/types only.",
+  "targets": [
+    {
+      "name": "dashboard-staging",
+      "kind": "staging",
+      "script": "infra-dashboard-staging",
+      "account_sha256": "4bfd0ffde547d969f7a7a6548cc349215784275a3026cf7339e51da99b5c98ae",
+      "build": "dashboard",
+      "main_module": "worker.js",
+      "compatibility_date": "2026-07-30",
+      "compatibility_flags": [],
+      "modules": [
+        {
+          "name": "worker.js",
+          "content_type": "application/javascript+module",
+          "source": "target/edge/worker.js"
+        },
+        {
+          "name": "assets.js",
+          "content_type": "application/javascript+module",
+          "source": "target/edge/assets.js"
+        },
+        {
+          "name": "api.wasm",
+          "content_type": "application/wasm",
+          "source": "target/edge/api.wasm"
+        }
+      ],
+      "required_bindings": [],
+      "optional_bindings": [],
+      "base_url": null,
+      "workers_dev": "during_probes",
+      "bootstrap_allowed": true,
+      "drill_allowed": true,
+      "timing": {
+        "settle_seconds": 10,
+        "attempts": 12,
+        "interval_seconds": 5,
+        "confirm_rounds": 2
+      },
+      "checks": [
+        {
+          "name": "anon_root",
+          "method": "GET",
+          "path": "/",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "anon_finops",
+          "method": "GET",
+          "path": "/finops/",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "anon_session_api",
+          "method": "GET",
+          "path": "/api/v1/session",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "bogus_access_cookie",
+          "method": "GET",
+          "path": "/api/v1/machines",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store",
+          "headers": [
+            [
+              "cookie",
+              "CF_Authorization=infra-release-bogus"
+            ]
+          ]
+        },
+        {
+          "name": "bogus_access_assertion",
+          "method": "GET",
+          "path": "/api/v1/session",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store",
+          "headers": [
+            [
+              "cf-access-jwt-assertion",
+              "e30.e30.infra-release-bogus"
+            ]
+          ]
+        },
+        {
+          "name": "anon_post",
+          "method": "POST",
+          "path": "/api/v1/session",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "{\"error\":\"request_denied\"}",
+          "cache_control_contains": "no-store"
+        }
+      ]
+    },
+    {
+      "name": "dashboard",
+      "kind": "production",
+      "script": "infra-dashboard",
+      "account_sha256": "4bfd0ffde547d969f7a7a6548cc349215784275a3026cf7339e51da99b5c98ae",
+      "build": "dashboard",
+      "main_module": "worker.js",
+      "compatibility_date": "2026-07-30",
+      "compatibility_flags": [],
+      "modules": [
+        {
+          "name": "worker.js",
+          "content_type": "application/javascript+module",
+          "source": "target/edge/worker.js"
+        },
+        {
+          "name": "assets.js",
+          "content_type": "application/javascript+module",
+          "source": "target/edge/assets.js"
+        },
+        {
+          "name": "api.wasm",
+          "content_type": "application/wasm",
+          "source": "target/edge/api.wasm"
+        }
+      ],
+      "required_bindings": [
+        {
+          "name": "MACHINES",
+          "type": "d1"
+        },
+        {
+          "name": "AUDIENCE",
+          "type": "secret_text"
+        },
+        {
+          "name": "ISSUER",
+          "type": "secret_text"
+        },
+        {
+          "name": "OWNER",
+          "type": "secret_text"
+        },
+        {
+          "name": "STORAGE",
+          "type": "secret_text"
+        }
+      ],
+      "optional_bindings": [
+        {
+          "name": "HISTORY",
+          "type": "d1"
+        },
+        {
+          "name": "CF_READ_TOKEN",
+          "type": "secret_text"
+        },
+        {
+          "name": "GH_READ_TOKEN",
+          "type": "secret_text"
+        }
+      ],
+      "base_url": "https://infra.hypercoding.dev",
+      "workers_dev": "disabled",
+      "bootstrap_allowed": false,
+      "drill_allowed": false,
+      "timing": {
+        "settle_seconds": 15,
+        "attempts": 12,
+        "interval_seconds": 5,
+        "confirm_rounds": 2
+      },
+      "checks": [
+        {
+          "name": "anon_root",
+          "method": "GET",
+          "path": "/",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_finops",
+          "method": "GET",
+          "path": "/finops/",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_machines_api",
+          "method": "GET",
+          "path": "/api/v1/machines",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_session_api",
+          "method": "GET",
+          "path": "/api/v1/session",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_activity_api",
+          "method": "GET",
+          "path": "/api/v1/activity",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_manifest",
+          "method": "GET",
+          "path": "/manifest.webmanifest",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "anon_service_worker",
+          "method": "GET",
+          "path": "/service-worker.js",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        },
+        {
+          "name": "bogus_access_cookie",
+          "method": "GET",
+          "path": "/api/v1/session",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev",
+          "headers": [
+            [
+              "cookie",
+              "CF_Authorization=infra-release-bogus"
+            ]
+          ]
+        },
+        {
+          "name": "bogus_access_assertion",
+          "method": "GET",
+          "path": "/api/v1/session",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev",
+          "headers": [
+            [
+              "cf-access-jwt-assertion",
+              "e30.e30.infra-release-bogus"
+            ]
+          ]
+        },
+        {
+          "name": "anon_post",
+          "method": "POST",
+          "path": "/api/v1/session",
+          "expect_status": [
+            302
+          ],
+          "location_prefix": "https://kimdat546.cloudflareaccess.com/cdn-cgi/access/login/infra.hypercoding.dev"
+        }
+      ]
+    },
+    {
+      "name": "telemetry",
+      "kind": "production",
+      "script": "infra-telemetry",
+      "account_sha256": "4bfd0ffde547d969f7a7a6548cc349215784275a3026cf7339e51da99b5c98ae",
+      "build": "telemetry",
+      "main_module": "receiver.js",
+      "compatibility_date": "2026-07-30",
+      "compatibility_flags": [],
+      "modules": [
+        {
+          "name": "receiver.js",
+          "content_type": "application/javascript+module",
+          "source": "target/telemetry/receiver.js"
+        }
+      ],
+      "required_bindings": [
+        {
+          "name": "MACHINES",
+          "type": "d1"
+        }
+      ],
+      "optional_bindings": [
+        {
+          "name": "VPS_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "THINKPAD_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "MAC_KEY",
+          "type": "secret_text"
+        },
+        {
+          "name": "THINKPAD_RELEASE",
+          "type": "secret_text"
+        }
+      ],
+      "base_url": "https://telemetry.hypercoding.dev",
+      "workers_dev": "disabled",
+      "bootstrap_allowed": false,
+      "drill_allowed": false,
+      "timing": {
+        "settle_seconds": 15,
+        "attempts": 12,
+        "interval_seconds": 5,
+        "confirm_rounds": 2
+      },
+      "checks": [
+        {
+          "name": "health_release_offer",
+          "method": "GET",
+          "path": "/v1/stable/thinkpad-e480",
+          "expect_status": [
+            200,
+            204
+          ],
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "deny_root",
+          "method": "GET",
+          "path": "/",
+          "expect_status": [
+            403
+          ],
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "deny_sample_get",
+          "method": "GET",
+          "path": "/v1/samples",
+          "expect_status": [
+            403
+          ]
+        },
+        {
+          "name": "reject_malformed_sample",
+          "method": "POST",
+          "path": "/v1/samples",
+          "headers": [
+            [
+              "content-type",
+              "application/json"
+            ]
+          ],
+          "body": "{}",
+          "expect_status": [
+            400
+          ]
+        }
+      ]
+    }
+  ]
+}

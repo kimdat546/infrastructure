@@ -301,7 +301,12 @@ pub mod dashboard;
 #[cfg(unix)]
 pub mod finops_cli;
 pub mod inventory;
+#[cfg(unix)]
+pub mod jobs;
 mod monthly_summary;
+pub mod release;
+#[cfg(unix)]
+pub mod release_native;
 pub mod wire;
 
 // Summary is supplemental, never added to primary usage totals.

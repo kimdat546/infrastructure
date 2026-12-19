@@ -117,6 +117,46 @@ fn main() -> ExitCode {
             eprintln!("Native Docker metadata transport unavailable on this target.");
             ExitCode::FAILURE
         }
+    } else if args.first().is_some_and(|a| a == "job") {
+        #[cfg(unix)]
+        {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let (report, code) = infra_finops_json::jobs::cli(&root, &args[1..]);
+            let mut out = io::stdout().lock();
+            if serde_json::to_writer_pretty(&mut out, &report).is_err() || writeln!(out).is_err() {
+                return ExitCode::FAILURE;
+            }
+            ExitCode::from(code)
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("Job dispatch unavailable on this target.");
+            ExitCode::FAILURE
+        }
+    } else if args.first().is_some_and(|a| a == "release") {
+        #[cfg(unix)]
+        {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let root = root.canonicalize().unwrap_or(root);
+            let rest: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(String::from))
+                .collect();
+            match rest {
+                Some(rest) if !rest.is_empty() => {
+                    infra_finops_json::release_native::main(&root, &rest)
+                }
+                _ => {
+                    println!("{}", infra_finops_json::release_native::HELP);
+                    ExitCode::from(2)
+                }
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("Release tool unavailable on this target.");
+            ExitCode::FAILURE
+        }
     } else if args.len() == 1 && args[0] == "--help" {
         println!("infra demo    Print synthetic dashboard contract v1 (offline only)");
         println!(
@@ -128,6 +168,10 @@ fn main() -> ExitCode {
         );
         println!(
             "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
+        );
+        println!("{}", infra_finops_json::jobs::USAGE);
+        println!(
+            "infra release plan|apply|verify|rollback    M5 Worker release tool (runbooks/RELEASE.md)"
         );
         ExitCode::SUCCESS
     } else {

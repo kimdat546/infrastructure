@@ -1,8 +1,32 @@
 # ThinkPad pilot · 2026-12-18
 
-## Live status on 2026-12-18
+## Live status on 2026-12-19 (installed, observed)
 
-Cloudflare steps 1–4 below are complete except for a fresh owner session. Do not re-provision. The dedicated infra-machines D1 is bound to both Workers. The exact telemetry.hypercoding.dev custom domain routes to infra-telemetry only, with alternate URLs disabled. The retrieved receiver.js SHA-256 is dde76f041d068a11087685b34c767f930c2fd3ee16c5c98979f82e1bc78b6110. No device keys or signed releases were published. HTTPS GET for the ThinkPad offer returned 204. Root, sample and audit GETs and two forged POSTs returned 403. Malformed sample returned 400. Database read-back confirmed zero samples and zero events. Verify a real enrolled signature after the ordinary-user check and installation approval. Keep the VPS excluded.
+Owner approval 2026-12-19 16:38 ICT ("tự làm hết"). Observed by the agent through `ssh thinkpad`, `gh` and `wrangler` on 2026-12-19 around 09:40–10:00 UTC.
+
+| What | Where | Value |
+|---|---|---|
+| Release signing key | GitHub environment `agent-release` (main-only branch policy), secret `AGENT_RELEASE_KEY`, variable `AGENT_RELEASE_PUBLIC` | public `bb1174aa61c13989e16f91922ad04fd90294a876a52f3e231f1677937a65b0c1`; created by `scripts/setup_agent_release.sh` with Homebrew OpenSSL 4.1 (macOS LibreSSL has no Ed25519); no copy of the private key kept |
+| Signed release | [agent-1](https://github.com/kimdat546/infrastructure/releases/tag/agent-1), run [50471990870](https://github.com/kimdat546/infrastructure/actions/runs/50471990870), source `9c1f762` | asset SHA-256 `2aeccb04ad59cd5d45b30bfabed667a0b9f0cbcaccb891089fa03a8478b21eb3`, manifest expires `1798278102` (2026-12-26 09:41 UTC) |
+| Kit on host | `~/infra-pilot-9c1f762` (deploy/thinkpad files from `9c1f762` + bootstrap binaries) | `infra-agent` `5ae38653…539b4`, `infra-updater` `f33f1c26…6acd81` (full digests in the kit's `SHA256SUMS`) |
+| Installed | `/opt/infra-pilot/{infra-agent,infra-updater}` (root 0755), `/etc/infra-pilot/{release.pub,device.key,enrolled}`, `/etc/systemd/system/infra-pilot.{service,timer}`, state in `/var/lib/private/infra-pilot` | `sudo ./install.sh install <release public hex>` |
+| Device key | created on the ThinkPad by the installer (`/etc/infra-pilot/device.key`, root 0600); never left the host | public `18b7e8f2876f5bab18d39a5cf09fbd623060003f37fa814f039358cef3483e70` = `THINKPAD_KEY` |
+| Receiver | `infra-telemetry` secrets `THINKPAD_KEY`, `MAC_KEY`, `THINKPAD_RELEASE` (= agent-1 `manifest.txt`, served byte-identical at `/v1/stable/thinkpad-e480`) | versions `df63a70e` (keys), `89ab9b54` (release offer); code unchanged from `4ea1244b` |
+| Timer | `infra-pilot.timer` enabled and active (every 5 min); updater checks the offer hourly | first tick `accepted` at 09:45:02 UTC |
+
+**Bootstrap build deviation.** The installed bootstrap (build 0) and updater are `x86_64-unknown-linux-musl` static-pie binaries cross-built on the Mac from `9c1f762`, not the `x86_64-unknown-linux-gnu` build named below: the Mac has no Linux glibc toolchain and the ThinkPad has no compiler. ring's C/asm is compiled freestanding (`RING_CORE_NOSTDLIBINC`, ring's own cross-build mode) and linked with `rust-lld`; see [Rebuild and verify](#rebuild-and-verify). Same source and trust root; the signed release agent-1 is the CI's gnu build and replaces build 0 at the first hourly update check.
+
+**Checks (2026-12-19).** `./install.sh check` as the ordinary user passed. The sample matched native counters at the same time: `/proc/loadavg` 0.08 0.13 0.10 vs `load_x100` `[8,13,10]`; MemTotal 8031408 kB = 8224161792 B; swap `[0, 8480878592]` = SwapTotal, nothing used; root bytes = `df -B1 /`; `temp_dc` 410 vs `coretemp` 41.0 °C; PSI all zero, matching `/proc/pressure/*`; 8 cores. `infra-updater verify` accepted agent-1 with the release public key ("Authenticated ThinkPad build 1") and rejected the same manifest for a different file; `infra-updater probe` accepted the agent-1 binary (schema 2). One service tick: `Result=success`, journal `{"action":"sample","code":"accepted",…,"version":0}`; D1 `machine_status`, `machine_metrics` and `agent_audit` each got the row. Replay: a fresh signed envelope posted twice returned 204 then **409**; a signed envelope with an altered value returned **403**; an altered node label 400; unsigned POST 400. Clock synchronized (timedatectl). Docker, Dify, AdGuard, Tailscale and firewall untouched; no port opened. The old kit `~/infra-pilot-b796167` was left in place, unused.
+
+**Stop, remove, revoke.**
+- Pause updates only: `sudo touch /etc/infra-pilot/pause`.
+- Stop sampling: `sudo systemctl disable --now infra-pilot.timer` (wait for the running tick).
+- Withdraw the release offer: `wrangler secret delete THINKPAD_RELEASE --name infra-telemetry` (endpoint returns 204 again); clear it anyway before 2026-12-26 or replace it with the next build.
+- Revoke the device: `wrangler secret delete THINKPAD_KEY --name infra-telemetry`; only after that remove `/etc/infra-pilot/device.key`.
+- Uninstall (after stopping): `sudo rm /etc/systemd/system/infra-pilot.{service,timer} && sudo systemctl daemon-reload`, then remove `/opt/infra-pilot`, `/etc/infra-pilot` and `/var/lib/private/infra-pilot`. Those deletions remove local state and keys: ask the owner first. D1 rows age out by retention (30/90 days).
+- Release key loss or rotation needs a new `AGENT_RELEASE_KEY` and a supervised replacement of `/etc/infra-pilot/release.pub` (see Lifecycle).
+
+Earlier state (2026-12-18, Cloudflare steps 1–4, no device keys) is in the [previous revision](https://github.com/kimdat546/infrastructure/blob/9c1f7620a4248f013268ef41b2744a16ac729e7c/runbooks/THINKPAD_PILOT.md).
 
 ## Scope
 
@@ -20,6 +44,19 @@ RUSTFLAGS='-C target-feature=+crt-static' cargo build --release --target x86_64-
 bash scripts/check_thinkpad.sh
 ```
 
+From a Mac without a Linux toolchain (used for the 2026-12-19 bootstrap): `rustup target add x86_64-unknown-linux-musl` and `rustup component add llvm-tools`, then
+
+```sh
+B=$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin
+CC_x86_64_unknown_linux_musl=clang \
+CFLAGS_x86_64_unknown_linux_musl='--target=x86_64-unknown-linux-gnu -ffreestanding -nostdlibinc -DRING_CORE_NOSTDLIBINC' \
+AR_x86_64_unknown_linux_musl=$B/llvm-ar \
+RUSTFLAGS='-C target-feature=+crt-static -C linker=rust-lld -C linker-flavor=ld.lld' \
+cargo build --release --locked --target x86_64-unknown-linux-musl -p infra-native --bin infra-agent --bin infra-updater
+```
+
+Apple `ar` writes no ELF symbol index (link fails on `ring_core_*` symbols) and clang's headers defer to system libc headers for a musl target, hence `llvm-ar`, the gnu triple for the C objects and ring's no-libc-headers mode. `check_thinkpad.sh` expects the gnu build and does not run on macOS; verify such a kit on the target with `./install.sh check` and `infra-updater verify`/`probe` against a signed release.
+
 The local test uses a disposable Ed25519 key and actual Linux binary. It checks manifest interoperability and unit syntax. Mock binaries exercise interruption, broken candidates, active-slot corruption, rollback and downgrade protection. These offline checks do not test live systemd, release fetches or sandbox behavior on the target.
 
 ## Cloudflare change plan
@@ -28,7 +65,7 @@ The local test uses a disposable Ed25519 key and actual Linux binary. It checks 
 2. Provision an empty dedicated D1 only after approval. Apply apps/telemetry/schema.sql, audit.sql and audit-index.sql separately in that order. The live database now needs the single [telemetry v2 migration](MACHINE_TELEMETRY.md#telemetry-v2-migration) (renames `latest_samples` to `machine_status`, adds `machine_metrics` and `telemetry_meta`, rebuilds `agent_audit` to allow `mac`), applied immediately before deploying the matching receiver and dashboard; it replaces the earlier history.sql/retention-meta.sql step. **[chờ chủ]**: needs the owner's "đồng ý deploy". Bind as MACHINES to both applications. The dashboard uses only SELECT. D1 bindings are write-capable. The standalone receiver has no read path for private data. Do not share provider history. Review edge abuse limits and D1 retention before leaving it enabled.
 3. Use the validated target/telemetry/receiver.js module on a dedicated Worker with compatibility date 2026-07-30. Check route conflicts first. Only attach the exact telemetry.hypercoding.dev custom domain. No device keys initially. Verify HTTPS and denial of unsigned requests. A missing THINKPAD_RELEASE returns HTTP 204 for GET /v1/stable/thinkpad-e480. This public manifest must never contain credentials. The endpoint cannot authorize updates without a valid offline signature.
 4. Apply the private dashboard release process and verify unchanged Access denials including /api/v1/audit. Verified owner session should see the empty audit history. Restore the last known good dashboard version and bindings if acceptance fails. Keep hostname ownership and return a locked response at intake on rollback. Preserve data. Never remove the exact host to expose a wildcard.
-5. Obtain specific server installation approval. Install using the archived instructions. Register only the device **public** hex value as THINKPAD_KEY. First run one service tick and compare Machines, Activity and service journal. Check rejection of a replay and verify time, disk, CPU and RAM. Require owner approval before enabling a timer. No scheduled work has been created in this phase.
+5. **Done 2026-12-19** (see [Live status](#live-status-on-2026-12-19-installed-observed)). Obtain specific server installation approval. Install using the archived instructions. Register only the device **public** hex value as THINKPAD_KEY. First run one service tick and compare Machines, Activity and service journal. Check rejection of a replay and verify time, disk, CPU and RAM. Require owner approval before enabling a timer (given 2026-12-19; timer enabled).
 
 ## Telemetry v2 and the pilot (2026-12-19, source only)
 
@@ -50,7 +87,7 @@ A failed local probe retains the prior version. Interrupted activation quarantin
 
 ## Evidence and limits
 
-Signed audit records use a separate signature domain. They include device actor, action, build numbers, event time, elapsed milliseconds, trace ID and a fixed reason code. No free-text commands, exception dumps or identity supplied by the caller. Sample delivery transitions and hourly summaries reduce noise. The local queue retries one event per tick and retains at most 128 events for up to seven days. D1 deduplicates by device and trace. The latest 20 received events are visible to the owner with an issue filter. Retention is defined (owner, 2026-12-19): audit events 90 days and sample history (`machine_metrics`) 30 days, pruned by the receiver at most hourly in bounded batches, with no cron trigger; see [machine telemetry retention](MACHINE_TELEMETRY.md#retention-and-history). The v2 migration (which creates the history table) is not yet applied to live D1. This is operational evidence from a trusted device, not tamper-proof attribution of AI actions. MCP execution is paused. A future dispatcher must provide authenticated actor and job correlation separately.
+Signed audit records use a separate signature domain. They include device actor, action, build numbers, event time, elapsed milliseconds, trace ID and a fixed reason code. No free-text commands, exception dumps or identity supplied by the caller. Sample delivery transitions and hourly summaries reduce noise. The local queue retries one event per tick and retains at most 128 events for up to seven days. D1 deduplicates by device and trace. The latest 20 received events are visible to the owner with an issue filter. Retention is defined (owner, 2026-12-19): audit events 90 days and sample history (`machine_metrics`) 30 days, pruned by the receiver at most hourly in bounded batches, with no cron trigger; see [machine telemetry retention](MACHINE_TELEMETRY.md#retention-and-history). The v2 migration (which creates the history table) is applied to live D1 (2026-12-19). This is operational evidence from a trusted device, not tamper-proof attribution of AI actions. MCP execution is paused. A future dispatcher must provide authenticated actor and job correlation separately.
 
 A healthy day would generate approximately 288 samples, 24 update checks and 24 delivery reports per device before jitter. With history and retention this is roughly 1,150 D1 rows written and 1,400 read per device per day (estimate in [machine telemetry](MACHINE_TELEMETRY.md#d1-usage-estimate-per-machine-per-day-estimate-not-measured)). Failures, retries and hostile traffic can change usage. No cost guarantee. No paid resources or external CI required for offline validation.
 

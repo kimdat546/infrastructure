@@ -4,11 +4,19 @@
 ## CI and workflows · 2026-12-19 (observed via gh)
 Secret-free `.github/workflows/ci.yml` runs on PRs and pushes ([PR #4](https://github.com/kimdat546/infrastructure/pull/4)); only `ci.yml` and owner-dispatched `agent-release.yml` are allowed by `inventory validate`. `billing-read-once.yml` was removed from the tree; run 50371587506 evidence stays in git history. Policy: [AGENTS.md › Chính sách tự động](AGENTS.md#chính-sách-tự-động-owner-2026-12-19).
 
-## Dashboard PWA · source candidate · 2026-12-19
-Branch `feat/dashboard-pwa` (PR into `main`) makes `apps/dashboard` installable on iOS and Android. It adds a manifest, generated icons, iOS meta tags and safe-area padding. The service worker caches only the shell (never `/api` or route HTML), shows an offline page, re-logins through Access on a redirect and asks before activating an update. Worker and `infra-api` headers are updated. Tested offline (Playwright `e2e/pwa.spec.ts`, `validate_edge.sh`). **Not deployed**; Access is unchanged. [Runbook](runbooks/PRIVATE_DASHBOARD.md#install-as-an-app-pwa).
+## Live deployment · 2026-12-19 09:32 UTC (observed via API)
+`main` 9c1f762:
+- **`infra-dashboard`** `6266af44-b409-4b28-98f6-cec5f1a27896`: PWA #13, 7-day JWT #12, live provider data #17 (Cloudflare/GitHub read with `CF_READ_TOKEN`/`GH_READ_TOKEN`, 1 h Cache API) and the telemetry v2 read paths from #18. `HISTORY` is unbound.
+- **`infra-telemetry`** `4ea1244b-428f-4512-a63e-efff042b0f9a`: receiver for schema 1 and 2, history and pruning.
+- **D1 `infra-machines`:** migration `0002` applied. `agent_audit`, `machine_status`, `machine_metrics` and `telemetry_meta` all hold 0 rows. No device key is set.
+- **`infra-dashboard-history`:** untouched (the 3 `observations` rows, per the owner) and no longer bound.
+- **Checks:** modules are byte-identical to the build. Access returns 302 for anonymous and forged requests. The receiver refuses a schema 2 envelope with a bogus signature with 403.
+- **Live provider refresh: not observed yet.** No signed-in request has arrived since the deploy (tail empty, no invocations). Workers analytics retention as read through the agent's wrangler OAuth: `notOlderThan` 90 d and `maxDuration` 32 d, so **30 of 30 days** is expected. The Worker's own *N of 30* is still to be recorded after the first signed-in load. **Why `/api` live data is not observed on the Worker:** every request without an Access session stops at Access with 302, the agent has no session (and must not create a service token or change Access), so the Worker's refresh only runs on the owner's first signed-in load. Local probe (2026-12-19 ~09:45 UTC): `collectCloudflare` from the same commit 9c1f762, run on the Mac with the agent's wrangler OAuth token in place of `CF_READ_TOKEN`, against the live Cloudflare API. Result: **success** in 13 calls, all 8 lists complete, GraphQL totals and history, **30 of 30 days retained** (0 unknown). Both billing probes returned denied, but that is the OAuth token's scope. Inventory counts are not recorded here (public repo). This proves the deployed Cloudflare collector works against live data. It does not prove the Worker's own `CF_READ_TOKEN`/`GH_READ_TOKEN` permissions. The GitHub half was not probed, because the agent has no `GH_READ_TOKEN` and does not substitute another credential.
+- **Observed 09:49 UTC (Workers analytics, current through 09:47):** `infra-dashboard` received **no request at all after the 09:32 deploy**. That includes the owner's reported load at 16:42 ICT (09:42 UTC), which never reached the Worker; most likely it stopped at the Access login or was a cached PWA shell. A second `wrangler tail` was also empty. So `/api` live data on the Worker has **no result and no error code yet**. The reason is that no signed-in request has reached it. Owner decision 09:50 UTC: the live-data check is **deferred** (a follow-up, not a blocker).
+- **Owner change after the deploy (observed 09:49 UTC):** the secrets `MAC_KEY`, `THINKPAD_KEY` and `THINKPAD_RELEASE` were added to `infra-telemetry` with `wrangler secret` at 09:44–09:46 UTC. That created versions 3–5; **`89ab9b54-c742-486d-a27d-ef970748d9c4` (number 5) is now active**. Its `receiver.js` is byte-identical to `4ea1244b` (`8baa2e95…de373`), with bindings `MACHINES` + the 3 secrets. D1 now holds signed samples: `machine_status` has 2 rows (`mac`, `thinkpad-e480`), `machine_metrics` 4 and `agent_audit` 1. Rollback note: `18ace541` has no key secrets, so rolling back to it also stops device intake. Prefer redeploying the old code as a new version with the keys inherited, unless a full stop is intended.
+- **Rollback:** `f675f850` / `18ace541`, then `0002-rollback.sql` (see the telemetry note above).
 
-## Dashboard live provider data · source candidate · 2026-12-19
-Owner decision "option A": branch `feat/dashboard-live-data` (PR into `main`) makes Worker `infra-dashboard` read Cloudflare and GitHub itself with the read-only secrets `CF_READ_TOKEN` / `GH_READ_TOKEN` (owner-reported as already set; not verified by the agent), cache the validated record for 1 hour in the Cache API (stale-while-revalidate, last good record kept on failure) and stop reading D1 `observations`. Deployment counts and Vercel costs become Unknown (no source in the Worker). Workers Free analytics retention for the 30-day series: **unknown until the first live refresh** (the Worker reads `notOlderThan`/`maxDuration` and shows *N of 30 days*). The operator refresh path (`apps/edge/sync/*`) is deleted. Tested offline only (unit tests with mocked APIs, Miniflare + Chromium, dashboard Playwright). **Not deployed**; table and database `infra-dashboard-history` untouched. [Runbook](runbooks/PRIVATE_DASHBOARD.md#live-provider-data-option-a).
+[Dashboard runbook](runbooks/PRIVATE_DASHBOARD.md#current-deployment) · [telemetry runbook](runbooks/MACHINE_TELEMETRY.md#current-deployment).
 
 ## MCP multi-client · offline candidate · 2026-12-19
 Branch `mcp/multi-client` (PR into `ci/pr-checks`): the Rust MCP core supports generic Streamable HTTP clients. It adds loopback and allowlisted redirect policy, PKCE S256, configured clients (DCR off), Access service-token headless auth with an allowlist, a per-client rate limit and per-request audit. It is **not deployed**. The live `infra-mcp-dev` is unchanged (owner-reported `read_enabled:false`, ChatGPT-only redirect). The Access steps are pending the owner: [runbook](runbooks/MCP_MULTI_CLIENT.md).
@@ -65,6 +73,14 @@ the owner later reported a full edge rerun passed at `1aa7c5f`. Static lock
 inspection is not an advisory scan or installed-file verification. The
 deployed bridge is unchanged.
 
+## M4 · machines reporting live · 2026-12-19 (observed)
+Owner approval 2026-12-19 16:38 ICT. Both owner machines send signed schema 2 samples every five minutes to `telemetry.hypercoding.dev`, accepted into D1 `infra-machines`:
+- `mac`: per-user LaunchAgent `dev.hypercoding.infra-agent` (loaded 09:44 UTC, `last exit code = 0`, empty error log). Public key registered as `MAC_KEY`.
+- `thinkpad-e480`: systemd `infra-pilot.timer` (enabled 09:47 UTC) running the signed updater under a dynamic user; device key generated on the host; `THINKPAD_KEY` registered. Signed release [agent-1](https://github.com/kimdat546/infrastructure/releases/tag/agent-1) offered via `THINKPAD_RELEASE` (expires 2026-12-26 09:41 UTC). Bootstrap build 0 is a Mac cross-built musl static binary from `9c1f762` (reason in the [runbook](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed)).
+- Evidence (wrangler/ssh, 09:45–09:50 UTC): `machine_status` rows for both nodes with `observed` under 5 minutes old; `machine_metrics` growing per accepted sample; `agent_audit` id 1 = ThinkPad `sample accepted`. Sample matched native counters (load, memory, swap, root, temperature, PSI). Replay of an accepted envelope → 409, altered signed value → 403, unsigned → 400.
+- Receiver versions: `4ea1244b` (code, separate deploy session) → `df63a70e` (device keys) → `89ab9b54` (release offer). No code, DNS, Access or ACL change; no port opened; Docker/Dify/AdGuard untouched.
+- Not yet observed: the ThinkPad updater installing agent-1 at its first hourly check; the Machines/Activity pages in an owner browser session (only D1 was read). Acceptance item "Non-disruptive live evidence" in ROADMAP M4 is substantially met for host metrics; service health (Docker/Coolify) is still absent.
+
 ## M3–M6 · fixtures removed 2026-12-19; to be built for real
 
 Observed in this repository, 2026-12-19: by owner decision the offline
@@ -77,19 +93,52 @@ it is `5975d01`. No offline evidence for M3–M6 is current. The open live
 items in [ROADMAP.md](ROADMAP.md#m3-acceptance-checklist) are the target for a
 real implementation under the owner automation policy.
 
+## M3 jobs · minimal real dispatcher · 2026-12-19 (observed via API)
+Branch `mc/native-8394364548075382-1797672734900` ([PR #20](https://github.com/kimdat546/infrastructure/pull/20)): `infra job dispatch|status|cancel|abandon|list` (Rust), allowlist [`policies/jobs.json`](policies/jobs.json), journal v2 in `.local/m3-journal`, workflow `m3-probe.yml` (digest `e4a75669…902015ee`, `workflow_dispatch` only, `permissions: {}`), [runbook](runbooks/M3_JOBS.md). `inventory validate` now also accepts the pinned `m3-probe.yml`.
+- Registration: GitHub had no record of the workflow (HTTP 404) while it existed only on the PR branch. One temporary echo-only `push` run registered it: [50472185323](https://github.com/kimdat546/infrastructure/actions/runs/50472185323) at `400ab31`, success. The reviewed file was restored in `74947ce`. Workflow id 460229634.
+- Live run 1 (success): cid `m3-94f28ef9952dc801`, [run 50472252976](https://github.com/kimdat546/infrastructure/actions/runs/50472252976), commit `74947ce`, attempt 1, job set verified, dispatched 09:43:57Z → completed `success` 09:44:11Z, CLI exit 0. The log contains `correlation_id=m3-94f28ef9952dc801`.
+- Live run 2 (timeout path): cid `m3-6f88aa7c56b96fbf`, [run 50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987), `sleep_seconds=240`, `--timeout-minutes 1`. Deadline reached 09:45:30Z, cancel accepted 09:45:31Z, conclusion `cancelled` 09:45:53Z, CLI exit 4. A concurrent second `dispatch` was refused with `journal_lock_held` (exit 2).
+- Live run 3 (`ae6934a`): cid `m3-a3b6141ba712a248`, [run 50472503405](https://github.com/kimdat546/infrastructure/actions/runs/50472503405), 09:46:45Z → `success` 09:47:00Z, exit 0, `observed_billable_ms: 0`.
+- Live run 4 (final code `71df2ca`, adds the credential-account check): cid `m3-627d95841a9dd2ee`, [run 50472696156](https://github.com/kimdat546/infrastructure/actions/runs/50472696156), 09:48:57Z → `success` 09:49:12Z, exit 0, `credential_login` = repo owner, `observed_billable_ms: 0`.
+- Quota/cost: the repository is `public` (preflight via API), the runner is standard `ubuntu-24.04`, and GitHub `/timing` reported `billable.UBUNTU.total_ms = 0` for every run (registration + 4 dispatches). Incremental cash: USD 0.
+- Tests (macOS): `cargo fmt --check`, workspace `clippy -D warnings`, `cargo test --workspace` (22 new job tests with simulated GitHub plus 1 inventory pin test: success, failure, deadline cancel, unconfirmed cancel, ambiguous timeout/502/429, reconcile, abandon, 422 rejected, missing/duplicate run, provenance mismatch, denials, lock, no token in journal/requests/argv) and `inventory validate` passed. Failures: none.
+- Not met: private logs (public repo); journal is single-host only; artifacts are not used. See [ROADMAP › M3](ROADMAP.md#m3-acceptance-checklist).
+
+## M5 release tool · staging run live · 2026-12-19 (observed via API, agent run)
+
+`infra release plan|apply|verify|rollback` is described in [runbooks/RELEASE.md](runbooks/RELEASE.md), branch `feat/m5-release-tool`. Staging Worker `infra-dashboard-staging` was created by the tool. It has no bindings, no routes, and workers.dev and previews are off at rest. It is the same dashboard build, so on workers.dev it serves only `403 request_denied` (origin check), with no data. Final full cycle on tool commit `a1e04ae`, 2026-12-19 10:08–10:13 UTC:
+
+| Step | Result |
+|---|---|
+| plan | Current v1 `a84805a6` (bootstrap from `7b8ca91`, 09:46 UTC) verified as rollback target: 6/6 checks + 2 confirmation rounds |
+| apply | v8 `465b55e9` uploaded with inherited bindings (none), 100%, live digests = build, 6/6 checks → `released` |
+| apply `--drill broken-candidate` | v9 `3f050357` live, digests matched, body check failed in all 12 attempts → automatic rollback to v8, re-verified (digests + 6/6) → `rolled_back`, exit 3 |
+| verify (drill evidence) | v8 active and healthy → ok |
+| rollback (v8 evidence) | Superseded v8, restored v1, re-verified (digests + 6/6) → `restored` |
+| verify (rollback evidence) | v1 active and healthy → ok |
+
+Build at `a1e04ae` (reproducible: two clean builds byte-identical): worker.js 45012 B `592d5849…6e2252a021fa`, assets.js 273170 B `c2d2c552…7245ee856c`, api.wasm 131705 B `fd23f965…cf76631eba4`. After the run, with independent checks: workers.dev URL returns 404, `enabled=false`, `previews_enabled=false`, bindings `[]`, routes `[]`.
+
+Failures found by the live runs and fixed (each on its own commit):
+1. `content/v2?version=` ignores the version (exit 4 false drift) → per-version module read.
+2. The workers.dev status read lags the close → bounded re-check.
+3. Some edges still return 404 right after enabling → warm-up before probes.
+
+Not covered on staging: Access 302 and authenticated owner read (no Access on workers.dev). Not run: any production target. Evidence JSON is in `.local/release/dashboard-staging/` (not committed). Cost: Workers Free requests and API calls only; no paid product.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.
 
-## 2026-12-19 ICT — Dashboard deploy 2ba7cbe
+## 2026-12-19 ICT — Dashboard deploy 2ba7cbe (superseded)
 
-Observed via API on 2026-12-19 at 08:50 UTC: `infra-dashboard` version `f675f850-06e3-4e24-b21b-717cdd38506c` serves `main` 2ba7cbe (PR #12 7-day Access JWT, PR #13 PWA) at 100%. The three downloaded module digests match the local build. Bindings and runtime settings are identical to the previous version `2d835858-9374-48e7-ab57-2056dc06a099`, which is the rollback target. Nine anonymous HTTPS paths, including the PWA files, returned 302 to Access. Authenticated sign-in on this version has not been verified. Session Duration is still 15 minutes (owner step). [Runbook](runbooks/PRIVATE_DASHBOARD.md#current-deployment).
+Version `f675f850` (2ba7cbe) served 08:50–09:32 UTC and is now the dashboard rollback target; see [Live deployment](#live-deployment--2026-12-19-0932-utc-observed-via-api) and CHANGELOG.
 
 ## 2026-12-18 ICT — Private dashboard
 
 [infra.hypercoding.dev](https://infra.hypercoding.dev) runs the private dashboard from [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) at 100% traffic. The existing Rust Wasm v6 API is byte-identical. The TypeScript bridge serves four additional owner-only GET paths. All three downloaded module hashes matched and all 16 anonymous HTTPS checks redirected to Access. The email form returned 200. Owner sign-in was confirmed on the original release. Authenticated tests for this revision used local signed fixtures.
 
-[Machines](https://infra.hypercoding.dev/machines/) previews local agent JSON in memory. The Rust binary supports bounded CPU, memory, disk, network and uptime samples. The static Linux x86-64 package ran in an isolated Linux environment. macOS parsing ran for real on the owner's Apple Silicon Mac (dry run, 2026-12-19) and has tests on output captured there. Telemetry v2 (source only, branch `feat/telemetry-v2`): sample schema 2 with overload signals, tables renamed to `machine_status`/`machine_metrics`, migration `apps/telemetry/migrations/0002-telemetry-v2.sql` not applied, Mac LaunchAgent not installed. A disposable Rust signature passed through the separate receiver to local D1. No device was connected or installed. Dedicated ingress and D1 are live with no device keys or release offer. See [machine telemetry](runbooks/MACHINE_TELEMETRY.md).
+[Machines](https://infra.hypercoding.dev/machines/) previews local agent JSON in memory. The Rust binary supports bounded CPU, memory, disk, network and uptime samples. The static Linux x86-64 package ran in an isolated Linux environment. macOS parsing ran for real on the owner's Apple Silicon Mac (dry run, 2026-12-19) and has tests on output captured there. Telemetry v2 (live 2026-12-19 09:32 UTC): sample schema 2 with overload signals, tables renamed to `machine_status`/`machine_metrics`, migration `0002` applied, receiver `4ea1244b`; Mac LaunchAgent not installed. A disposable Rust signature passed through the separate receiver to local D1. No device was connected or installed. Dedicated ingress and D1 are live with no device keys or release offer. See [machine telemetry](runbooks/MACHINE_TELEMETRY.md).
 
 [Activity](https://infra.hypercoding.dev/activity/) shows up to 20 agent events including issues and eight separate provider observations (deployed version; the live-data candidate replaces the observations with the latest live reading). Only successful provider writes appear in the latter. [FinOps](https://infra.hypercoding.dev/finops/) adds a fixed snapshot of D1 row counts and R2 operations across seven full UTC days. The private STORAGE binding is separate from the trial and must be refreshed independently. No monetary values or quota balances are inferred. Keep private observations outside Git.
 

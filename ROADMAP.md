@@ -116,12 +116,15 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 
 **Fixtures removed 2026-12-19; to be built for real.** The offline job review / receipts / reconciliation fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 
-- [ ] **Real identity, provenance and authorization.** Independently verify
+**2026-12-19 minimal real implementation** ([runbook](runbooks/M3_JOBS.md), [evidence](PROJECT_STATE.md#m3-jobs--minimal-real-dispatcher--2026-12-19-observed-via-api), PR #20): `infra job` dispatched the reviewed `m3-probe` live (runs 50472252976, 50472503405 and 50472696156 succeeded; 50472288987 was cancelled at its deadline). Only the first item below is ticked. The other two have parts met (noted after each) but remain open.
+
+- [x] **Real identity, provenance and authorization.** Independently verify
   the owner, account, repository, allowed ref, exact source commit and
   workflow digest, run attempt and expected job set. Review trusted workflow
   inputs, least-privilege access and fail-closed denial of untrusted or
   mismatched inputs. Caller-supplied assertions and fixture results are not
   verified observations.
+  *Met for `m3-probe` (2026-12-19):* credential account = repository owner, repo identity and visibility via API, branch → commit, workflow digest at that commit, run `head_sha`/branch/event/path/attempt 1, expected job set, allowlisted refs/inputs refused otherwise, `permissions: {}`, no secrets.
 - [ ] **Current quota, enforceable cost and durable ownership.** Verify
   account-specific included runner allowance and enforceable protection from
   paid overage for the exact workload and time window. Unknown or stale
@@ -131,6 +134,7 @@ no rerun, receipt check for this work, backfill, extension or replacement.
   and attempts in the ownership check. Loss of a receipt or lease must not
   cause another dispatch, automatic re-arming, adoption by name or release
   of an unresolved reservation.
+  *Partly met (2026-12-19):* public repo plus standard runner, with GitHub `/timing` billable 0 ms recorded per run. Durable intent before dispatch, lock file, ambiguous → `unresolved` with no retry, explicit operator abandon only, and a refusal while any run of the workflow is active. *Open:* the journal is single-host (loss of `.local/m3-journal` is not detected), and adoption matches the random correlation id in `run-name`.
 - [ ] **Bounded job lifecycle, evidence and recovery.** Demonstrate authorized
   dispatch, bounded runtime, terminal result, scoped cancellation/timeout and
   recovery for the same reviewed job. Verify failed and ambiguous outcomes
@@ -141,6 +145,7 @@ no rerun, receipt check for this work, backfill, extension or replacement.
   do not change repository visibility to make the check pass. Production
   or dispatcher credentials must not reach the build runner. One successful
   build alone cannot close these gates.
+  *Partly met (2026-12-19):* dispatch, bounded runtime, terminal result, own-run cancel on deadline were demonstrated live. `status`/`abandon` recovery and failed/ambiguous outcomes (visible, never retried) are covered by simulated-HTTP tests only. *Open:* logs are public because the repository is public (visibility must not be changed). No artifacts are used.
 
 ## M4 acceptance checklist
 
@@ -156,6 +161,13 @@ no rerun, receipt check for this work, backfill, extension or replacement.
   withdrawal first. No production release follows from a passing pilot.
 
 ## M5 acceptance checklist
+
+**Progress 2026-12-19 (real tool, staging run):** `infra release` ([runbooks/RELEASE.md](runbooks/RELEASE.md)), evidence in [PROJECT_STATE.md](PROJECT_STATE.md#m5-release-tool--staging-run-live--2026-12-19-observed-via-api-agent-run). The parts that ran for real are ticked below; the items above stay open until every part holds.
+- [x] Pinned commit, reproducible build, per-module SHA-256, account by hash, expected runtime and bindings, version upload with inherited bindings, 100% deploy (staging `infra-dashboard-staging`, tool commit `a1e04ae`).
+- [x] Real post-checks on staging: active version, live digests per version, non-owner denial with no protected data, `private, no-store`; workers.dev opened only while probing and verified closed.
+- [x] Automatic recovery drill on staging: broken candidate v9 superseded, verified previous v8 restored and retested; manual rollback v8 → v1 retested.
+- [ ] Authenticated owner read and Access 302 on a real target (production-only; owner session needed) [chờ chủ].
+- [ ] Production release/recovery with `--allow-production` under separate owner authority [chờ chủ].
 
 **Fixtures removed 2026-12-19; to be built for real.** The offline release evidence / post-check fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
 

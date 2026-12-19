@@ -2,12 +2,19 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vite';
 
+// Set only by scripts/release_build.sh (no @types/node in this package).
+const buildVersion = (globalThis as { process?: { env: Record<string, string | undefined> } })
+  .process?.env.INFRA_BUILD_VERSION;
+
 export default defineConfig({
   plugins: [sveltekit({
     adapter: adapter(),
     prerender: { entries: ['*'] },
     // Registered by src/lib/pwa.ts so updates wait for an explicit reload prompt.
     serviceWorker: { register: false },
+    // Reproducible release builds (scripts/release_build.sh) pin the app version to
+    // the source commit; other builds keep Kit's default timestamp.
+    ...(buildVersion ? { version: { name: buildVersion } } : {}),
     csp: {
       mode: 'hash',
       directives: {

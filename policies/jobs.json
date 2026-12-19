@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "description": "Reviewed GitHub Actions jobs that `infra job dispatch` may start (M3). Anything not listed here is refused. Editing a workflow requires updating its workflow_sha256.",
+  "jobs": {
+    "m3-probe": {
+      "repo": "kimdat546/infrastructure",
+      "workflow": ".github/workflows/m3-probe.yml",
+      "workflow_sha256": "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee",
+      "allowed_refs": ["main", "mc/native-8394364548075382-1797672734900"],
+      "correlation_input": "correlation_id",
+      "inputs": {
+        "sleep_seconds": { "kind": "uint", "max": 240 }
+      },
+      "expected_jobs": ["probe"],
+      "require_public_repo": true,
+      "max_minutes": 8,
+      "discovery_seconds": 120
+    }
+  }
+}
