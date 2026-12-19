@@ -7,6 +7,7 @@
 - `access/github-idp` → `ci/pr-checks`: operator Access check accepts OTP and/or GitHub IdPs; runbook owner steps for GitHub + passkey login. No Cloudflare change. Move the operator pin past `8fb20c6` before the owner ticks GitHub on the app.
 - PR `mcp/multi-client` → `ci/pr-checks`: MCP multi-client support (offline, not deployed). Owner-pending Access steps are in [runbooks/MCP_MULTI_CLIENT.md](runbooks/MCP_MULTI_CLIENT.md).
 - PR `mcp/agent-inbox` → `mcp/multi-client`: agent inbox for Dot + zptah agents (D1 `tasks`/`messages`, six tools, `INBOX_ENABLED` default off). Source only; owner steps [chờ chủ] in the runbook *Agent inbox* section.
+- `feat/access-session-7d` → `main`: dashboard Worker accepts Access assertions up to 7 days, plus the `requireFreshAuth` (5 min) helper for future writes. Source only. [chờ chủ] Deploy first, then set the Access Session Duration to 7 days ([runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`, [PR #7](https://github.com/kimdat546/infrastructure/pull/7))

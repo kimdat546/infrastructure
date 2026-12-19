@@ -115,6 +115,17 @@ test('signed owner receives only the negotiated read-only summary and original v
   } finally {h.restore();}
 });
 
+test('a 7-day Access session still caps the billing view lease at 15 minutes',async()=>{
+  const h=harness();
+  try {
+    const response=await h.send(route,issue({exp:sec+604_800}));
+    assert.equal(response.status,200);
+    assert.equal((await response.clone().json()).github_billing_view.expires_at_unix,sec+900);
+    const consumed=await privateView(true,new AbortController().signal,decode,async()=>response,()=>now);
+    assert.equal(consumed.billing.state,'ready');
+  } finally {h.restore();}
+});
+
 test('anonymous, invalid, wrong-owner and expired Access do not reach either read',async()=>{
   const h=harness();
   try {

@@ -22,6 +22,9 @@ export async function releasePart(request:RequestFn,account:string,database:stri
     // allowed_idps must be a non-empty, duplicate-free list of existing IdPs of an
     // allowlisted type. An empty list means "all IdPs" and fails closed.
     const idpTypes=['onetimepin','github'];
+    // 15 minutes until the owner lengthens it; 7 days (owner decision 2026-12-19)
+    // once the Worker that accepts 7-day assertions is deployed. Nothing else.
+    const sessionDurations=['15m','168h'];
     const idps=await scoped('/access/identity_providers');
     const allowed=app?.allowed_idps;
     const idpsOk=Array.isArray(idps) && Array.isArray(allowed) && allowed.length>0 &&
@@ -33,7 +36,7 @@ export async function releasePart(request:RequestFn,account:string,database:stri
     if(applications.length!==1 || app.type!=='self_hosted' ||
        !idpsOk ||
        app.destinations?.length!==1 || app.destinations[0].uri!==host ||
-       app.session_duration!=='15m' || !app.http_only_cookie_attribute ||
+       !sessionDurations.includes(app.session_duration) || !app.http_only_cookie_attribute ||
        app.options_preflight_bypass || app.allow_authenticate_via_warp ||
        app.policies?.length!==1 || policy?.decision!=='allow' ||
        policy.include?.length!==1 || !policy.include[0]?.email?.email ||
