@@ -2,7 +2,7 @@
 
 ## Release of 2026-12-18 ICT
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private SvelteKit build and same-origin Rust WebAssembly API from one Worker. The previous [loopback origin](PRIVATE_STATIC_ACCEPTANCE.md) remains an independent local option. No VPS or Tunnel is needed to serve the dashboard. Private machines remain disconnected. The dashboard has no cron trigger or provider API tokens. A separate operator handles refreshes.
+[infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private SvelteKit build and same-origin Rust WebAssembly API from one Worker. The previous [loopback origin](PRIVATE_STATIC_ACCEPTANCE.md) remains an independent local option. No VPS or Tunnel is needed to serve the dashboard. Private machines remain disconnected. The dashboard has no cron trigger. From the [live data release](#live-provider-data-option-a) on, the Worker reads Cloudflare and GitHub itself with read-only tokens and caches the result for one hour; the operator refresh path and the D1 `observations` table are retired.
 
 ## Current deployment
 
@@ -18,7 +18,7 @@ The dashboard adds four read-only endpoints behind the same origin, Access and a
 
 | Endpoint | Source and limits |
 |---|---|
-| /api/v1/activity | The latest eight timestamps and daily Workers request/error estimates in HISTORY. Cumulative daily readings must never be summed across the same UTC day. |
+| /api/v1/activity | The latest live reading only: collection time plus the account's Workers request/error estimate since UTC midnight (from the cached live record). Cumulative daily readings must never be summed across the same UTC day. |
 | /api/v1/storage | Seven complete UTC days of D1 rows read, rows written and R2 operations. The fixed private STORAGE binding contains only aggregate numbers. |
 | /api/v1/audit | Latest 20 validated device reports from MACHINES, newest receipt first. |
 | /api/v1/machines | MACHINES is bound. Validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
@@ -29,67 +29,61 @@ The owner reports Workers Free. The [documented Workers reference](https://devel
 
 Overview, Compute and FinOps show 30 or 7 complete UTC days. The selected metric controls the total, daily bars and previous-week comparison. A zero comparison baseline displays its raw value. Current-day traffic stays in a separate partial window. Neither series authorizes spending. Charts use aggregate estimates across the account. No invoice is inferred from request counts.
 
-The dedicated `infra-dashboard-history` database contains timestamped observations. The dashboard query selects the latest row by integer primary key after authentication. Activity reads at most eight rows. There is no write route. A D1 binding can support writes, so keep the Worker code limited to the reviewed SELECT. The Worker has no provider API tokens. The private client requests `application/vnd.infra.inventory.v6+json`. Explicit v5 gets complete days, v4 gets current-day analytics, v3 gets provider aggregates and default v2 gets Cloudflare inventory. Missing or malformed v6 data fails closed without synthetic values.
+## Live provider data (option A)
 
-### Daily trial status
+Status (2026-12-19): **source only** on branch `feat/dashboard-live-data`. Nothing deployed, no Cloudflare, Access or DNS change, no table dropped. Owner decision 2026-12-19 ("option A"): the dashboard Worker fetches its own data with read-only tokens instead of the owner-run operator writing snapshots to D1 (manual refreshes and screenshots were too painful).
 
-The owner approved one daily refresh for seven days. At setup the external task was active, with the saved prompt, time zone and seven-occurrence limit verified. The first run was pending. Keep exact execution times and account identifiers in the private task. Review each receipt for verified insertion or a specific failure. For an ambiguous outcome inspect the latest D1 timestamp before considering further action. Do not rerun a window, backfill missed runs, change the fixed start or renew the trial automatically. There is no GitHub Actions or Worker schedule to disable.
+### How it works
+- Code: [`apps/edge/live.ts`](../apps/edge/live.ts) (collection, limits, cache), [`apps/edge/worker-data.ts`](../apps/edge/worker-data.ts) (Rust/Wasm validation and rendering), tests in [`apps/edge/live.test.ts`](../apps/edge/live.test.ts) and the Miniflare suite [`apps/edge/test.ts`](../apps/edge/test.ts).
+- Secrets on Worker `infra-dashboard` (owner reports both are already set): `CF_READ_TOKEN` (Cloudflare API token, read-only: Account Analytics, Workers Scripts, D1, R2, Access Apps and Policies, Cloudflare Tunnel, Billing, Zone, Zone Analytics; one account) and `GH_READ_TOKEN` (GitHub fine-grained token: Metadata read on all repositories + Plan read). Tokens are read only from `env`, sent only in the `Authorization` header to `api.cloudflare.com` / `api.github.com`, and never logged, cached or returned. Failure logs carry a fixed code only, for example `live_data_refresh_failed cloudflare:workers:401`.
+- Each refresh reads (at most 30 provider subrequests; Workers Free allows 50 per invocation including the Access certs fetch and Cache API calls):
+  - Cloudflare `GET /accounts` (exactly one account, else fail), then the eight lists of the old collector: Workers scripts (must include `infra-dashboard`), Pages projects, D1 databases, R2 buckets, zones of that account, Access apps, non-deleted Tunnels, subscriptions. Each must be one complete page (same completeness rules as before).
+  - Billing probes `billing/usage` and `billing/credits`: readable / denied (403) / unknown. No amounts.
+  - GraphQL `workersInvocationsAdaptive`: today from UTC midnight to the last complete minute (account and `infra-dashboard`), the dataset's `settings` (`notOlderThan`, `maxDuration`), then the daily series clamped to what those limits allow.
+  - GitHub `GET /user` (login must be `kimdat546`) and `GET /user/repos?affiliation=owner` (≤10 pages of 100). Only repositories whose `owner.login` is `kimdat546` are counted; collaborator and organization repositories are ignored. The `infrastructure` repository must be present.
+- Each call times out after 8 s; a refresh has a 25 s budget; bodies are capped at 4 MiB. Any error, missing scope, truncated list or GraphQL error fails the **whole** refresh: nothing partial is stored.
+- The candidate record is rendered through the same Rust/Wasm API (v6) before it may be cached. The inventory layout and fail-closed checks are unchanged (see the position table below).
 
-### Clean-session validation and bounded trial
+### What is unknown, and why
+- **Deployments (positions 11–14)** came from Vercel through the operator's connector. The Worker has no Vercel token, so they are `-1` and the API returns `vercel: {projects: null, …}`; the UI shows *Unknown · No deployment source connected*. **Vercel costs (position 18)** is likewise `-1` → `unknown`.
+- **30-day series and the Free plan.** Cloudflare documents Workers metrics for "a time range within the last 32 days" and at least 30–31 days for adaptive datasets on every plan, but no exact `workersInvocationsAdaptive` retention for Workers Free was found ([Workers metrics](https://developers.cloudflare.com/workers/observability/metrics-and-analytics/), [GraphQL limits](https://developers.cloudflare.com/analytics/graphql-api/limits/), [settings node](https://developers.cloudflare.com/analytics/graphql-api/features/discovery/settings/)). So the Worker does not assume: it reads `notOlderThan`/`maxDuration` for the account on every refresh and requests only complete UTC days inside them. A day outside the window is stored as `[date,-1,-1,-1]`, returned as `[date,null,null,null]` (only before available days), and the chart shows *Analytics retain N of 30 days* with hatched *n/a* bars. A retained day with no analytics group had no invocations and is 0. Status: **unknown until the first live refresh**; record the observed N in PROJECT_STATE.md.
 
-Use the reviewed [operator revision](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570) only. Check the immutable Git object and never run code from the current mutable branch in a background task. This operator was tested with Node 24 in a new directory without Rust, npm packages or a prior build. It needs the authenticated GitHub, Vercel and Cloudflare connections plus local Node execution. The operator has no timer. A clock window alone never grants approval to run.
+### Cache (Cache API, `caches.default`)
+- Key `https://infra.hypercoding.dev/__infra-cache/live-v1/record` (not a route; the Worker returns 404 for that path and Cache API entries are never served to visitors directly). `DATA_VERSION` in `live.ts` changes the key when the layout changes.
+- Fresh for 1 hour (`FRESH_SECONDS`). An older record is served immediately and refreshed in `ctx.waitUntil` (stale-while-revalidate). With nothing cached the request refreshes inline; if that fails the API returns the existing fail-closed 503.
+- A failed refresh never replaces the cached record; it keeps being served, and Rust marks it `stale` after 24 h as before. The record is kept up to 7 days (`KEEP_SECONDS`), after which it expires and the API fails closed until a refresh succeeds.
+- A `refresh-lock` entry (5 minutes) spaces refresh attempts across isolates in one location, so an outage does not trigger a provider call per request. Cache API storage is per Cloudflare location, so each location refreshes on its own (expected: one or two locations for a single owner).
+- Cost: Cache API, subrequests and Workers requests are included in Workers Free; one refresh per hour per location adds about 25 subrequests. No paid product is used.
 
-1. Obtain exactly the following files from that commit, preserving repository paths. For a connector checkout compare each source with its Git blob SHA. The only local inputs are public source, a private aggregate and compressed bytes for the checked Wasm.
-   - `apps/dashboard/src/lib/private-api.ts`
-   - `apps/edge/history.graphql` and `apps/edge/traffic.graphql`
-   - `apps/edge/sync/d1-usage.graphql`
-   - `apps/edge/sync/bridge.ts`, `operator.ts`, `portable.ts`, `preflight.ts` and `refresh.ts` under the same sync directory.
-2. From the checkout root run `node --disable-warning=ExperimentalWarning apps/edge/sync/bridge.ts`. Its output is one ES function expression containing only the reviewed connector functions and queries. Use that function in the restricted connector host. Never concatenate provider responses into executable source. Restrict the injected call function to the four named connector methods in the single-refresh section.
-3. Provide the intended owner, team and dedicated database ID as `owner`, `team`, `database`, plus `call` and `execute` as below. For this bridge the validation callback takes an object with `compressed` and `sample`. Send it as a single JSON document on stdin to `node apps/edge/sync/portable.ts`. Return parsed stdout on exit zero only. Keep stderr, raw connector data, aggregates and host IDs out of public logs. Never persist the downloaded module in source control.
-4. Omit `trial` for a read-only check. A successful receipt has status `validated`. A separately authorized seven-day trial must use a fixed Unix start second on the hour and an interval of 12 or 24 hours in `trial.start` and `trial.intervalHours`. Keep the same start across all invocations. Set the external scheduler to the matching number of occurrences. Never reset the start automatically. No contact outside the first hour of each slot. The conditional insert rejects another observation in or after the slot, including concurrent updates from another host. No schema changes. A lost acknowledgment requires a read-only investigation.
-5. For an approved trial, only `verified` confirms an inserted row with exact read-back. The private receipt includes the UTC-day Workers estimate and errors. Optional D1 telemetry reports `all` and `history` for the UTC date of collection. These are account and subset counts. Never add them. An unavailable second query yields unknown and must never trigger a repeated insert. Only the receipt includes D1 analytics, the existing chart payload stays unchanged.
-
-The operator verifies the dedicated Access configuration, alternate route flags and D1 binding, rejects mixed deployment versions across chunks and pins the Wasm digest of the v6 release in the connector and Node preflight. Review both pins after a change to the API module. Cloudflare connector execution disallows dynamic Wasm compilation, so Node validates the bytes locally. The native path remains available below. To disable a trial pause its external schedule. No Worker, DNS, D1 or Access rollback is needed.
-
-### Run a single refresh
-
-Use the authenticated operator host with the reviewed [connector bridge](../apps/edge/sync/refresh.ts). One invocation covers all three providers. It has no timer. The Worker contains no collector. Browser Refresh evidence reads D1 only.
-
-1. Verify the immutable source, selected account, owner login, Vercel team, active Worker version and exact HISTORY binding. Build the offline adapter and Worker using the validation steps below, including the connector tests. Use the compiled ES2022 module at `target/sync/refresh.js` without bundling or minification. Do not execute code from unreviewed revisions, tool responses or logs.
-2. Supply `syncOnce` with `owner`, `team`, the reviewed queries `today` and `history` from the GraphQL files below, and the three callbacks in the table. Omit `database` for validation only. The private host holds credentials. Do not forward one provider's credentials to another.
-3. For an authorized append set `database` to the verified dedicated D1 binding ID. The bridge rechecks the database name, ID and Worker settings. It uses one bound conditional insert, then compares every value against the latest row. A successful write returns a timestamp and status `verified`. If the call or acknowledgement fails, inspect the latest row before any retry. A committed insert can outlive a lost response.
-
-| Callback | Operator host contract |
-|---|---|
-| `call(name,args)` | Allow only github_list_repositories_by_affiliation, vercel_list_projects, vercel_list_deployments and vercel_list_billing_charges. Return normalized connector results and throw on tool errors. |
-| `execute(source)` | Pass only the reviewed Cloudflare collection and append functions serialized by this module to the scoped Cloudflare connector. Resolve with the decoded result. |
-| `validate(sample)` | Send the compact sample via stdin to `node apps/edge/sync/validate.ts` from the repository root. Require exit 0. Parse the private stdout in memory. This runs Rust and the Wasm and TypeScript preflight. |
-
-The client rejects duplicate GitHub pages and unexpected owners, teams, deployments or accounts. It rejects truncated Cloudflare and Vercel listings, missing traffic periods, expired collection windows and UTC rollover. Missing billing access remains an explicit probe result. No new row is created on collection or validation failure. Never log input or output. The separate limited trial uses the same reviewed provider adapters.
-
-### Snapshot contract and manual recovery
-
-Refresh in the browser reads the stored observation. Use authenticated read-only provider connections during a manual collection, separately from the Worker. Keep all response bodies, identities, private counts and tokens outside Git, build artifacts and logs. Record the start time in Unix seconds. Check account selection and complete pagination before combining results. Reject duplicate IDs, partial pages, contradictory totals or mixed accounts.
-
-Prepare the inventory field as one flat JSON array in this order. Positions start at zero.
+### Snapshot contract (inventory positions)
 
 | Positions | Contents |
 |---|---|
-| 0 | Collection start time |
-| 1–7 | Cloudflare scripts, Pages projects, D1 databases, R2 buckets, visible zones, Access apps and non-deleted Tunnels |
-| 8–10 | Owned GitHub repos visible to the connection, public, private and archived. Archived overlaps the first two groups. |
-| 11–14 | Vercel projects, latest production attempt READY, ERROR and no production attempt. Query once per project with target production and limit 1. Remaining statuses count as other. A failed attempt alone does not establish downtime. |
+| 0 | Collection time (Unix seconds) |
+| 1–7 | Cloudflare scripts, Pages projects, D1 databases, R2 buckets, account zones, Access apps and non-deleted Tunnels |
+| 8–10 | GitHub repositories owned by `kimdat546`: public, private, archived (archived overlaps the first two) |
+| 11–14 | Deployment projects, ready, failed, missing: `-1` (no source in the Worker) |
 | 15 | Cloudflare subscriptions |
-| 16–18 | Cloudflare usage, Cloudflare credits and Vercel current-month cost API outcomes. Use 1 for readable, 0 for the two Cloudflare denials or Vercel costs_not_found respectively, and -1 for unknown. No monetary values. |
-| 19–24 | Account requests, errors, subrequests, then the same three for the dashboard Worker |
+| 16–18 | Cloudflare usage and credits API outcomes (1 readable, 0 denied, -1 unknown), Vercel costs `-1` |
+| 19–24 | Account requests, errors, subrequests, then the same three for the dashboard Worker, UTC midnight to the last complete minute |
 
-Run [traffic.graphql](../apps/edge/traffic.graphql) for the verified account from UTC midnight inclusive to the last complete minute boundary exclusive, based on position 0. Require exactly one account with one row per group. Use [history.graphql](../apps/edge/history.graphql) for the preceding 30 UTC days ending at that midnight, exclusive. Check that there are no GraphQL errors, the only accountTag matches the selected account and there are exactly 30 rows. Never substitute zeros for missing intervals.
+### Deploy and clean up (owner steps)
+1. **[agent, done in source]** PR into `main` with tests; CI green.
+2. **[chờ chủ]** Merge the PR (merging into `main` is owner-only).
+3. **[chờ chủ] Deploy** Worker `infra-dashboard` from the merged commit using the steps in [Deployment, acceptance and recovery](#deployment-acceptance-and-recovery). Bindings after this release: `ISSUER`, `AUDIENCE`, `OWNER`, `STORAGE`, `MACHINES`, `CF_READ_TOKEN`, `GH_READ_TOKEN` (keep the existing secrets; do not re-enter values). **Remove the `HISTORY` D1 binding** from the Worker configuration in that deploy; the code no longer reads it. Keep the previous version ID for rollback.
+4. **[chờ chủ] Verify** in a signed-in private window: Overview shows *Provider inventory · Snapshot* with a collection time within the last hour, real Cloudflare/GitHub counts, Vercel *Unknown*, and the Workers chart (note whether it says *Analytics retain N of 30 days*). Reload: the time must not change within the hour (served from cache). In Workers Logs look only for `live_data_refresh_failed <code>` lines; there must be none after the first load. If the API shows *API unavailable*, read the code: `cloudflare:<step>:401/403` = token permission, `github:user:...` = GitHub token, `cloudflare:analytics_settings` = analytics dataset not enabled.
+5. **[chờ chủ] Export the old rows** (three observation rows, aggregate numbers only), from the repository root:
+   `npx wrangler d1 execute infra-dashboard-history --remote --json --command "SELECT observed, inventory, days FROM observations ORDER BY observed" > reports/dashboard-observations-export-2026-12.json`
+   Check that the file has 3 rows and contains only numbers, then commit it on a branch through a PR. (The repository is temporarily public: if the owner prefers, keep the file outside Git instead.)
+6. **[chờ chủ, xóa dữ liệu — chủ xác nhận]** Only after steps 3–5 succeed: drop the table (`DROP TABLE observations;` on `infra-dashboard-history`) or delete the whole database `infra-dashboard-history`. The agent never runs this. No other service uses that database; do not touch `infra-machines`.
 
-1. Prepare one private JSON object with `inventory` holding the 25 integers above and `rows` holding the account's ordered `days` array from GraphQL. Never pass provider credentials, account identifiers, log output or project names into the adapter.
-2. Build the offline adapter with `cargo build --locked --offline -p infra-edge --bin prepare-observation` and build the reviewed Worker using the validation steps below. Pass the object via stdin to `target/debug/prepare-observation`. The adapter validates dates, totals and freshness within ten minutes. Its stdout is a **private** normalized record. Capture it in memory and pipe a copy into `node apps/edge/check-inventory.ts` to verify all four API versions against the Wasm and frontend. Stop on any failure.
-3. On first setup only, initialize a new dedicated empty D1 database with [history.sql](../apps/edge/history.sql). The deployed database is already initialized. Match account, database name and ID to the active HISTORY binding. Never reuse a database from another service.
-4. Within ten minutes of collection run [append.sql](../apps/edge/append.sql) with bound parameters in order — observation Unix seconds, compact JSON of the normalized inventory array and compact JSON of the normalized days array. Each daily tuple holds UTC midnight Unix seconds, requests, errors and subrequests. Require one inserted row. A concurrent newer observation or duplicate produces no insert. Read back the latest row and compare every value. Never log the row. Older snapshots remain available for review.
-5. Reload the UI. No Worker version or secret change is needed for a data refresh. Invalid input or upstream failure must leave the prior observation in place. The 24-hour stale flag is calculated on each request. No automatic data deletion or paid retention is configured.
+Rollback: redeploy the previous version with its `HISTORY` binding. Until step 6 the table and its rows are unchanged, so the old Worker works again immediately. After step 6 the old version would return 503 (fail closed).
+
+### Retired operator path
+`apps/edge/sync/*` (connector bridge, operator, append), `apps/edge/check-inventory.ts`, `apps/edge/append.sql`, `apps/edge/history.sql`, `apps/edge/history.graphql`, `apps/edge/traffic.graphql` and the Rust `prepare-observation` binary were deleted in this change; they are preserved in Git history (last at `2ba7cbe`). The operator also checked the Access application settings before writing; that check is now the manual list in [Access configuration checklist](#access-configuration-checklist). The seven-day operator trial (pinned at `8fb20c6`) must not be run again: it would fail closed on the missing `HISTORY` binding.
+
+### Access configuration checklist
+Check in Zero Trust after any Access change (this replaces the retired operator check): exactly one self-hosted application for `infra.hypercoding.dev` with one destination; `allowed_idps` a non-empty, duplicate-free list of existing providers of type one-time PIN and/or GitHub (never empty = "all IdPs"); session duration 15 minutes or 7 days (168 h); HttpOnly cookie on; no OPTIONS preflight bypass; no WARP authentication; exactly one Allow policy with one owner email; the Workers custom domain for that hostname enabled, pointing at `infra-dashboard`, previews off; the workers.dev subdomain and previews off.
 
 ## Previous v5 deployment
 
@@ -127,7 +121,7 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 Status (2026-12-19): proposed. The owner is adding GitHub as a login method and keeping email one-time PIN (OTP) as a fallback. The agent changes no Cloudflare or GitHub configuration. Only the owner performs the steps below, in their own accounts. No secret value goes into Git, chat or logs.
 
-The operator check in `apps/edge/sync/operator.ts` accepts an app whose `allowed_idps` is a non-empty, duplicate-free list of existing identity providers of type `onetimepin` or `github`. It fails closed on any other type, an id that is missing or ambiguous, and an empty list (which Cloudflare treats as "all IdPs"). The owner-email allow policy check is unchanged. The reviewed operator revision pinned above predates this check and fails closed when GitHub is ticked on the app. Move that pin to the reviewed commit that contains the new check before ticking GitHub, or expect the refresh to stop until then. Stopping is safe: it writes nothing.
+The app's `allowed_idps` must stay a non-empty, duplicate-free list of existing identity providers of type `onetimepin` or `github` (an empty list means "all IdPs"). The former operator check for this was retired with the live data release; use the [Access configuration checklist](#access-configuration-checklist).
 
 The Worker does not depend on the IdP. It verifies the Access application JWT signature, `aud`, `iss`, owner `email`, `type`, `sub` and timestamps with a maximum lifetime of 7 days (`MAX_ACCESS_LIFETIME_SECONDS`, see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes)). These claims are the same for OTP and GitHub logins, so the Worker needs no change and no redeploy.
 
@@ -138,7 +132,7 @@ Owner steps:
 3. **Tick GitHub on the app.** In Zero Trust → Access → Applications → the `infra.hypercoding.dev` app → Login methods, keep one-time PIN ticked and tick GitHub. Do not enable "Accept all available identity providers" because an empty list fails closed. Do not turn on instant auth while OTP remains. Leave the policy, session duration, cookie settings and destinations unchanged.
 4. **Match the email.** The allow policy still matches one owner email. Cloudflare takes the email from GitHub's **primary verified** email, so it must equal the allowed owner email exactly. Otherwise Access denies the GitHub login, and that denial is the correct result.
 5. **Enable a passkey on GitHub** under Settings → Password and authentication → Passkeys, and keep 2FA on. The passkey protects the GitHub sign-in. Access only sees the resulting GitHub identity.
-6. **Verify.** Use a private window to sign in through GitHub and load Overview. Confirm that OTP still works. Confirm that a GitHub account with a different primary email is denied. Then run a read-only operator check (no `trial`). It must reach status `validated`.
+6. **Verify.** Use a private window to sign in through GitHub and load Overview. Confirm that OTP still works. Confirm that a GitHub account with a different primary email is denied. Then walk through the [Access configuration checklist](#access-configuration-checklist).
 7. **Later, optionally remove OTP.** Untick one-time PIN on the app once GitHub logins have worked reliably. The check accepts GitHub as the only IdP. Keep a recovery route in mind: losing the GitHub account or passkey then locks out the dashboard until the owner restores OTP in the Zero Trust dashboard. Do not delete the account-level OTP provider while other Access apps use it.
 
 Rollback: untick GitHub on the app. OTP keeps working. No Worker, DNS or D1 change is involved.
@@ -158,7 +152,7 @@ Owner steps (order matters):
 1. **[agent, done in source]** The PR with the 7-day Worker passes CI.
 2. **[chờ chủ]** Merge it and deploy that Worker version through the normal release steps. Verify that the active version at 100% matches the reviewed digests and that sign-in still works with the current 15-minute session.
 3. **[chờ chủ] Only after step 2:** in Zero Trust → Access → Applications → `infra.hypercoding.dev` → Session Duration, choose **7 days** (`168h`) and save. Leave policy, IdPs, cookies and destinations unchanged. Do not do this before the deploy: the old Worker rejects any assertion living longer than 900 s, which locks the owner out of the dashboard (every request returns 401).
-4. **[chờ chủ] Verify.** Sign in again in a private window and load Overview and the PWA. The operator check (`apps/edge/sync/operator.ts`) now accepts `session_duration` `15m` or `168h` and nothing else. The pinned operator revision only accepts `15m`, so move that pin to a reviewed commit containing this change before step 3, or expect the refresh to stop safely (it writes nothing). Then confirm with a read-only run (no `trial`).
+4. **[chờ chủ] Verify.** Sign in again in a private window and load Overview and the PWA. Confirm with the [Access configuration checklist](#access-configuration-checklist) that the session duration is `15m` or `168h` and nothing else changed.
 
 Rollback: set Session Duration back to 15 minutes first. The new Worker accepts both values. Only then roll back the Worker, if needed. Rolling back the Worker while 7-day sessions are live returns 401 until the session is shortened again.
 
@@ -220,8 +214,8 @@ An installed PWA can receive Web Push notifications, including on iOS 16.4+ when
 
 - A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes today; the owner decided on 7 days (2026-12-19), applied only after the Worker that accepts it is deployed, see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes). The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
-- Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. The only outbound network dependency in the Worker is the public Access signing-key endpoint.
-- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `HISTORY` is the dedicated D1 binding. Never copy binding values or private rows into Git, logs or builds.
+- Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. Outbound requests from the Worker: the public Access signing-key endpoint, plus the read-only provider APIs `api.cloudflare.com` and `api.github.com` for [live data](#live-provider-data-option-a) (no redirects followed, bounded bodies and timeouts).
+- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `CF_READ_TOKEN` and `GH_READ_TOKEN` are read-only provider tokens (secret text). `HISTORY` is no longer bound after the live data release. Never copy binding values or private rows into Git, logs or builds.
 - `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second key expiry. It verifies assertions with the shared `mcp_auth` verifier, which keeps the MCP 15-minute lifetime cap, so this loopback origin does not accept 7-day dashboard sessions. This native process is not part of the Worker deployment.
 
 ## Reproduce locally
@@ -325,6 +319,6 @@ The dedicated Worker is `infra-dashboard`. Use only the verified account and exa
 
 Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, six API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
 
-If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the prior verified dashboard from fddf1f4 with its matching authentication bindings and the same HISTORY binding. The stored observation format is unchanged. Preserve D1 and all observations. A data-only correction can append a newly collected, validated observation. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
+If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Restore the prior verified dashboard version with its matching bindings (before the live data release that includes the `HISTORY` binding; the table is kept until the owner-confirmed cleanup step). For the live data release itself, a failed refresh needs no data correction: fix the token permission and the next request refreshes. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. No rollback drill has been performed.
 
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).

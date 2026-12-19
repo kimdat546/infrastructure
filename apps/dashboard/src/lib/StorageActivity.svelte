@@ -24,12 +24,12 @@
   });
 </script>
 {#if activity}<AuditLog/>{/if}
-<section aria-label={activity?'Stored observations':'Storage analytics'}>
+<section aria-label={activity?'Latest provider reading':'Storage analytics'}>
   {#if activity}
-    <h2>Stored observations</h2>
-    <p class="muted">Latest eight successful writes. Each row shows estimated account requests since UTC midnight through the last complete minute. Failed attempts are absent.</p>
+    <h2>Latest provider reading</h2>
+    <p class="muted">Most recent successful live read (refreshed at most hourly). Estimated account requests since UTC midnight through the last complete minute. Failed attempts are absent.</p>
     {#if readings.length}
-      <div class="table-scroll"><table aria-label="Stored observations">
+      <div class="table-scroll"><table aria-label="Latest provider reading">
         <thead><tr><th scope="col">Collected (UTC)</th><th scope="col">Worker requests</th><th scope="col">Errors</th></tr></thead>
         <tbody>{#each readings as row}
           <tr><th scope="row">{date(row[0]).slice(0,19).replace('T',' ')}</th><td class="mono">{value(row[1])}</td><td class="mono">{value(row[2])}</td></tr>

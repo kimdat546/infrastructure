@@ -3,7 +3,8 @@
 
 ## Branches and PRs (observed via gh, 2026-12-19)
 - PRs #1–#13 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13 — [chờ chủ] deploy first, then set Access Session Duration to 7 days, see [runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
-- `cleanup/remove-redundant` → `main`: removes M3–M6 fixtures, dead code, the Docker simulation chain and stale runbooks per [docs/cleanup-candidates-2026-12-19.md](docs/cleanup-candidates-2026-12-19.md). Merge is owner-only.
+- `feat/dashboard-live-data` → `main`: Worker fetches Cloudflare/GitHub live (secrets `CF_READ_TOKEN`/`GH_READ_TOKEN`), Cache API 1 h SWR, no D1 `observations` reads, operator path deleted. Source only. [chờ chủ] merge → deploy without `HISTORY` binding → verify → export 3 rows → confirm drop ([runbook](runbooks/PRIVATE_DASHBOARD.md#live-provider-data-option-a)).
+- `cleanup/remove-redundant` merged into `main` as [PR #14](https://github.com/kimdat546/infrastructure/pull/14) (`2ba7cbe`).
 - Remote branches: 55 merged/one-shot branches deleted 2026-12-19 (list + tip SHAs in CHANGELOG). Kept: `main`, `ops/billing-read-once` (evidence of run 50371587506; do not delete or push), `feat/*`, `cleanup/*`, and `phase-r/docker-rust-final-check`, `phase-r/mcp-policy-1`, `phase-r/mcp-policy-2`, `phase-r/private-static-1` (superseded, owner decides).
 
 ## Telemetry history/retention (2026-12-19, [PR #7](https://github.com/kimdat546/infrastructure/pull/7), merged)
@@ -30,13 +31,13 @@ Owner-triggered [run 50371587506](https://github.com/kimdat546/infrastructure/ac
 
 ## Other live facts (owner-reported or historical, not re-verified this session)
 - `infra.hypercoding.dev` serves the private dashboard from [`b796167`](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) (2026-12-18).
-- Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked.
+- Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked. Retired by the live-data change: do not run it again.
 - ThinkPad telemetry ingress and D1 live with no device keys; agent signing workflow prepared, never run.
 - MCP: multi-client code and the new `infra-mcp-dev` Worker source (`apps/mcp`, Wasm `infra-mcp-edge`) are ready offline. Deployment, Access loopback/service-token configuration and `read_enabled` all wait on the owner. Docker runtime paused.
 - MCP/Docker runtime paused. Repository is temporarily public: keep private observations and credentials out of Git.
 
 ## Next
-1. Get `cleanup/remove-redundant` CI green; owner reviews/merges into `main`.
+1. Keep the `feat/dashboard-live-data` PR green; owner merges and deploys, then records the observed Workers analytics retention (N of 30 days) in PROJECT_STATE.md.
 2. Owner decides on the 4 kept `phase-r/*` branches (all superseded; see CHANGELOG 2026-12-19).
 3. Pick the next live step (M2 Billing, or a real M3 build), logging each action.
 

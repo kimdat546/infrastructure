@@ -5,7 +5,8 @@ import {generateKeyPairSync, sign} from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {loadMiniflare} from './miniflare-qa.ts';
-const {Miniflare}=loadMiniflare();
+import {cacheKeys,GITHUB_OWNER} from './live.ts';
+const {Miniflare,Response:MfResponse}=loadMiniflare();
 const {chromium,expect} = createRequire(resolve('apps/dashboard/package.json'))('@playwright/test');
 const root=resolve('target/edge');
 const origin='https://infra.hypercoding.dev';
@@ -20,25 +21,63 @@ function issue(overrides={},header={}) {
   const data=to64({alg:'RS256',typ:'JWT',kid:'test',...header})+'.'+to64({iss:issuer,aud:[aud],type:'app',sub:'user',email:owner,iat:now,nbf:now,exp:now+750,...overrides});
   return data+'.'+sign('RSA-SHA256',Buffer.from(data),privateKey).toString('base64url');
 }
-declare const worker: {fetch(request:Request,env:unknown):Promise<Response>};
+declare const worker: {fetch(request:Request,env:unknown,ctx:unknown):Promise<Response>};
 let calls=0;
 let response='oversize';
+// Mocked provider APIs (never the network). 'fail' answers 401 to every provider call.
+const CF_TOKEN='cf-fixture-'+'s'.repeat(30),GH_TOKEN='gh-fixture-'+'t'.repeat(30);
+const account='0123456789abcdef0123456789abcdef';
+let providers:'fail'|'ok'='fail';
+const providerCalls:{url:string;auth:string|null}[]=[];
+function provider(req:Request,body:any):Response {
+  const u=new URL(req.url);
+  if(providers==='fail') return Response.json({success:false},{status:401});
+  const list=(result:unknown)=>Response.json({success:true,result,result_info:{page:1,total_pages:1}});
+  if(u.host==='api.github.com'){
+    if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER});
+    return Response.json(u.searchParams.get('page')==='1'?[
+      {id:1,name:'infrastructure',owner:{login:GITHUB_OWNER},visibility:'public',archived:false},
+      {id:2,name:'secret-project',owner:{login:GITHUB_OWNER},visibility:'private',archived:true},
+      {id:3,name:'shared',owner:{login:'collaborator-owner'},visibility:'private',archived:false}]:[]);
+  }
+  const p=u.pathname.replace('/client/v4','').replace('/accounts/'+account,'');
+  const t=Math.floor(Date.now()/1000),midnight=t-t%86400;
+  if(p==='/accounts') return list([{id:account}]);
+  if(p==='/workers/scripts') return list([{id:'infra-dashboard'},{id:'mcp'}]);
+  if(p==='/zones') return list([{id:'z',account:{id:account}}]);
+  if(p==='/r2/buckets') return Response.json({success:true,result:{buckets:[]}});
+  if(['/pages/projects','/access/apps','/cfd_tunnel','/subscriptions'].includes(p)) return list([{id:'x'}]);
+  if(p==='/d1/database') return list([{uuid:'d'}]);
+  if(p.startsWith('/billing/')) return Response.json({success:false},{status:403});
+  if(p==='/graphql' && body.query.includes('query Totals')) return Response.json({data:{viewer:{accounts:[{accountTag:account,
+    settings:{workersInvocationsAdaptive:{enabled:true,notOlderThan:10*86400,maxDuration:31*86400}},
+    day:[{sum:{requests:77,errors:1,subrequests:5}}],dashboard:[{sum:{requests:7,errors:0,subrequests:1}}]}]}}});
+  if(p==='/graphql') return Response.json({data:{viewer:{accounts:[{accountTag:account,days:[
+    {dimensions:{date:new Date((midnight-86400)*1000).toISOString().slice(0,10)},sum:{requests:40,errors:2,subrequests:3}}]}]}}});
+  return new Response(null,{status:599});
+}
 // Miniflare forwards the local socket as Host. Restore the simulated edge Host
 // in a test-only entrypoint while executing the actual release modules unchanged.
-async function ingress(request:Request,env:unknown) {
+async function ingress(request:Request,env:unknown,ctx:unknown) {
   const r=new Request(request);
   r.headers.set('host',r.headers.get('x-test-host')??new URL(r.url).host);
   r.headers.delete('x-test-host');
-  return worker.fetch(r,env);
+  return worker.fetch(r,env,ctx);
 }
 const mf=new Miniflare({
   host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
-  d1Databases:['HISTORY','MACHINES'],
-  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,
+  d1Databases:['MACHINES'],
+  bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,CF_READ_TOKEN:CF_TOKEN,GH_READ_TOKEN:GH_TOKEN,
     STORAGE:JSON.stringify(Array.from({length:7},(_,i)=>[now-now%86400-(7-i)*86400,100+i,12,i]))},
-  outboundService:(req:Request)=>{
+  outboundService:async(req:Request)=>{
+    const host=new URL(req.url).host;
+    if(host==='api.cloudflare.com' || host==='api.github.com'){
+      providerCalls.push({url:req.url,auth:req.headers.get('authorization')});
+      assert(!req.headers.has('cf-access-jwt-assertion') && !req.headers.has('cookie'));
+      return provider(req,req.method==='POST'?await req.json():null);
+    }
     calls++;
     assert.equal(req.url,issuer+'/cdn-cgi/access/certs');
     assert(!req.headers.has('cf-access-jwt-assertion') && !req.headers.has('cookie'));
@@ -73,7 +112,10 @@ try {
   assert.equal(session.status,200);
   assert.equal((await session.json()).read_only,true);
   assert.equal((await send('/api/v1/session',issue({exp:now+604800}))).status,200,'7-day Access session accepted');
-  const db=await mf.getD1Database('HISTORY');
+  const cache=(await mf.getCaches()).default;
+  // Seed the Cache API record the Worker would have stored after a successful refresh.
+  const seed=(record:unknown)=>cache.put(cacheKeys.data,new MfResponse(JSON.stringify(record),
+    {headers:{'content-type':'application/json','cache-control':'max-age=604800'}}));
   const machines=await mf.getD1Database('MACHINES');
   await machines.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();
   assert.equal((await send('/api/v1/machine-history')).status,503,'history endpoint fails closed before the migration');
@@ -111,16 +153,15 @@ try {
   assert.equal((await (await send('/api/v1/storage')).json()).length,7);
   const five={accept:'application/vnd.infra.inventory.v5+json'};
   assert.equal((await send('/api/v1/dashboard','',five)).status,401);
-  await db.prepare(readFileSync('apps/edge/history.sql','utf8')).run();
+  // Nothing cached and every provider call denied: fail closed, no partial data.
   assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
+  assert.equal((await send('/api/v1/activity')).status,503);
+  assert(providerCalls.length>0 && providerCalls.length<=31);
   const inventory=[Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
   const midnight=inventory[0]-inventory[0]%86400;
   const days=Array.from({length:30},(_,i)=>[midnight-(30-i)*86400,100+i,0,i]);
-  const append=(t:number)=>db.prepare(readFileSync('apps/edge/append.sql','utf8'))
-    .bind(t,JSON.stringify([t,...inventory.slice(1)]),JSON.stringify(days)).run();
-  assert.equal((await append(inventory[0])).meta.changes,1);
-  assert.equal((await append(inventory[0])).meta.changes,0);
-  assert.equal((await append(inventory[0]-1)).meta.changes,0);
+  // An old cached record keeps being served while providers keep failing (stale flag from Rust).
+  await seed({inventory,days});
   assert.deepEqual(await (await send('/api/v1/activity')).json(),[[inventory[0],1234,3]]);
   const daily=await send('/api/v1/dashboard',token,five);
   assert.equal(daily.status,200);
@@ -145,12 +186,12 @@ try {
   const elevated=[...inventory];
   elevated[19]=90000;
   for(const sample of [elevated,inventory]){
-    await db.prepare('UPDATE observations SET inventory=?').bind(JSON.stringify(sample)).run();
+    await seed({inventory:sample,days});
     const value=await (await send('/api/v1/dashboard',token,six)).json();
     assert.equal(value.reference.threshold_pct,sample===inventory?null:90);
     assert.equal(value.reference.verified_remaining,null);
   }
-  const replace=(rows:number[][])=>db.prepare('UPDATE observations SET days=?').bind(JSON.stringify(rows)).run();
+  const replace=(rows:number[][])=>seed({inventory,days:rows});
   for(const bad of [days[1],[days[0][0],1,2,0],[days[0][0],4294967296,0,0]]){
     await replace([bad,...days.slice(1)]);
     assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
@@ -247,7 +288,7 @@ try {
         await audit.getByRole('checkbox').check();
         await expect(audit).toContainText('recovered');
       }
-      if(name==='Activity')await expect(page.getByRole('table',{name:'Stored observations'})).toContainText('1,234');
+      if(name==='Activity')await expect(page.getByRole('table',{name:'Latest provider reading'})).toContainText('1,234');
       if(name==='FinOps'){
         await expect(page.getByText('Private monthly billing feed not connected.',{exact:false})).toBeVisible();
         const storage=page.getByRole('region',{name:'Storage analytics'});
@@ -288,4 +329,54 @@ try {
     assert.deepEqual(errors,[]);
     console.log('Workerd with Chromium passed all eight routes');
   } finally {await browser.close();}
+  // Providers recover: with the cache cleared, the next request refreshes inline from the mocked APIs.
+  providers='ok';
+  providerCalls.length=0;
+  await cache.delete(cacheKeys.data);
+  await cache.delete(cacheKeys.lock);
+  const live=await send('/api/v1/dashboard',token,six);
+  assert.equal(live.status,200);
+  const liveText=await live.text();
+  for(const secret of [CF_TOKEN,GH_TOKEN,'infra-dashboard','infrastructure','secret-project',account])
+    assert(!liveText.includes(secret),'response leaks '+secret);
+  const fresh=JSON.parse(liveText);
+  assert.equal(fresh.stale,false);
+  assert.deepEqual(fresh.counts,{workers:2,pages:1,d1:1,r2:0,zones:1,access:1,tunnels:1});
+  assert.deepEqual(fresh.github,{public:1,private:1,archived:1,total:2},'collaborator repository not counted');
+  assert.deepEqual(fresh.vercel,{projects:null,ready:null,failed:null,missing:null,other:null});
+  assert.deepEqual(fresh.billing,{subscriptions:1,usage:'denied',credits:'denied',costs:'unknown'});
+  assert.equal(fresh.traffic.account.requests,77);
+  assert.equal(fresh.traffic.dashboard.requests,7);
+  // notOlderThan 10 days: the 9 most recent complete days are retained, older ones are null.
+  assert.equal(fresh.days.filter((d:unknown[])=>d[1]===null).length,21);
+  assert.deepEqual(fresh.days[29].slice(1),[40,2,3]);
+  assert.deepEqual(fresh.days[28].slice(1),[0,0,0]);
+  assert(providerCalls.length<=31);
+  for(const c of providerCalls)
+    assert.equal(c.auth,'Bearer '+(new URL(c.url).host==='api.github.com'?GH_TOKEN:CF_TOKEN));
+  // Served from cache now: no further provider calls within the hour.
+  const count=providerCalls.length;
+  assert.equal((await send('/api/v1/dashboard',token,six)).status,200);
+  assert.deepEqual((await (await send('/api/v1/activity')).json()),[[fresh.observed_unix,77,1]]);
+  assert.equal(providerCalls.length,count);
+  const viewer=await chromium.launch();
+  try {
+    const page=await viewer.newPage({serviceWorkers:'block'});
+    await page.route('**/*',async (route:any)=>{
+      const url=new URL(route.request().url());
+      const headers=route.request().headers();
+      const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*'});
+      await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
+    });
+    await page.goto(origin+'/');
+    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
+    const graph=page.getByRole('region',{name:'Workers history'});
+    await expect(graph).toContainText('Analytics retain 9 of 30 days');
+    await expect(graph).toContainText('9 of 30 days available');
+    await expect(page.getByRole('region',{name:'Provider summary'})).toContainText('Unknown');
+    await page.goto(origin+'/projects/');
+    await expect(page.getByRole('row',{name:/Vercel projects Unknown/})).toBeVisible();
+    assert.equal(providerCalls.length,count,'page loads are served from the cache');
+  } finally {await viewer.close();}
+  console.log('Live provider refresh, Cache API reuse and fail-closed checks passed');
 } finally {await mf.dispose();}
