@@ -8,7 +8,7 @@ GitHub and Git confirm #33 and #34 on `main` at `8fe968b643fb` and Dashboard PRs
 |---|---|---|
 | M1 dashboard | Accepted offline. Eight routes tested and legacy JS retired. | Keep CI and browser checks passing. |
 | M2 private MVP | Signed-in Overview v6, Refresh and Activity verified. Access guards all 20 tested paths. | GitHub Billing remains unresolved. |
-| M3 jobs | [Earlier probe](runbooks/M3_JOBS.md) verified live. Core test and receipt recovery tested offline. | Public logs block launch. Single-host ownership only. |
+| M3 jobs | [Earlier probe](runbooks/M3_JOBS.md) verified live. Both tasks paused in #35. | Public logs and single-host ownership. Recovery tested offline. |
 | M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, recovery and pruning on real data. |
 | M5 releases | Staging verified. Dashboard production apply and verify passed. | Observe a newly issued session and a natural cold load. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
@@ -17,7 +17,7 @@ GitHub and Git confirm #33 and #34 on `main` at `8fe968b643fb` and Dashboard PRs
 
 **2026-12-20 ICT, GitHub REST.** [Main CI 50525773464](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) passed Rust, Dashboard and Edge on `8fe968b643fb48fd056539fb7ba93f48c9205aab`. All six probe runs were terminal on attempt one. [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main, with 0 billable ms and no artifacts. [50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) was cancelled before main-only cutover.
 
-**[PR #35](https://github.com/kimdat546/infrastructure/pull/35), code through `e5c3380`.** The fixed core unit tests passed locally. Dispatch, failure, cancellation, lost receipts and restart recovery used simulated HTTP. The live GET-only check stopped on old main workflow and policy pins, public logs and an uninitialized journal. REST capacity was sufficient. Monthly allowance and candidate cost at that revision remain unknown. No new M3 job ran. [Open criteria](ROADMAP.md#m3-acceptance-checklist).
+**[PR #35](https://github.com/kimdat546/infrastructure/pull/35), code through `d8d49d7`.** Both GET-only checks against `8fe968b` reported the pause, older main workflow and policy pins, public logs and unavailable journal. REST capacity was sufficient. Monthly allowance and candidate cost at that revision remain unknown. No new M3 job ran. The shared job condition blocks runner allocation in the proposed workflow, including for the old probe. This was checked offline only. The fixed core tests passed locally. Simulated HTTP covered late completion, API failure, lost receipts, restart, cancellation and skipped workflows or jobs. [Open criteria](ROADMAP.md#m3-acceptance-checklist).
 
 ## Dashboard and Billing
 

@@ -16,7 +16,7 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 |---|---|---|---|
 | P1 | Foundation | Tested offline by inventory validation. Repository public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
 | P2 | FinOps & inventory | Live verified for local Cloudflare probe. Worker tokens and GitHub Billing unverified | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
-| P3 | Compute | Live verified for main-only M3 probe and deadline cancellation | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
+| P3 | Compute | Historical main probe and earlier cancellation verified separately. Both M3 tasks paused in #35 | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
 | P4 | Private machines/network | Live verified for Mac, ThinkPad and VPS telemetry v2 | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
 | P5 | Dashboard/observability | Live verified for PWA and option A deployment. Signed-in refresh pending | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
 | P6 | Deployment | Live verified for staging rollback. Production tool use owner-reported | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
@@ -31,7 +31,7 @@ Mac, ThinkPad and one VPS are reporting. Verify [ThinkPad update and recovery](r
 |---|---|---|---|
 | M1 | Read-only dashboard and migration foundation | Accepted offline | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Live verified for deployment and denial tests | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
-| M3 | Development orchestration | Earlier probe verified live. Core tests and recovery verified offline | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
+| M3 | Development orchestration | Earlier probe verified live. Both tasks paused in #35. Recovery tested offline | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Live verified for three senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Live verified on staging, production use owner-reported | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Tested offline classifier and live verified snapshot | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
@@ -114,7 +114,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
   do not change repository visibility to make the check pass. Production
   or dispatcher credentials must not reach the build runner. One successful
   build alone cannot close these gates.
-  *Tested offline, 2026-12-20.* Fixed unit tests, restart, failed and lost submissions, timeout, cancel intent, attempt drift and final job, artifact and timing verification. *Open.* GitHub exposes runner logs to public readers. The CLI blocks before dispatch. Preserve visibility. Verify a private bounded audience and the full lifecycle on the same approved job before acceptance.
+  *Tested offline, 2026-12-20.* Fixed unit tests, restart, lost submissions, timeout before a late success, scoped cancel, attempt drift, skipped execution and final evidence checks. [PR #35](https://github.com/kimdat546/infrastructure/pull/35) blocks both tasks in the CLI and before runner allocation, including the original probe. A skipped job cannot prove execution. *Open.* GitHub exposes runner logs to public readers and the workflow cannot verify an exclusive local reservation. Preserve visibility. Verify both safeguards and the full lifecycle on the same approved job before acceptance. No general-purpose remote shell.
 
 ## M4 acceptance checklist
 

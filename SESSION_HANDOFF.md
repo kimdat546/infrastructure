@@ -4,11 +4,11 @@
 
 > **M4 · VPS enrollment complete (2026-12-19).** The owner confirmed Mac, ThinkPad and one VPS on Machines (3/3). The [VPS timer](runbooks/VPS_TRACKING.md) runs every five minutes without an updater. Earlier references to a VPS installation block are historical. Keep only one sender on this host.
 
-Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The [M3 probe](runbooks/M3_JOBS.md) is restricted to main. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
+Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
 
 ## M3 · review only
 
-2026-12-20 ICT · [PR #35](https://github.com/kimdat546/infrastructure/pull/35) from `8fe968b` (#33 and #34). [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) and the previous [probe](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) were checked via GitHub. [Core test and receipt recovery](runbooks/M3_JOBS.md) passed offline through `e5c3380`, including the lock regression. Check CI on the current PR head. GET-only preflight correctly blocked. No new M3 dispatch. After owner integration check the exact main CI and run `infra job check m3-core-test --ref main`. Public Actions logs still prevent launch. Keep visibility and Billing unchanged. Preserve any prior journal.
+2026-12-20 ICT · [PR #35](https://github.com/kimdat546/infrastructure/pull/35) from `8fe968b` (#33 and #34). `d8d49d7` persists timeout before the next API call and pauses [both tasks](runbooks/M3_JOBS.md), including the original probe, before runner allocation. Offline checks passed. Both GET-only checks blocked on current main. No M3 dispatch. Check push and PR CI on the latest head. After owner integration verify main CI and repeat both GET-only checks. Keep execution paused pending private logs and enforceable reservations. Preserve all v2 history, journal files, visibility and Billing settings.
 
 ## ThinkPad (M4)
 
