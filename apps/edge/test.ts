@@ -82,21 +82,31 @@ try {
 
   const sample={schema:1,node:'vps',observed:now-60,cpu_bp:4150,memory_bytes:[1073741824,536870912],
     root_bytes:[2147483648,1073741824],network_bps:[1024,128],uptime_s:7200};
-  await machines.prepare('INSERT INTO latest_samples VALUES(?,?,?)').bind('vps',sample.observed,JSON.stringify(sample)).run();
+  await machines.prepare('INSERT INTO machine_status VALUES(?,?,?)').bind('vps',sample.observed,JSON.stringify(sample)).run();
   await machines.prepare('INSERT INTO agent_audit(node,trace,received,payload) VALUES(?,?,?,?)').bind(event.node,event.trace,now,JSON.stringify(event)).run();
   assert.deepEqual(await (await send('/api/v1/audit')).json(),[event]);
   assert.deepEqual(await (await send('/api/v1/machine-history')).json(),[]);
   const hour=now-now%3600;
   const put=(node:string,t:number,cpu:number,mem:number|null)=>machines.prepare(
-    'INSERT INTO sample_history(node,observed,cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    'INSERT INTO machine_metrics(node,observed,cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?)')
     .bind(node,t,cpu,mem===null?null:1000,mem===null?null:1000-mem,200,50,10,4,60).run();
   await put('vps',hour-8*86400,9000,1);
   await put('vps',hour-3600,1000,100);await put('vps',hour-3600+300,2001,201);
   await put('vps',hour,500,null);await put('thinkpad-e480',hour-7200,100,10);
+  // Schema 2 overload columns: averages for sustained load, worst-of-hour for levels and temperature.
+  const over=(t:number,v:number[])=>machines.prepare('UPDATE machine_metrics SET load1_x100=?,swap_used=?,swap_total=?,psi_cpu_bp=?,'+
+    'psi_memory_bp=?,psi_memory_full_bp=?,psi_io_bp=?,temp_dc=?,mem_pressure=?,thermal=?,cpu_limit_pct=? WHERE node=? AND observed=?')
+    .bind(...v,'vps',t).run();
+  await over(hour-3600,[300,100,1000,1000,2000,100,10,600,0,0,100]);
+  await over(hour-3600+300,[501,201,1000,2001,4001,301,30,-50,2,3,70]);
+  const none={load1_x100:null,swap_used:null,swap_total:null,psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,
+    psi_io_bp:null,temp_dc_max:null,mem_pressure_max:null,thermal_max:null,cpu_limit_min:null};
   assert.deepEqual(await (await send('/api/v1/machine-history')).json(),[
-    {node:'thinkpad-e480',hour:hour-7200,samples:1,cpu_bp:100,memory_used:10,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4},
-    {node:'vps',hour:hour-3600,samples:2,cpu_bp:1501,memory_used:151,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4},
-    {node:'vps',hour,samples:1,cpu_bp:500,memory_used:null,memory_total:null,root_used:150,root_total:200,rx_bps:10,tx_bps:4}]);
+    {node:'thinkpad-e480',hour:hour-7200,samples:1,cpu_bp:100,memory_used:10,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4,...none},
+    {node:'vps',hour:hour-3600,samples:2,cpu_bp:1501,memory_used:151,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4,
+      load1_x100:401,swap_used:151,swap_total:1000,psi_cpu_bp:1501,psi_memory_bp:3001,psi_memory_full_bp:201,psi_io_bp:20,
+      temp_dc_max:600,mem_pressure_max:2,thermal_max:3,cpu_limit_min:70},
+    {node:'vps',hour,samples:1,cpu_bp:500,memory_used:null,memory_total:null,root_used:150,root_total:200,rx_bps:10,tx_bps:4,...none}]);
   for(const item of ['audit','activity','storage','machines','machine-history']){
     const path='/api/v1/'+item;
     assert.equal((await send(path,'')).status,401);
@@ -105,9 +115,18 @@ try {
     assert.equal((await send(path+'?a=1')).status,400);
   }
   assert.deepEqual(await (await send('/api/v1/machines')).json(),[sample]);
-  await machines.prepare('UPDATE latest_samples SET payload=?').bind(JSON.stringify({...sample,private:'refused'})).run();
+  // Schema 2 rows are exposed with their overload fields; schema 1 rows stay as stored (clients treat absent as null).
+  const mac={schema:2,node:'mac',observed:now-30,cpu_bp:1614,memory_bytes:[25769803776,7953252352],root_bytes:[245107195904,42285334528],
+    network_bps:[19738,20265],uptime_s:52766,load_x100:[316,355,359],swap_bytes:[0,0],psi_bp:null,temp_dc:null,
+    mem_pressure:'warn',thermal:'serious',cpu_limit_pct:null};
+  await machines.prepare('INSERT INTO machine_status VALUES(?,?,?)').bind('mac',mac.observed,JSON.stringify(mac)).run();
+  assert.deepEqual(await (await send('/api/v1/machines')).json(),[mac,sample]);
+  await machines.prepare('UPDATE machine_status SET payload=? WHERE node=?').bind(JSON.stringify({...mac,thermal:'hot'}),'mac').run();
+  assert.equal((await send('/api/v1/machines')).status,503,'malformed stored schema 2 fails closed');
+  await machines.prepare("DELETE FROM machine_status WHERE node='mac'").run();
+  await machines.prepare('UPDATE machine_status SET payload=?').bind(JSON.stringify({...sample,private:'refused'})).run();
   assert.equal((await send('/api/v1/machines')).status,503);
-  await machines.prepare('UPDATE latest_samples SET payload=?').bind(JSON.stringify(sample)).run();
+  await machines.prepare('UPDATE machine_status SET payload=?').bind(JSON.stringify(sample)).run();
   assert.equal((await (await send('/api/v1/storage')).json()).length,7);
   const five={accept:'application/vnd.infra.inventory.v5+json'};
   assert.equal((await send('/api/v1/dashboard','',five)).status,401);

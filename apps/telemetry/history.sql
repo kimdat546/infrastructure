@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS sample_history (
+CREATE TABLE IF NOT EXISTS machine_metrics (
   node TEXT NOT NULL CHECK(node IN ('vps','thinkpad-e480','mac')),
   observed INTEGER NOT NULL CHECK(observed>=1700000000),
   cpu_bp INTEGER CHECK(cpu_bp BETWEEN 0 AND 10000),
@@ -9,5 +9,18 @@ CREATE TABLE IF NOT EXISTS sample_history (
   rx_bps INTEGER CHECK(rx_bps>=0),
   tx_bps INTEGER CHECK(tx_bps>=0),
   uptime_s INTEGER CHECK(uptime_s>=0),
+  load1_x100 INTEGER CHECK(load1_x100>=0),
+  load5_x100 INTEGER CHECK(load5_x100>=0),
+  load15_x100 INTEGER CHECK(load15_x100>=0),
+  swap_used INTEGER CHECK(swap_used BETWEEN 0 AND swap_total),
+  swap_total INTEGER CHECK(swap_total>=0),
+  psi_cpu_bp INTEGER CHECK(psi_cpu_bp BETWEEN 0 AND 10000),
+  psi_memory_bp INTEGER CHECK(psi_memory_bp BETWEEN 0 AND 10000),
+  psi_memory_full_bp INTEGER CHECK(psi_memory_full_bp BETWEEN 0 AND 10000),
+  psi_io_bp INTEGER CHECK(psi_io_bp BETWEEN 0 AND 10000),
+  temp_dc INTEGER CHECK(temp_dc BETWEEN -400 AND 1500),
+  mem_pressure INTEGER CHECK(mem_pressure BETWEEN 0 AND 2),
+  thermal INTEGER CHECK(thermal BETWEEN 0 AND 3),
+  cpu_limit_pct INTEGER CHECK(cpu_limit_pct BETWEEN 0 AND 100),
   PRIMARY KEY(observed,node)
 ) STRICT, WITHOUT ROWID;

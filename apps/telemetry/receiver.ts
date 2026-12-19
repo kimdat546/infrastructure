@@ -1,7 +1,7 @@
 // Standalone intake. No write route on the owner dashboard.
 import {audit} from '../dashboard/src/lib/audit';
 const base='https://telemetry.hypercoding.dev/v1/';
-import {parseSample} from '../dashboard/src/lib/machine';
+import {memoryPressures,parseSample,reading,thermalStates} from '../dashboard/src/lib/machine';
 import {prune} from './retention';
 type Result={meta:{changes:number}};
 type Bound={first():Promise<unknown>;run():Promise<Result>};
@@ -64,12 +64,21 @@ export default {
           return deny(prior?204:429);
         }
         // One transaction: history is appended exactly when the unchanged latest-row rule accepts.
-        const [m,r,n]=[v.memory_bytes,v.root_bytes,v.network_bps];
+        // Schema 1 samples store null for every overload column. Pressure columns keep the avg300
+        // window, which matches the five-minute sampling interval.
+        const o=reading(v);
+        const [m,r,n,l,w]=[o.memory_bytes,o.root_bytes,o.network_bps,o.load_x100,o.swap_bytes];
+        const level=(list:readonly string[],x:string|null)=>x===null?null:list.indexOf(x);
         const [,saved]=await env.MACHINES.batch([env.MACHINES.prepare(
-          'INSERT INTO sample_history(node,observed,cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s) SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM latest_samples WHERE node=? AND observed>?-60) ON CONFLICT(observed,node) DO NOTHING'
-        ).bind(v.node,v.observed,v.cpu_bp,m?.[0]??null,m?.[1]??null,r?.[0]??null,r?.[1]??null,n?.[0]??null,n?.[1]??null,v.uptime_s,v.node,v.observed),
+          'INSERT INTO machine_metrics(node,observed,cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s,'+
+          'load1_x100,load5_x100,load15_x100,swap_used,swap_total,psi_cpu_bp,psi_memory_bp,psi_memory_full_bp,psi_io_bp,temp_dc,mem_pressure,thermal,cpu_limit_pct) '+
+          'SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM machine_status WHERE node=? AND observed>?-60) ON CONFLICT(observed,node) DO NOTHING'
+        ).bind(o.node,o.observed,o.cpu_bp,m?.[0]??null,m?.[1]??null,r?.[0]??null,r?.[1]??null,n?.[0]??null,n?.[1]??null,o.uptime_s,
+          l?.[0]??null,l?.[1]??null,l?.[2]??null,w?.[0]??null,w?.[1]??null,
+          o.psi_bp?.cpu?.[2]??null,o.psi_bp?.memory?.[2]??null,o.psi_bp?.memory?.[5]??null,o.psi_bp?.io?.[2]??null,
+          o.temp_dc,level(memoryPressures,o.mem_pressure),level(thermalStates,o.thermal),o.cpu_limit_pct,o.node,o.observed),
         env.MACHINES.prepare(
-          'INSERT INTO latest_samples(node,observed,payload) VALUES (?,?,?) ON CONFLICT(node) DO UPDATE SET observed=excluded.observed,payload=excluded.payload WHERE excluded.observed>=latest_samples.observed+60'
+          'INSERT INTO machine_status(node,observed,payload) VALUES (?,?,?) ON CONFLICT(node) DO UPDATE SET observed=excluded.observed,payload=excluded.payload WHERE excluded.observed>=machine_status.observed+60'
         ).bind(v.node,v.observed,JSON.stringify(v))]);
         return deny(saved.meta.changes===1?204:409);
       }catch{return deny(503);}

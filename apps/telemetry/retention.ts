@@ -9,15 +9,15 @@ export const PRUNE_BATCH=500;
 export const retention:Retention={sampleDays:SAMPLE_RETENTION_DAYS,auditDays:AUDIT_RETENTION_DAYS,
   intervalS:PRUNE_INTERVAL_S,batch:PRUNE_BATCH};
 // Must equal the node CHECK in audit.sql; the IN lets the audit prune use audit_by_node_time.
-export const AUDIT_NODES=['thinkpad-e480','vps'] as const;
+export const AUDIT_NODES=['thinkpad-e480','vps','mac'] as const;
 type Run={run():Promise<{meta:{changes:number}}>};
 export type PruneDB={prepare(sql:string):{bind(...args:unknown[]):Run}};
 export type Pruned={ran:false}|{ran:true;samples:number;audit:number};
 
 const claimSql="INSERT INTO telemetry_meta(key,value) VALUES('last_prune',?) "+
   'ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE excluded.value>=telemetry_meta.value+?';
-const samplesSql='DELETE FROM sample_history WHERE (observed,node) IN '+
-  '(SELECT observed,node FROM sample_history WHERE observed<? ORDER BY observed LIMIT ?)';
+const samplesSql='DELETE FROM machine_metrics WHERE (observed,node) IN '+
+  '(SELECT observed,node FROM machine_metrics WHERE observed<? ORDER BY observed LIMIT ?)';
 const auditSql='DELETE FROM agent_audit WHERE id IN (SELECT id FROM agent_audit WHERE node IN ('+
   AUDIT_NODES.map(n=>"'"+n+"'").join(',')+') AND received<? LIMIT ?)';
 
