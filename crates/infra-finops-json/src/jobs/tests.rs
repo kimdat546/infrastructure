@@ -157,6 +157,9 @@ impl Http for Fake {
             (Method::Get, "/actions/runs/77/jobs?per_page=50") => {
                 Self::ok(json!({"jobs": [{"name": "probe"}]}))
             }
+            (Method::Get, "/actions/runs/77/timing") => {
+                Self::ok(json!({"billable": {"UBUNTU": {"total_ms": 0, "jobs": 1}}}))
+            }
             _ => Ok(Response {
                 status: 404,
                 body: vec![],
@@ -238,6 +241,7 @@ fn success_is_watched_to_conclusion_and_journaled() {
     assert_eq!(rec.conclusion.as_deref(), Some("success"));
     assert_eq!(rec.run_id, Some(77));
     assert_eq!(rec.jobs_verified, Some(true));
+    assert_eq!(rec.quota["observed_billable_ms"], 0);
     assert_eq!(rec.commit_sha, HEAD);
     assert_eq!(rec.quota["repository_visibility"], "public");
     assert_eq!(exit_code(&rec), 0);

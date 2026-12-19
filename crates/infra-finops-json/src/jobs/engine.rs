@@ -418,6 +418,19 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
 
     fn verify_jobs(&mut self, job: &Job, rec: &mut Record) {
         let Some(id) = rec.run_id else { return };
+        // Post-run cost evidence: billable milliseconds reported by GitHub.
+        let billable = self
+            .get_json(&format!("/repos/{}/actions/runs/{id}/timing", job.repo))
+            .ok()
+            .and_then(|t| {
+                let all = t["billable"].as_object()?;
+                all.values()
+                    .map(|v| v["total_ms"].as_u64())
+                    .sum::<Option<u64>>()
+            });
+        if rec.quota.is_object() {
+            rec.quota["observed_billable_ms"] = billable.into();
+        }
         let Ok(jobs) = self.get_json(&format!(
             "/repos/{}/actions/runs/{id}/jobs?per_page=50",
             job.repo
