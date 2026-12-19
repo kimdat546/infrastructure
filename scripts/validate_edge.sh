@@ -22,7 +22,7 @@ bash apps/dashboard/prepare-demo.sh
 )
 tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution bundler \
   --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/edge/worker.ts \
-  apps/edge/finops-browser-worker.ts apps/telemetry/receiver.ts
+  apps/edge/finops-browser-worker.ts apps/telemetry/receiver.ts apps/telemetry/retention.ts
 node apps/edge/bundle.ts
 tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution bundler \
   --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/mcp/entry.ts
@@ -31,6 +31,7 @@ node apps/mcp/test.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts
+node apps/telemetry/retention-qa.ts
 node apps/edge/test.ts
 node apps/edge/finops-browser.ts
 cargo build --locked --offline -p infra-edge --bin prepare-observation

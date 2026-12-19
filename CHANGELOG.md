@@ -488,6 +488,14 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
 - ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
 - Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+- Access IdPs (2026-12-19, branch `access/github-idp`): operator check now accepts a non-empty subset of {onetimepin, github} existing IdPs and fails closed on other types, missing/duplicate ids and empty `allowed_idps`; owner-email policy check unchanged. Node operator tests 9/9 locally. Runbook gains owner steps for GitHub OAuth + passkey login. No Cloudflare configuration changed; no deploy. The pinned operator revision `8fb20c6` predates this and fails closed once GitHub is ticked.
+
+## 2026-12-19 — Telemetry sample history and receiver-driven retention (branch `telemetry/history-retention`)
+- Owner decision: sample history 30 days, audit events 90 days, automatic deletion, no cron (all five free cron triggers are in use).
+- New `apps/telemetry/history.sql` (`sample_history`) and `retention-meta.sql` (`telemetry_meta`); migrations **not applied** to live D1. Receiver appends one history row per accepted sample in the same D1 batch as the unchanged latest-row upsert; signature, replay window and 60 s spacing unchanged.
+- `apps/telemetry/retention.ts`: after signature verification, `ctx.waitUntil` runs a prune guarded by a conditional `telemetry_meta` upsert (≤ once per hour, no double prune), deleting ≤500 expired rows per table per run.
+- Dashboard Worker: read-only `GET /api/v1/machine-history` (hourly averages, seven days, all nodes); no UI yet (TODO in runbook).
+- Tests: `apps/telemetry/retention-qa.ts` (new, in `validate_edge.sh`) and extended `apps/telemetry/test.ts`, `apps/edge/test.ts`. Runbooks record retention, migration order and a D1 usage estimate (~1,150 writes and ~1,400 reads per machine per day versus 100k/5M free). No deploy, no Cloudflare change.
 
 ## 2026-12-19 — MCP multi-client support, offline (branch `mcp/multi-client`)
 - `mcp_clients.rs` (new): OAuth 2.1 client policy: loopback (`127.0.0.1`/`localhost`/`[::1]`, any port) plus an exact HTTPS allowlist with one fixed-host `/*` path prefix (ChatGPT connector kept); PKCE S256 only; RFC 8707 resource binding; configured client list; DCR validator off by default (public clients only); RFC 8414 metadata.
