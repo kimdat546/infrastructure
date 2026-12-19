@@ -212,7 +212,22 @@
       "auth_mode": "cloudflare_access",
       "jwks_mode": "remote",
       "resource_url": "https://infra-mcp-dev.hypercoding-finance.workers.dev/mcp",
-      "live_http_probe": "local_dns_failure_curl_exit_6"
+      "live_http_probe": "local_dns_failure_curl_exit_6",
+      "multi_client_candidate": {
+        "as_of": "2026-12-19",
+        "source": "branch mcp/multi-client, offline tests",
+        "deployed": false,
+        "read_enabled_owner_reported": false,
+        "redirects": "loopback + exact https allowlist (chatgpt kept)",
+        "pkce": "S256_only",
+        "dcr_default": false,
+        "service_token_allowlist_default": [],
+        "rate_limit": "per_client_fixed_window",
+        "audit": "per_request_client_id",
+        "owner_pending": ["access_loopback_redirects", "service_token_creation", "service_auth_policy", "assertion_lifetime_check", "deploy_review"],
+        "runbook": "runbooks/MCP_MULTI_CLIENT.md",
+        "worker_source": "apps/mcp/entry.ts + crates/infra-mcp-edge (wasm)"
+      }
     }
   },
   "service": "Docker Agentic Platform",

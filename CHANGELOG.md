@@ -323,3 +323,185 @@ Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passe
 - Record a review-only plan for the private bridge and an optional, separately
   approved read-only comparison. No code, configuration, CI, production billing
   request, deployment or trial schedule change in this documentation update.
+
+### 2026-12-18 · M2 private FinOps synthetic bridge
+- Exercise optional monthly billing through the existing signed owner-only
+  dashboard request handler, with exact v6 negotiation, lease/scoping checks
+  and private/no-store responses. The default Worker still serves plain
+  inventory; no fixture or provider binding is packaged into it.
+- Node 24 local coverage: 7 bridge and 8 dashboard tests passed. The expanded
+  Workerd/Chromium check for inventory-only default behavior was not run
+  here. No live reads, CI changes, rollout, sync or trial change.
+
+### 2026-12-18 · make M2 offline QA reproducible
+- Build the offline native API before the private loopback and preflight a
+  prepared external Miniflare 3/workerd npm lock; install nothing in the runner.
+- macOS receiver acceptance uses an invented signed sample and labels native
+  Linux VPS sampling/signing not run. Linux still requires real Rust sampling.
+- Keep inventory decoding independent of browser transport so the local
+  Node refresh checker imports it and emits only a sanitized rejection on
+  malformed input.
+- Local Node: 32 passed, with one Rust/Wasm adapter test filtered for missing
+  build artifacts. Full Workerd, native, Wasm and browser reruns need a prepared
+  toolchain. No live, sync, CI or deploy change.
+
+### 2026-12-19 · prepare the positive offline FinOps browser smoke
+- Add a local-only signed Workerd and Chromium smoke using the Rust CLI fixture
+  output, real inventory Wasm and the built private dashboard.
+- Cover correct opt-in/scope, no-store, stale evidence, per-SKU quantities,
+  true zero vs tiny positive net and denial clearing. Keep the default Worker
+  inventory-only; the test bundle exists only in memory.
+- Node regressions 18/18 and syntax checks passed. The new end-to-end run
+  requires the prepared local toolchain. No live or trial action.
+
+### 2026-12-19 · M2 offline defensive and dependency review
+- The owner reported the prepared Mac suite, including the positive local
+  FinOps smoke, passed at `04e9e72` before this change.
+- Recheck the verified Access lease before sending a private read response.
+  Reject expired in-flight reads with a generic no-store denial. Require
+  HTTPS tarball metadata in the external Miniflare/workerd lock.
+- Node 19/19 passed. Record static lock evidence and its limitations; updated
+  full edge run, current advisory coverage and live acceptance remain pending.
+
+### M3 · bounded job evidence preview (offline)
+
+Added a pure Rust preflight model for one standard hosted Linux build/test
+candidate. It matches independently pinned review, workflow history and quota
+evidence; missing, stale, mismatched or ambiguous evidence blocks. The
+fixture-only CLI prints sanitized decisions and always says execution is
+disabled. This is independent of terminal receipts and does not authorize or
+send jobs, reserve quota, use provider APIs, change the seven-day trial or
+deploy anything. See [the runbook](runbooks/M3_JOB_REVIEW.md). Local diff and
+scope checks ran; Cargo tests, the Rust CLI and formatting remain to be
+verified with the prepared offline toolchain.
+
+### 2026-12-19 · M3 synthetic job receipts
+
+Rebased the Rust receipt classifier onto PR #3 after owner-reported Mac
+review/CLI acceptance and the separate rustfmt commit. The new fixture CLI
+uses the reviewed synthetic identity to classify separate normalized
+observations. It distinguishes Unknown, Empty, Pending, terminal success and
+failure, and rejected attempts/revisions or false success without taking
+action. Core unit and parity tests passed (41/41 and 3/3, directly with
+rustc); workspace formatting passed. Locked offline Cargo CLI tests could not start because
+the cache lacks `ring`. No dependencies or workflows changed; no API, job,
+deployment or seven-day trial action. See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+
+### 2026-12-19 · M3 two-snapshot receipt comparison
+
+On the Mac-verified receipt baseline `b8e1f94`, add one offline comparison
+for the exact reviewed run. The latest observation cannot regress phase or
+terminal evidence, reuse an older timestamp, or inherit success from history.
+The new fixture emits only history/current status and detail codes; no
+authority, state writes, API calls or execution. Direct Rust tests passed
+(47 core unit, including 11 receipt, and 3 parity); workspace rustfmt passed.
+The Cargo fixture and process test could not start from the offline cache
+(missing `ring`). See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+
+### 2026-12-19 · M3 acceptance checklist
+
+Record the owner-reported Mac evidence at PR #3 `f816e69`: infra-core 50/50,
+infra-finops-json 52/52 including the CLI tests, reconciliation fixture,
+inventory validation and formatting passed. Distinguish the completed offline
+evidence from unresolved live identity, enforceable cost, durable state and
+bounded lifecycle/recovery. Add separate owner decision gates in
+[ROADMAP.md](ROADMAP.md#m3-acceptance-checklist). Documentation only; no
+execution or change to M2, the ops branch or the seven-day trial.
+
+### 2026-12-19 · first M4 read-only machine-health fixture
+
+Add a pure Rust projection of scoped host capacity and separate, typed Dify
+and AdGuard evidence. It preserves a measured zero versus missing counters
+and treats unavailable evidence separately from unhealthy service status.
+Stale, malformed, duplicate and wrong-scope evidence fails closed. The fixed
+`machines health --fixture` CLI emits only synthetic cases, not any host
+identity, actual machine observation or control action. Existing receiver,
+schema, dashboard, policies and seven-day trial are unchanged. Direct Rust
+checks passed (54 core unit, including 7 new, and 3 parity); workspace rustfmt
+passed. The locked offline CLI and its process tests could not start without
+cached `ring`. See the [M4 read-only runbook](runbooks/M4_PRIVATE_READ_ONLY.md).
+
+### 2026-12-19 · M4 offline acceptance and M5 release evidence
+
+The owner reported the prepared Mac M4 fixture and CLI, core 57/57,
+infra-finops-json 54/54, inventory validation and formatting passed at PR #3
+`bb2d9a8`. Record the offline acceptance, not a live connection.
+
+M5 starts with a fixed fixture checking candidate and rollback module roles,
+scope and SHA-256 pins against inert bytes. It confers neither staging nor
+deployment or recovery authority. Direct Rust checks passed (59 core unit,
+including 5 M5, and 3 parity); 6 fixture hashes were independently checked
+and workspace rustfmt passed. Locked offline CLI/process checks could not
+start without cached `ring`. See [M5 release evidence](runbooks/M5_RELEASE_EVIDENCE.md).
+
+### 2026-12-19 · M5 offline post-check and reversion evidence
+
+Record owner-reported Mac artifact-review acceptance at `44520c1`
+(infra-core 62/62, infra-finops-json 56/56, fixture CLI, inventory and fmt).
+Add two scoped synthetic receipts bound to distinct observer/time windows,
+the existing module pins and a separately pinned known-good version.
+Missing or mismatched evidence never establishes reversion, and a matching
+reversion never clears a candidate failure. Direct Rust checks passed (64
+core unit, 5 new, plus 3 parity); workspace rustfmt and the independent
+check of all six unchanged artifact pins passed. Locked offline Cargo
+could not start the new CLI/process tests without cached `ring`.
+No staging, deployment, rollback, provider call or schedule action.
+
+### 2026-12-19 · M5 offline acceptance and M6 placement evidence
+
+Record the owner-reported M5 fixture acceptance at PR #3 `75b4219`: on Mac,
+infra-core 67/67, infra-finops-json 58/58 including `release_postcheck_cli`,
+post-check fixture, inventory validation and Rust formatting passed. Live
+staging, production and recovery approvals remain separate and unchecked.
+
+M6 now compares synthetic evidence for one fixed proposal: scoped measured
+headroom, a full-window zero-cash bound and eligible credits, separate
+protected-service impact, plus rollback and bounded stateful recovery
+evidence. No placement is selected or executed. Direct Rust checks passed
+(69 unit, including 5 new, and 3 parity); workspace rustfmt passed. Locked
+offline CLI and process checks could not start without cached `ring`.
+
+### 2026-12-19 · Accept the M6 offline fixture checkpoint
+
+The owner reported a clean apply and Mac PASS at PR #3 `65fd722`:
+infra-core 72/72, infra-finops-json 60/60 including
+`placement_evidence_cli`, `placement review --fixture`, inventory validation
+and Rust formatting. The checked fixture covers one explicitly scoped
+proposal; no workload was moved, no account balance or actual costs were
+verified, and no real recovery or restore was performed.
+
+Record the remaining owner decisions in the M6 checklist and consolidate
+the M1–M6 offline handoff. Documentation only; no code, schedules, live
+approval, execution, credential, ops-branch or seven-day trial changes.
+
+## 2026-12-19 — Secret-free PR CI, billing workflow removal, automation policy (PR #4)
+- Removed `.github/workflows/billing-read-once.yml` and its inventory SHA pin so a merge cannot leave a re-runnable workflow holding `GH_BILLING_TOKEN`. Evidence of [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) (`denied`, exit 2) and the last reviewed workflow remain in git history at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/.github/workflows/billing-read-once.yml). `ops/billing-read-once` is unchanged.
+- Added `.github/workflows/ci.yml` (no secrets, `contents: read`, SHA-pinned actions): rust (fmt, clippy, tests, inventory validate, Wasm), dashboard (check, build, Playwright) and edge (`validate_edge.sh`). `inventory validate` pins `ci.yml` by SHA-256 and still rejects unknown/modified workflows. Committed the locked Miniflare 3 QA runner as `tools/edge-qa-runner`.
+- AGENTS.md: new *Chính sách tự động (owner, 2026-12-19)* replacing separate approval gates; ROADMAP gate lists relabelled as technical checklists; MEMORY.md line added.
+- Local Mac before push: `cargo fmt --check`, `cargo test --locked --workspace`, `infra inventory validate` and `scripts/validate_edge.sh` passed. Workspace clippy fails on macOS only (dead code under `cfg(linux)` in `infra-agent`); Linux CI clippy passed. First CI run failed in the dashboard job (missing generated `demo.json`); fixed by running `prepare-demo.sh` first.
+
+## 2026-12-19 — Session handoff history archived
+SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 detail, FinOps checkpoint, M2 bridge/QA/browser smoke/defensive review, M2 direct private release plan, M3 checkpoint, ThinkPad pilot, resume notes) is preserved at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md). Summary of that history:
+- M4 accepted offline at `bb2d9a8` (infra-core 57/57, infra-finops-json 54/54); M5 at `75b4219` (67/67, 58/58); M6 fixture evidence at `65fd722`/`1299c4b`; M3 at `f816e69` (50/50, 52/52).
+- FinOps offline checkpoint: hotfix `616d5d6`, format-only `4f01c08`; Node 8/8, Svelte check, demo 4/4 and private 5/5 Playwright on Mac.
+- M2 bridge: synthetic in-process FinOps envelope on the owner-only dashboard route; Node 15/15; `validate_edge.sh` passed on Mac at `f1b1395` and `04e9e72` with Miniflare 3.20250718.3 / workerd 1.20250718.0.
+- M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
+- ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
+- Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+- Access IdPs (2026-12-19, branch `access/github-idp`): operator check now accepts a non-empty subset of {onetimepin, github} existing IdPs and fails closed on other types, missing/duplicate ids and empty `allowed_idps`; owner-email policy check unchanged. Node operator tests 9/9 locally. Runbook gains owner steps for GitHub OAuth + passkey login. No Cloudflare configuration changed; no deploy. The pinned operator revision `8fb20c6` predates this and fails closed once GitHub is ticked.
+
+## 2026-12-19 — Telemetry sample history and receiver-driven retention (branch `telemetry/history-retention`)
+- Owner decision: sample history 30 days, audit events 90 days, automatic deletion, no cron (all five free cron triggers are in use).
+- New `apps/telemetry/history.sql` (`sample_history`) and `retention-meta.sql` (`telemetry_meta`); migrations **not applied** to live D1. Receiver appends one history row per accepted sample in the same D1 batch as the unchanged latest-row upsert; signature, replay window and 60 s spacing unchanged.
+- `apps/telemetry/retention.ts`: after signature verification, `ctx.waitUntil` runs a prune guarded by a conditional `telemetry_meta` upsert (≤ once per hour, no double prune), deleting ≤500 expired rows per table per run.
+- Dashboard Worker: read-only `GET /api/v1/machine-history` (hourly averages, seven days, all nodes); no UI yet (TODO in runbook).
+- Tests: `apps/telemetry/retention-qa.ts` (new, in `validate_edge.sh`) and extended `apps/telemetry/test.ts`, `apps/edge/test.ts`. Runbooks record retention, migration order and a D1 usage estimate (~1,150 writes and ~1,400 reads per machine per day versus 100k/5M free). No deploy, no Cloudflare change.
+
+## 2026-12-19 — MCP multi-client support, offline (branch `mcp/multi-client`)
+- `mcp_clients.rs` (new): OAuth 2.1 client policy: loopback (`127.0.0.1`/`localhost`/`[::1]`, any port) plus an exact HTTPS allowlist with one fixed-host `/*` path prefix (ChatGPT connector kept); PKCE S256 only; RFC 8707 resource binding; configured client list; DCR validator off by default (public clients only); RFC 8414 metadata.
+- `mcp_auth.rs`: Access service-token assertions accepted only with an exact `aud`, `type=app`, no `email`, and `common_name` in a configured allowlist (empty by default). Verified identity now carries client id and kind; the 15-minute lifetime cap is unchanged.
+- `mcp_protocol.rs`: protocol versions 2025-11-25/2025-06-18/2025-03-26 with negotiation; root `/.well-known/oauth-protected-resource`; same-origin AS metadata only when configured; per-client `FixedWindow` rate limit (429 + `retry-after`); a per-request `Audit` record with client id. Tools stay read-only and `enabled` stays required.
+- New independently signed fixture `fixtures/migration/mcp-service-tokens.json` (throwaway key, generator `scripts/gen_mcp_service_tokens.sh`); frozen protocol/auth fixtures unchanged and still pass.
+- Runbook `runbooks/MCP_MULTI_CLIENT.md`: client setup and owner-pending Access steps. No deploy, no Access/DNS change, no token created, `read_enabled` untouched.
+- Local Mac: `cargo test --locked --workspace`, fmt, clippy (excluding the known macOS-only `infra-native` dead-code issue) and `inventory validate` passed.
+- Worker source for `infra-mcp-dev`: `mcp_auth`/`mcp_clients`/`mcp_protocol` now compile to Wasm, with RS256 injected (ring on native, Web Crypto in Workers). New crate `infra-mcp-edge` (cdylib, no host imports) and `apps/mcp/{worker,entry,bundle,test}.ts`. The Node test drives the real TS + Wasm adapter with Claude Code/Codex/zptah-shaped requests (protocol 2025-11-25/06-18/03-26), a headless service token, per-client 429, `READ_ENABLED` gating, forged/wrong-aud/not-allowlisted denials and audit lines with no tokens or secrets. Wired into `scripts/validate_edge.sh`; not deployed.

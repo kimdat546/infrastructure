@@ -65,80 +65,156 @@ fn decode(bytes: &[u8]) -> Result<Reply, Error> {
 
 impl Transport for CurlTransport {
     fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
-        let mut cmd = Command::new("/usr/bin/curl");
-        cmd.env_clear()
-            .args([
-                "--disable",
-                "--silent",
-                "--globoff",
-                "--proto",
-                "=https",
-                "--noproxy",
-                "*",
-                "--request",
-                "GET",
-                "--max-time",
-                "10",
-                "--connect-timeout",
-                "5",
-                "--retry",
-                "0",
-                "--max-redirs",
-                "0",
-                "--max-filesize",
-                "1048576",
-                "--header",
-                "@-",
-                "--write-out",
-                "\nINFRA_HTTP_META\n%{http_code}\n%{header_json}",
-                "--url",
-                request.url(),
-            ])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null());
-        let mut child = cmd.spawn().map_err(|_| Error::Network)?;
-        let mut headers = format!("Authorization: Bearer {}\n", request.bearer());
-        match request.route() {
-            Route::GithubUsage | Route::GithubSummary => headers.push_str("Accept: application/vnd.github+json\nX-GitHub-Api-Version: 2026-03-10\nUser-Agent: personal-infrastructure-finops/1\n"),
-            _ => headers.push_str("Accept: application/json\n"),
+        curl_get(request, false)
+    }
+}
+
+/// Isolated stricter transport for the reviewed Actions verification only.
+/// Curl >=8.4.0 enforces --max-filesize during lengthless transfers.
+pub(crate) struct SummaryOnceCurl {
+    used: bool,
+}
+
+fn streaming_cap_supported(version: &[u8]) -> bool {
+    let Some(line) = std::str::from_utf8(version)
+        .ok()
+        .and_then(|s| s.lines().next())
+    else {
+        return false;
+    };
+    let mut fields = line.split_ascii_whitespace();
+    if fields.next() != Some("curl") {
+        return false;
+    }
+    let mut pieces = fields.next().unwrap_or_default().split('.');
+    let (Some(major), Some(minor), Some(_patch)) = (
+        pieces.next().and_then(|v| v.parse::<u32>().ok()),
+        pieces.next().and_then(|v| v.parse::<u32>().ok()),
+        pieces.next().and_then(|v| v.parse::<u32>().ok()),
+    ) else {
+        return false;
+    };
+    pieces.next().is_none() && (major, minor) >= (8, 4)
+}
+
+impl SummaryOnceCurl {
+    pub(crate) fn new() -> Result<Self, Error> {
+        let curl = Command::new("/usr/bin/curl")
+            .env_clear()
+            .args(["--disable", "--version"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .map_err(|_| Error::InvalidConfig)?;
+        if !curl.status.success() || !streaming_cap_supported(&curl.stdout) {
+            return Err(Error::InvalidConfig);
         }
-        let sent = child
-            .stdin
-            .take()
-            .is_some_and(|mut s| s.write_all(headers.as_bytes()).is_ok());
-        if !sent {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(Error::Network);
+        Ok(Self { used: false })
+    }
+}
+
+impl Transport for SummaryOnceCurl {
+    fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
+        if self.used || request.route() != Route::GithubSummary {
+            return Err(Error::InvalidConfig);
         }
-        let mut bytes = Vec::new();
-        let read = child
-            .stdout
-            .take()
-            .is_some_and(|s| s.take((LIMIT + 1) as u64).read_to_end(&mut bytes).is_ok());
-        if !read || bytes.len() > LIMIT {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(if read {
-                Error::Oversize
-            } else {
-                Error::Network
-            });
-        }
-        let status = child.wait().map_err(|_| Error::Network)?;
-        match status.code() {
-            Some(0) => decode(&bytes),
-            Some(28) => Err(Error::Timeout),
-            Some(63) => Err(Error::Oversize),
-            _ => Err(Error::Network),
-        }
+        self.used = true;
+        curl_get(request, true)
+    }
+}
+
+fn curl_get(request: &Request<'_>, strict_once: bool) -> Result<Reply, Error> {
+    let mut cmd = Command::new("/usr/bin/curl");
+    cmd.env_clear()
+        .args([
+            "--disable",
+            "--silent",
+            "--globoff",
+            "--proto",
+            "=https",
+            "--noproxy",
+            "*",
+            "--request",
+            "GET",
+            "--max-time",
+            "10",
+            "--connect-timeout",
+            "5",
+            "--retry",
+            "0",
+            "--max-redirs",
+            "0",
+            "--max-filesize",
+            "1048576",
+            "--header",
+            "@-",
+            "--write-out",
+            "\nINFRA_HTTP_META\n%{http_code}\n%{header_json}",
+            "--url",
+            request.url(),
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    if strict_once {
+        // One fresh HTTP/1.1 transfer; do not use HTTP/2 stream reissue.
+        cmd.arg("--http1.1");
+    }
+    let mut child = cmd.spawn().map_err(|_| Error::Network)?;
+    let mut headers = format!("Authorization: Bearer {}\n", request.bearer());
+    match request.route() {
+        Route::GithubUsage | Route::GithubSummary => headers.push_str("Accept: application/vnd.github+json\nX-GitHub-Api-Version: 2026-03-10\nUser-Agent: personal-infrastructure-finops/1\n"),
+        _ => headers.push_str("Accept: application/json\n"),
+    }
+    let sent = child
+        .stdin
+        .take()
+        .is_some_and(|mut s| s.write_all(headers.as_bytes()).is_ok());
+    if !sent {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(Error::Network);
+    }
+    let mut bytes = Vec::new();
+    let read = child
+        .stdout
+        .take()
+        .is_some_and(|s| s.take((LIMIT + 1) as u64).read_to_end(&mut bytes).is_ok());
+    if !read || bytes.len() > LIMIT {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(if read {
+            Error::Oversize
+        } else {
+            Error::Network
+        });
+    }
+    let status = child.wait().map_err(|_| Error::Network)?;
+    match status.code() {
+        Some(0) => decode(&bytes),
+        Some(28) => Err(Error::Timeout),
+        Some(63) => Err(Error::Oversize),
+        _ => Err(Error::Network),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streaming_limit_needs_supported_native_curl() {
+        for old in [
+            b"curl 7.88.1".as_slice(),
+            b"curl 8.3.0",
+            b"curl 8.4",
+            b"other 8.8.0",
+        ] {
+            assert!(!streaming_cap_supported(old));
+        }
+        assert!(streaming_cap_supported(b"curl 8.4.0 x86_64\n"));
+        assert!(streaming_cap_supported(b"curl 8.5.0 aarch64\n"));
+    }
 
     #[test]
     fn decode_bounded_response() {

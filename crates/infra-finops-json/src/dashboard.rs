@@ -77,37 +77,51 @@ pub fn dashboard_demo() -> Result<Value, Error> {
     }))
 }
 
-/// Deterministic, offline mapping through the real collector. Neither the
-/// environment nor a network transport is consulted. No static UI import.
-pub fn github_monthly_fixture() -> Result<Value, Error> {
-    use crate::wire::GitHubContext;
-    struct Fixture;
-    impl Transport for Fixture {
-        fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
-            let (status, body): (u16, &[u8]) = match request.route() {
-                Route::GithubUsage => (403, b"{}"),
-                Route::GithubSummary => (
-                    200,
-                    include_bytes!("../../../fixtures/finops/github-monthly-synthetic.json"),
-                ),
-                _ => return Err(Error::Protocol),
-            };
-            Ok(Reply {
-                status,
-                body: body.into(),
-                link: None,
-                diagnostics: Default::default(),
-            })
-        }
+struct SummaryFixture;
+
+impl Transport for SummaryFixture {
+    fn get(&mut self, request: &Request<'_>) -> Result<Reply, Error> {
+        let (status, body): (u16, &[u8]) = match request.route() {
+            Route::GithubUsage => (403, b"{}"),
+            Route::GithubSummary => (
+                200,
+                include_bytes!("../../../fixtures/finops/github-monthly-synthetic.json"),
+            ),
+            _ => return Err(Error::Protocol),
+        };
+        Ok(Reply {
+            status,
+            body: body.into(),
+            link: None,
+            diagnostics: Default::default(),
+        })
     }
-    let c = GitHubContext {
+}
+
+fn summary_fixture_context() -> crate::wire::GitHubContext<'static> {
+    crate::wire::GitHubContext {
         username: "fixture-user",
         secret: "fixture-token",
         year: 2024,
         month: 4,
         collected_at: "2024-04-16T10:20:30.000Z",
-    };
-    let mut report = adapter::collect_github(&mut Fixture, &c, Date::new(2024, 4, 16)?)?;
+    }
+}
+
+/// Exercise the data-only check with the same fixture, without curl or env.
+pub fn github_summary_check_fixture() -> Result<Value, Error> {
+    adapter::check_github_summary_once(
+        &mut SummaryFixture,
+        &summary_fixture_context(),
+        Date::new(2024, 4, 16)?,
+    )
+}
+
+/// Deterministic, offline mapping through the real collector. Neither the
+/// environment nor a network transport is consulted. No static UI import.
+pub fn github_monthly_fixture() -> Result<Value, Error> {
+    let c = summary_fixture_context();
+    let mut report = adapter::collect_github(&mut SummaryFixture, &c, Date::new(2024, 4, 16)?)?;
     let monthly = report["verified_monthly_summary"].take();
     if monthly.is_null() {
         return Err(Error::Protocol);

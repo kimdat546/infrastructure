@@ -1,4 +1,7 @@
 #![forbid(unsafe_code)]
+// M3 offline review preview; never an execution gate.
+pub mod job_review;
+
 // Offline migration: pure domain primitives, not authorization or provider adapters.
 pub mod compute;
 pub mod coordination;
@@ -6,7 +9,12 @@ pub mod credit;
 pub mod discovery;
 pub mod finops;
 pub mod finops_report;
+pub mod github_receipts;
 pub mod lifecycle;
+pub mod placement_evidence;
+pub mod private_health;
+pub mod release_evidence;
+pub mod release_postcheck;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct MicroUsd(u64);
 

@@ -10,7 +10,7 @@ infra-core = { path = "../infra-core" }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = { version = "=1.0.157", features = ["raw_value"] }
 sha2 = "=0.10.9"
+base64 = "=0.22.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ring = "=0.17.14"
-base64 = "=0.22.1"

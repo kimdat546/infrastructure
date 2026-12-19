@@ -123,9 +123,29 @@ Source [b7d4327](https://github.com/kimdat546/infrastructure/commit/b7d432744bab
 
 A rebuild may produce different SvelteKit version strings. Verify a deployment against its own reviewed output. Preserve binary bytes when parsing a download. Treating a Wasm multipart field as text corrupts the comparison.
 
+## Login methods: GitHub with passkey, and email OTP
+
+Status (2026-12-19): proposed. The owner is adding GitHub as a login method and keeping email one-time PIN (OTP) as a fallback. The agent changes no Cloudflare or GitHub configuration. Only the owner performs the steps below, in their own accounts. No secret value goes into Git, chat or logs.
+
+The operator check in `apps/edge/sync/operator.ts` accepts an app whose `allowed_idps` is a non-empty, duplicate-free list of existing identity providers of type `onetimepin` or `github`. It fails closed on any other type, an id that is missing or ambiguous, and an empty list (which Cloudflare treats as "all IdPs"). The owner-email allow policy check is unchanged. The reviewed operator revision pinned above predates this check and fails closed when GitHub is ticked on the app. Move that pin to the reviewed commit that contains the new check before ticking GitHub, or expect the refresh to stop until then. Stopping is safe: it writes nothing.
+
+The Worker does not depend on the IdP. It verifies the Access application JWT signature, `aud`, `iss`, owner `email`, `type`, `sub` and timestamps with a 900-second maximum lifetime. These claims are the same for OTP and GitHub logins, so the Worker needs no change and no redeploy.
+
+Owner steps:
+
+1. **Create a GitHub OAuth App** under GitHub → Settings → Developer settings → OAuth Apps → New OAuth App. Homepage URL `https://<team>.cloudflareaccess.com`. Authorization callback URL `https://<team>.cloudflareaccess.com/cdn-cgi/access/callback`, where `<team>` is the Zero Trust team name. Generate a client secret. Copy the client ID and secret directly into the Cloudflare form in step 2. Never paste them anywhere else.
+2. **Add the GitHub login method** in Zero Trust → Settings → Authentication → Login methods → Add new → GitHub. Enter the client ID and secret and save. Use **Test** to confirm that the returned identity shows the expected email.
+3. **Tick GitHub on the app.** In Zero Trust → Access → Applications → the `infra.hypercoding.dev` app → Login methods, keep one-time PIN ticked and tick GitHub. Do not enable "Accept all available identity providers" because an empty list fails closed. Do not turn on instant auth while OTP remains. Leave the policy, session duration, cookie settings and destinations unchanged.
+4. **Match the email.** The allow policy still matches one owner email. Cloudflare takes the email from GitHub's **primary verified** email, so it must equal the allowed owner email exactly. Otherwise Access denies the GitHub login, and that denial is the correct result.
+5. **Enable a passkey on GitHub** under Settings → Password and authentication → Passkeys, and keep 2FA on. The passkey protects the GitHub sign-in. Access only sees the resulting GitHub identity.
+6. **Verify.** Use a private window to sign in through GitHub and load Overview. Confirm that OTP still works. Confirm that a GitHub account with a different primary email is denied. Then run a read-only operator check (no `trial`). It must reach status `validated`.
+7. **Later, optionally remove OTP.** Untick one-time PIN on the app once GitHub logins have worked reliably. The check accepts GitHub as the only IdP. Keep a recovery route in mind: losing the GitHub account or passkey then locks out the dashboard until the owner restores OTP in the Zero Trust dashboard. Do not delete the account-level OTP provider while other Access apps use it.
+
+Rollback: untick GitHub on the app. OTP keeps working. No Worker, DNS or D1 change is involved.
+
 ## Trust boundaries
 
-- A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. OTP is the only allowed IdP. Application sessions last 15 minutes. The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
+- A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes. The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
 - Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. The only outbound network dependency in the Worker is the public Access signing-key endpoint.
 - `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `HISTORY` is the dedicated D1 binding. Never copy binding values or private rows into Git, logs or builds.
@@ -133,25 +153,102 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 ## Reproduce locally
 
-Use Node 24, Rust stable with rustfmt, Clippy and the wasm32-unknown-unknown target. Fetch the Cargo lock and install the locked dashboard packages with lifecycle scripts disabled. Provide a compatible Playwright Chromium and isolated Miniflare 4.20260730.0 via NODE_PATH. The recorded run used Rust 1.100.1, Node 24.24.0, Chromium 158 and workerd 1.20260730.1. No Miniflare or browser binary is shipped to the Worker.
+Use Node 24, Rust stable with rustfmt and Clippy, the cached
+`wasm32-unknown-unknown` target, the locked dashboard dependencies and a
+compatible Playwright Chromium. The owner reported the eight-route Worker
+check working on Mac with Miniflare **3**; the earlier v4 setup is historical
+and did not work in that Mac runner. No Miniflare or browser binary ships
+with the Worker.
+
+Set `INFRA_EDGE_QA_RUNNER` to the **already provisioned** separate directory
+that contains `package.json`, its genuine npm `package-lock.json` (v2/v3),
+and matching `node_modules`. Use the known-working local Miniflare 3 prefix,
+not a global install or `NODE_PATH`. Miniflare 3, workerd and the
+platform-specific executable package must be present at the exact versions
+in that lock, with HTTPS tarball locations and SHA-512 integrity metadata.
+The preflight rejects missing source or integrity, a different installed
+version, another platform's binary, or `MINIFLARE_WORKERD_PATH` overrides. It
+prints exact versions and the lock SHA-256; retain that same externally
+reviewed lock and hash to reproduce a run. No implicit install or fetch.
+If the runner is unavailable, stop with the preflight error and prepare it
+separately from the approved locked cache. Do not use an unlocked substitute.
 
 ```sh
 set -eu
-export PATH="$PWD/apps/dashboard/node_modules/.bin:$PATH"
+export INFRA_EDGE_QA_RUNNER="/absolute/path/to/prepared-miniflare3-prefix"
+node apps/edge/miniflare-qa.ts
+node --test apps/edge/miniflare-qa.test.ts apps/telemetry/qa-samples.test.ts
 bash scripts/validate_rust_offline.sh
 bash apps/dashboard/validate-gallery.sh
 bash apps/dashboard/validate-preview.sh
-cargo build --locked --offline -p infra-api
 bash apps/dashboard/prepare-demo.sh
 (cd apps/dashboard && unset VITE_INFRA_PRIVATE && npm run build && npm test)
 bash scripts/validate_edge.sh
 ```
 
+The edge script performs its own preflight and builds `infra-api` with the
+workspace lock and offline flag **before** the native loopback uses
+`target/debug/infra-api`. On macOS the receiver receives a signed invented VPS
+sample; the Linux-only VPS sampling and Rust-agent signature gate is explicitly
+**NOT RUN**, not passed. On Linux, readable `/proc` and real Rust agent signing
+are required. The npm workerd package provides a [platform-specific binary
+package](https://github.com/cloudflare/workerd/blob/main/npm/lib/node-platform.ts)
+for supported Intel/ARM Mac and Linux runners.
+
 The Worker test restores the incoming hostname in a test-only Miniflare wrapper because its local transport substitutes the loopback socket address. The release contains only the three modules above. The wrapper, keys and fake inventory never ship. Tests inject short-lived signed fixtures and simulate the public JWKS endpoint, including redirects, oversized input and duplicate keys.
+
+### M2 defensive and dependency review (offline)
+
+Review base: `04e9e727cc3d30d125dfafa04abe11d01af88178`. The owner verified the
+synthetic Rust/Workerd/Chromium smoke on Mac at that base. The later defensive
+changes need a fresh prepared-Mac run; no hosted Access or billing was tested.
+
+- The Worker verifies the owner, issuer, audience, app type and signed lease
+  before reading. It now rechecks expiry before returning any private read,
+  including inventory-only and supplemental routes, and returns a generic
+  no-store denial if the lease ended while waiting. This adds no route, scopes
+  or credential handling. Positive and expired cases used local fixtures only.
+- The production entry has no FinOps input binding; the optional route view is
+  negotiated and tested with a synthetic callback only. The trusted test
+  binding and verified grant determine account, calendar month and expiry;
+  the DTO and opt-in header do not authenticate. The bridge allows a strict,
+  bounded inventory/summary shape and denies or withholds inconsistent evidence.
+- The private client uses same-origin, no-store requests, verifies the optional
+  no-store response, and does not persist the Billing view in browser storage.
+  It clears in-memory evidence on denied refresh or observed lease expiry and
+  rechecks on restored pages. Plain inventory has no client-side lease; prior
+  display is not proof of a current session or immediate browser-side logout.
+- At the base, the dashboard lock listed 83 npm packages (all dev-labelled):
+  all had npm registry HTTPS resolutions and SHA-512 integrity, with no link
+  entries. All eight exact direct versions matched the manifest and lock. The
+  optional `fsevents` entry declares an install script. Dev labels describe
+  installation, not which code is included in generated frontend assets.
+  The workspace Cargo lock had 75 entries, including 70 crates.io sources
+  with checksums and no Git dependency source. Neither lock was changed.
+- The Miniflare/workerd runner is external and test-only. The gate checks local
+  lock metadata, exact installed package names/versions, the matching platform
+  binary and local resolution, not the contents of each installed file. Keep the
+  prepared runner sourced from the reviewed lock/cache; matching metadata is
+  not a proof of tarball integrity or the trustworthiness of installed code.
+
+Offline lock inspection is not a vulnerability/advisory, license or installed
+dependency audit. Current advisory coverage, real Access configuration, cache
+and revocation behavior, staging and the real source remain separate acceptance
+gates. No package was installed or updated; no provider, deployment, staging or
+trial action is authorized by this review.
+
+```sh
+node --test apps/edge/worker-finops.test.ts apps/dashboard/tests/github-billing.test.ts apps/edge/miniflare-qa.test.ts
+bash scripts/validate_edge.sh
+```
+
+The first command passed locally (19 cases). Run the second on the already
+prepared Mac with the previously reviewed runner; it was not run on the
+review host, which lacked its build and browser dependencies.
 
 ## Deployment, acceptance and recovery
 
-The dedicated Worker is `infra-dashboard`. Use only the verified account and exact hostname. Before modifying a release, re-read the current Access policy, OTP IdP, Worker version, secret binding names, route and DNS. Stop on drift or an unrelated target. Keep the existing apex, wildcard and other apps untouched. Preserve the last known good version and binding configuration. Upload only the reviewed modules with ES module entrypoint worker.js and compatibility date 2026-07-30. Never publish the demo. Disable workers.dev, previews and alternate routes. Verify the Access policy before routing traffic. Keep Access in place throughout recovery.
+The dedicated Worker is `infra-dashboard`. Use only the verified account and exact hostname. Before modifying a release, re-read the current Access policy, allowed IdPs, Worker version, secret binding names, route and DNS. Stop on drift or an unrelated target. Keep the existing apex, wildcard and other apps untouched. Preserve the last known good version and binding configuration. Upload only the reviewed modules with ES module entrypoint worker.js and compatibility date 2026-07-30. Never publish the demo. Disable workers.dev, previews and alternate routes. Verify the Access policy before routing traffic. Keep Access in place throughout recovery.
 
 Live unauthenticated checks returned HTTP 302 to the expected Access login for all eight routes, six API paths, one JS module and one CSS file. The login page returned 200 and showed an email form. The owner confirmed the initial login. Authenticated production checks after the updates remain separate from the signed local tests. Check Overview for a dated snapshot and FinOps for unknown invoice. A genuine session is required. Never ask for a code, assertion or cookie. Verify session loss, denial for other accounts and absence of cross-user cache leakage before broadening functionality.
 

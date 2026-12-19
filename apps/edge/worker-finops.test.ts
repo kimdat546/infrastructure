@@ -1,0 +1,247 @@
+// Node 24. Exercises the Worker request handler with locally signed Access
+// claims; only the inventory response and public cert fetch are in-process stubs.
+import assert from 'node:assert/strict';
+import {generateKeyPairSync,sign} from 'node:crypto';
+import {registerHooks} from 'node:module';
+import {mock,test} from 'node:test';
+import {privateView} from '../dashboard/src/lib/github-billing.ts';
+
+// Rolldown and TypeScript resolve the Worker import without an extension.
+// Node's built-in test runner needs an explicit .ts resolution for that import.
+const hooks=registerHooks({
+  resolve(specifier,context,next) {
+    if (context.parentURL?.endsWith('/apps/edge/worker-http.ts') &&
+        ['../dashboard/src/lib/github-billing','../dashboard/src/lib/private-api'].includes(specifier))
+      return next(specifier+'.ts',context);
+    return next(specifier,context);
+  }
+});
+const {common,createDashboardWorker,deny}=await import('./worker-http.ts');
+const {decode}=await import('../dashboard/src/lib/private-api.ts');
+hooks.deregister();
+
+const env={ISSUER:'https://fixture.cloudflareaccess.com',AUDIENCE:'a'.repeat(64),OWNER:'owner@example.test'};
+const url='https://infra.hypercoding.dev';
+const route='/api/v1/dashboard';
+const accept='application/vnd.infra.inventory.v6+json';
+const negotiated={accept,'x-infra-view':'finops-v1'};
+const now=Date.parse('2024-04-16T10:31:00.000Z');
+const sec=now/1000;
+const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
+const jwk={...publicKey.export({format:'jwk'}),kid:'fixture',alg:'RS256',use:'sig'};
+const b64=(value:unknown)=>Buffer.from(JSON.stringify(value)).toString('base64url');
+function issue(overrides:Record<string,unknown>={}) {
+  const head=b64({alg:'RS256',kid:'fixture',typ:'JWT'});
+  const payload=b64({iss:env.ISSUER,aud:[env.AUDIENCE],email:env.OWNER,type:'app',sub:'fixture-member',
+    iat:sec,nbf:sec,exp:sec+750,...overrides});
+  const signed=head+'.'+payload;
+  return signed+'.'+sign('RSA-SHA256',Buffer.from(signed),privateKey).toString('base64url');
+}
+const midnight=sec-sec%86_400;
+const inventory={
+  schema_version:6,source:'provider_inventory',observed_unix:sec,stale:false,
+  counts:{workers:1,pages:0,d1:null,r2:1,zones:1,access:1,tunnels:0},
+  github:{public:1,private:1,archived:0,total:2},
+  vercel:{projects:1,ready:1,failed:0,missing:0,other:0},
+  billing:{subscriptions:null,usage:'denied',credits:'unknown',costs:'not_found'},
+  policy:{incremental_cash_target_usd:0,actual_invoice_usd:null,quota_baseline_complete:false,new_jobs_allowed:false},
+  traffic:{start:midnight,end:sec,account:{requests:28,errors:1,subrequests:0},
+    dashboard:{requests:9,errors:0,subrequests:0}},
+  days:Array.from({length:30},(_,i)=>[midnight-(30-i)*86_400,i,0,0]),
+  reference:{basis:'owner_reported_workers_free',daily_requests:100000,reset_unix:midnight+86_400,
+    window_closed:false,threshold_pct:null,verified_remaining:null}
+};
+const dto={
+  schema_version:1,source:'github_usage_summary',scope:'personal_account',
+  account:'fixture-user',period:'2024-04',collected_at:'2024-04-16T10:20:30.000Z',currency:null,
+  gross_amount:.320000000375,discount_amount:.320000000125,net_amount:.00000000025,
+  groups:[
+    {product:'Actions',sku:'test-runner',unit_type:'minutes',quantity:8,
+      gross_amount:.32,discount_amount:.32,net_amount:0},
+    {product:'Actions',sku:'test-storage',unit_type:'gigabyte-hours',quantity:1.125,
+      gross_amount:.000000000375,discount_amount:.000000000125,net_amount:.00000000025}
+  ]
+};
+const binding={owner:env.OWNER,expectedAccount:'fixture-user',expectedPeriod:'2024-04',projection:dto};
+type Binding = Omit<typeof binding,'projection'> & {projection:unknown};
+function harness(value:Binding|null|false=binding,read=()=>Response.json(inventory,{headers:common}),
+    extra=()=>Response.json(null,{headers:common})) {
+  let at=now,inventoryReads=0,billingReads=0,certReads=0;
+  const restoreClock=mock.method(Date,'now',()=>at);
+  const restoreFetch=mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init?:RequestInit)=>{
+    assert.equal(input,env.ISSUER+'/cdn-cgi/access/certs');
+    assert.equal(new Headers(init?.headers).has('cf-access-jwt-assertion'),false);
+    certReads++;
+    return Response.json({keys:[jwk]});
+  });
+  const worker=createDashboardWorker({
+    assets:{'/finops/':['text/html','test content only']},
+    async readApi() {inventoryReads++;return read();},
+    async supplemental() {return extra();},
+    ...(value===false?{}:{readSyntheticBilling:()=>{billingReads++;return value;}})
+  });
+  const send=(path=route,token=issue(),headers:Record<string,string>=negotiated,method='GET')=>worker.fetch(
+    new Request(url+path,{method,headers:{host:new URL(url).host,
+      ...(token?{'cf-access-jwt-assertion':token}:{}),...headers}}),env);
+  return {
+    send,advance:(ms:number)=>{at+=ms;},
+    reads:()=>({inventoryReads,billingReads,certReads}),
+    restore:()=>{restoreFetch.mock.restore();restoreClock.mock.restore();}
+  };
+}
+
+test('signed owner receives only the negotiated read-only summary and original v6 inventory',async()=>{
+  const h=harness();
+  try {
+    const response=await h.send();
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'private, no-store');
+    assert.equal(response.headers.get('vary'),'Accept, X-Infra-View');
+    const seen=await response.clone().json();
+    assert.deepEqual(seen,{inventory,github_billing_view:{
+      expected_account:'fixture-user',expected_period:'2024-04',
+      expires_at_unix:sec+750,verified_monthly_summary:dto
+    }});
+    const consumed=await privateView(true,new AbortController().signal,decode,async()=>response,()=>now);
+    assert.deepEqual(consumed.snapshot,inventory);
+    assert.equal(consumed.billing.state,'ready');
+    if (consumed.billing.state==='ready') {
+      assert.equal(consumed.billing.summary.groups[0].net_amount,0);
+      assert.equal(consumed.billing.summary.groups[1].net_amount,.00000000025);
+      assert.equal(consumed.billing.summary.groups[1].unit_type,'gigabyte-hours');
+      assert.equal(consumed.billing.expiresAt,(sec+750)*1000);
+    }
+    assert.equal(h.reads().billingReads,1);
+  } finally {h.restore();}
+});
+
+test('anonymous, invalid, wrong-owner and expired Access do not reach either read',async()=>{
+  const h=harness();
+  try {
+    for(const token of ['', 'invalid', issue({email:'other@example.test'}),
+      issue({exp:sec}),issue({aud:['b'.repeat(64)]})]){
+      const r=await h.send(route,token);
+      assert.equal(r.status,401);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      assert.deepEqual(await r.json(),{error:'request_denied'});
+    }
+    const counts=h.reads();
+    assert.equal(counts.inventoryReads,0);
+    assert.equal(counts.billingReads,0);
+  } finally {h.restore();}
+});
+
+test('strict same-origin, GET and query-free routing hold before optional billing is read',async()=>{
+  const h=harness();
+  try {
+    for(const [r,status] of [
+      [await h.send(route,issue(),{...negotiated,origin:'https://other.example.test'}),403],
+      [await h.send(route,issue(),negotiated,'POST'),405],
+      [await h.send(route+'?month=2024-04'),400],
+      [await h.send('/api/v1/finops'),404]
+    ] as const){
+      assert.equal(r.status,status);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      assert.deepEqual(await r.json(),{error:'request_denied'});
+    }
+    assert.equal(h.reads().billingReads,0);
+    assert.equal(h.reads().inventoryReads,0);
+  } finally {h.restore();}
+});
+
+test('missing injection or exact opt-in serves plain compatible inventory without any fallback',async()=>{
+  const normal=harness(false);
+  try {
+    const response=await normal.send();
+    assert.equal(await response.text(),JSON.stringify(inventory));
+    assert.equal(normal.reads().billingReads,0);
+  } finally {normal.restore();}
+
+  const h=harness();
+  try {
+    const unnegotiated:Record<string,string>[]=[{accept},{accept,'x-infra-view':'finops-v2'},
+      {accept:'application/vnd.infra.inventory.v5+json','x-infra-view':'finops-v1'}];
+    for(const header of unnegotiated){
+      assert.equal(await (await h.send(route,issue(),header)).text(),JSON.stringify(inventory));
+    }
+    assert.equal(await (await h.send('/finops/')).text(),'test content only');
+    assert.equal(h.reads().billingReads,0);
+  } finally {h.restore();}
+});
+
+test('unavailable or wrong binding, account, period, source, dates or totals emit no billing fields',async()=>{
+  const inputs: Array<Binding|null> = [
+    null,{...binding,owner:'other@example.test'},{...binding,expectedAccount:'other-user'},
+    {...binding,expectedPeriod:'2024-03'},{...binding,projection:null},
+    ...[
+      {account:'other-user'},{period:'2024-03'},{source:'github_usage_detail'},
+      {collected_at:'2024-04-20T00:00:00.000Z'},{groups:[]},{net_amount:0},
+      {groups:[{...dto.groups[0],repositoryName:'not-in-view'},dto.groups[1]]}
+    ].map(delta=>({...binding,projection:{...dto,...delta}}))
+  ];
+  for(const input of inputs){
+    const h=harness(input);
+    try {
+      const response=await h.send();
+      assert.equal(response.status,200);
+      assert.equal(response.headers.get('cache-control'),'private, no-store');
+      assert.equal(await response.text(),JSON.stringify(inventory));
+    } finally {h.restore();}
+  }
+});
+
+test('an expired lease during asynchronous inventory and a denied inventory never leak billing',async()=>{
+  const h=harness(binding,()=>{
+    h.advance(1_000);
+    return Response.json(inventory,{headers:common});
+  });
+  try {
+    const r=await h.send(route,issue({exp:sec+1}));
+    assert.equal(r.status,401);
+    assert.deepEqual(await r.json(),{error:'request_denied'});
+    assert.equal(h.reads().billingReads,0);
+  } finally {h.restore();}
+
+  const unavailable=harness(binding,()=>deny(503));
+  try {
+    const r=await unavailable.send();
+    assert.equal(r.status,503);
+    assert.deepEqual(await r.json(),{error:'request_denied'});
+    assert.equal(unavailable.reads().billingReads,0);
+  } finally {unavailable.restore();}
+});
+
+
+test('every private read withholds its response when the session expires during the read',async()=>{
+  for(const path of ['/api/v1/session','/api/v1/dashboard','/api/v1/audit','/api/v1/machines',
+    '/api/v1/activity','/api/v1/storage']) {
+    const read=()=>{
+      h.advance(1_000);
+      return Response.json({test_only:true},{headers:common});
+    };
+    const h=harness(false,read,read);
+    try {
+      const r=await h.send(path,issue({exp:sec+1}),{accept});
+      assert.equal(r.status,401);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      assert.deepEqual(await r.json(),{error:'request_denied'});
+    } finally {h.restore();}
+  }
+});
+
+test('the optional view rejects non-v6, non-JSON or oversized inventory before emitting a DTO',async()=>{
+  for(const read of [
+    ()=>Response.json({schema_version:5},{headers:common}),
+    ()=>Response.json({...inventory,policy:{...inventory.policy,new_jobs_allowed:true}},{headers:common}),
+    ()=>new Response('<html>not an inventory</html>',{headers:common}),
+    ()=>Response.json({...inventory,padding:'x'.repeat(32_769)},{headers:common})
+  ]){
+    const h=harness(binding,read);
+    try {
+      const r=await h.send();
+      assert.equal(r.status,503);
+      assert.equal(r.headers.get('cache-control'),'private, no-store');
+      assert.deepEqual(await r.json(),{error:'request_denied'});
+    } finally {h.restore();}
+  }
+});
