@@ -6,7 +6,7 @@
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
 - `access/github-idp` → `ci/pr-checks`: operator Access check accepts OTP and/or GitHub IdPs; runbook owner steps for GitHub + passkey login. No Cloudflare change. Move the operator pin past `8fb20c6` before the owner ticks GitHub on the app.
 - PR `mcp/multi-client` → `ci/pr-checks`: MCP multi-client support (offline, not deployed). Owner-pending Access steps are in [runbooks/MCP_MULTI_CLIENT.md](runbooks/MCP_MULTI_CLIENT.md).
-- PR `mcp/agent-inbox` → `mcp/multi-client`: agent inbox for Dot + zptah agents (D1 `tasks`/`messages`, six tools, `INBOX_ENABLED` default off). Source only; owner steps [chờ chủ] in the runbook *Agent inbox* section.
+- Agent inbox (PR #8, merged to `main` via PR #9) is **dropped** by owner decision 2026-12-19; branch `cleanup/remove-agent-inbox` removes the code. Nothing was deployed or applied to D1.
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`, [PR #7](https://github.com/kimdat546/infrastructure/pull/7))

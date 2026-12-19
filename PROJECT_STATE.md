@@ -7,8 +7,8 @@ Secret-free `.github/workflows/ci.yml` runs on PRs and pushes ([PR #4](https://g
 ## MCP multi-client · offline candidate · 2026-12-19
 Branch `mcp/multi-client` (PR into `ci/pr-checks`): the Rust MCP core supports generic Streamable HTTP clients. It adds loopback and allowlisted redirect policy, PKCE S256, configured clients (DCR off), Access service-token headless auth with an allowlist, a per-client rate limit and per-request audit. It is **not deployed**. The live `infra-mcp-dev` is unchanged (owner-reported `read_enabled:false`, ChatGPT-only redirect). The Access steps are pending the owner: [runbook](runbooks/MCP_MULTI_CLIENT.md).
 
-## Agent inbox · offline candidate · 2026-12-19
-Branch `mcp/agent-inbox` (PR into `mcp/multi-client`): D1 `tasks`/`messages` migration (not applied) and six inbox tools gated by `INBOX_ENABLED` (default off), with identity taken from the signed client id via `INBOX_AGENTS`. Tested offline (Rust + TS/Wasm Worker on SQLite). **Not deployed**; the owner steps are in the [runbook](runbooks/MCP_MULTI_CLIENT.md#agent-inbox-owner-decision-2026-12-19--offline-source-not-deployed).
+## Agent inbox · dropped · 2026-12-19
+Owner decision: the Dot agent inbox (PR #8) is dropped and its code removed on branch `cleanup/remove-agent-inbox`. It was never deployed and its D1 migration was never applied; nothing is pending.
 
 ## M2 FinOps · offline accepted; real Billing read blocked
 
