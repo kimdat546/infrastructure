@@ -1,6 +1,6 @@
 # Infrastructure — current state
 
-**2026-12-19 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
+**2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
 GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
 
@@ -10,7 +10,7 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 | M2 private MVP | Live verified for deployment and Access denials. PWA and option A shipped. | Confirm signed-in refresh and resolve GitHub Billing denial. |
 | M3 jobs | Live verified for [main-only probe](runbooks/M3_JOBS.md), including success on [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). Earlier runs demonstrated deadline cancellation. | Public logs and single-host journal limit recovery and confidentiality. |
 | M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, Activity, recovery and pruning on real data. |
-| M5 releases | Live verified on staging. Owner reports production use. | Verify authenticated production read. |
+| M5 releases | Staging verified. Dashboard production plan held. | Confirm the application duration, then re-plan on the merged SHA and verify authenticated reads. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
 
 ## Dashboard and Billing
@@ -18,6 +18,8 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 [Deployment record](runbooks/PRIVATE_DASHBOARD.md#current-deployment) (#16–#19) documents `infra-dashboard` version `6266af44` from `9c1f762` behind Access. Wrangler confirmed that deployment at 100% on 2026-12-19. The Worker reads Cloudflare and GitHub with a one-hour cache. Anonymous and forged requests redirected to Access.
 
 On 2026-12-19 the owner reported an initial Overview error followed by successful signed-in reads. Cloudflare HTTP analytics recorded dashboard API successes. Worker analytics around the snapshot show a successful invocation longer than the UI's five-second limit. The two aggregates have no shared request identifier or browser abort trace. Local Chromium reproduced the timeout with a slow mock provider. Chromium and workerd confirmed the source fix. Production verification and actual history coverage remain open.
+
+On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 month** from the Dashboard application, One-time PIN only and Accept all providers off. The UI exposed no numeric duration. Owner binding equality remains independently unverified. [The review branch](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) proposes 730 hours based on the historical Cloudflare Access application provider. Release is blocked pending confirmation. No Zero Trust changes.
 
 [GitHub Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied`. Cause and monthly cost remain unknown. The daily trial ended, `HISTORY` is unbound and the old database was retained. Agent inbox was dropped.
 
@@ -35,7 +37,7 @@ On 2026-12-19 the owner reported an initial Overview error followed by successfu
 
 ## Releases
 
-[PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the successful staging cycle at `a1e04ae`, including automatic and manual rollback after earlier failures were fixed. The owner confirmed production use of [infra release](runbooks/RELEASE.md) on 2026-12-19. The production run revision and recovery result are unverified in Git.
+[PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the successful staging cycle at `a1e04ae`, including automatic and manual rollback after earlier failures were fixed. The owner confirmed production use of [infra release](runbooks/RELEASE.md) on 2026-12-19. On 2026-12-20 at 00:06 ICT, a production plan on `33238be` verified the rollback target and anonymous probes. At 00:13 a version-specific API comparison confirmed `6266af44` still at 100%, with the seven-day limit. No apply or rollback took place. The old plan predates the session patch.
 
 ## Chưa làm
 

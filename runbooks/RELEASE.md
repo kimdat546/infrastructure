@@ -54,6 +54,12 @@ Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before 
 
 Production bindings were documented in the runbooks on 2026-12-19. Each production plan checks them against the target and fails closed on differences. Review any changes in Git before release.
 
+### Dashboard production hold
+
+As of 2026-12-20 ICT the owner wants to keep the application's **1 month** preset. The seven-day Worker remains live. The [730-hour candidate](PRIVATE_DASHBOARD.md#dashboard-read-session) requires numeric confirmation before release. A passing plan checks anonymous Access redirects but cannot confirm the application's duration, policy or owner login.
+
+After owner integration, require green CI on the exact merged commit and complete the [Access checklist](PRIVATE_DASHBOARD.md#access-configuration-checklist). Stop on unresolved duration, any other drift or missing checks. Only with separate release authorization, use a clean checkout on the Mac and existing Wrangler OAuth. Run a new production plan for `dashboard`, review the rollback version, runtime, inherited bindings and digests, then apply that plan and verify the resulting evidence. Never reuse the pre-merge plan. Check a fresh signed-in read separately. Preserve automatic rollback and follow [seven-day recovery](PRIVATE_DASHBOARD.md#rollback-to-the-seven-day-worker) if needed.
+
 ### Why staging uses denial probes
 
 The dashboard Worker rejects every origin other than `https://infra.hypercoding.dev`. It returns `403 {"error":"request_denied"}` with `private, no-store` before it checks Access or reads data. On workers.dev, the staging copy therefore serves only that denial. It has no bindings, secrets or data, so there is nothing to expose. A matching denial body, the no-store header and the live digests prove that the exact build is running. Staging cannot show Access 302 or an authenticated owner read, because there is no Access app on workers.dev. Those checks are production-only (see below).

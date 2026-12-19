@@ -26,10 +26,10 @@ type KeyMap = Map<string, CryptoKey>;
 const origin = 'https://infra.hypercoding.dev';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const algorithm = { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' };
-// Owner decision 2026-12-19: the dashboard Access application session may last
-// up to 7 days so the dashboard stays usable as an installed phone PWA. Every
-// other assertion check is unchanged. The MCP Worker keeps its own 15-minute cap.
-export const MAX_ACCESS_LIFETIME_SECONDS=604_800;
+// Dashboard reads only. The 730h candidate comes from Cloudflare's Access
+// application provider. Confirm the current preset before release (PRIVATE_DASHBOARD.md).
+// Bound the signed exp - iat exactly, without extending the issuer's expiry.
+export const MAX_ACCESS_LIFETIME_SECONDS=730*60*60;
 // Sensitive actions (future writes such as M3 dispatch or deploy) additionally
 // require an Access token issued no more than 5 minutes ago. See requireFreshAuth.
 export const FRESH_AUTH_MAX_AGE_SECONDS=300;
@@ -227,7 +227,7 @@ async function withSyntheticBilling(response:Response,grant:Grant,read:()=>Synth
   const inventory=await readInventoryV6(response);
   const now=Date.now();
   if (expiryMs<=now) return deny(401);
-  // A 7-day session must not extend the billing lease past 15 minutes.
+  // A long Access session must not extend the billing lease past 15 minutes.
   const lease=Math.min(grant.expiresAtUnix,Math.floor(now/1000)+maxBillingLeaseSeconds);
   const input={
     expected_account:binding.expectedAccount,
