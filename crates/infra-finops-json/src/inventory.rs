@@ -8,15 +8,15 @@ use std::path::Path;
 
 const MAX_FILE: u64 = 1024 * 1024;
 const RELEASE_WORKFLOW: &str = "agent-release.yml";
-const BILLING_WORKFLOW: &str = "billing-read-once.yml";
+const CI_WORKFLOW: &str = "ci.yml";
 const MAX_REVIEWED_WORKFLOW: u64 = 16 * 1024;
 // Owner-dispatched, main-only release from 535d86f. A digest is an
 // offline inventory exception, never permission to run the workflow.
 const RELEASE_WORKFLOW_SHA256: &str =
     "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
-// Exact owner-created branch billing check. This digest cannot authorize a run.
-const BILLING_WORKFLOW_SHA256: &str =
-    "459dabfb87e0eb40f2770bc05a5fcd6edf7878b02de596790c60470e2e93ea51";
+// Secret-free offline PR/push checks (read-only token, no deploy). Editing
+// ci.yml requires updating this digest; unknown workflows stay rejected.
+const CI_WORKFLOW_SHA256: &str = "0e7d54b86576fea3446c2c5584fccaf10c18ca0f35edf410ac31e7190d06a689";
 const FILES: [&str; 9] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -124,7 +124,7 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
 fn reviewed_workflow(path: &Path) -> Result<bool, &'static str> {
     let expected = match path.file_name().and_then(|name| name.to_str()) {
         Some(RELEASE_WORKFLOW) => RELEASE_WORKFLOW_SHA256,
-        Some(BILLING_WORKFLOW) => BILLING_WORKFLOW_SHA256,
+        Some(CI_WORKFLOW) => CI_WORKFLOW_SHA256,
         _ => return Ok(false),
     };
     let mut bytes = Vec::new();
@@ -265,7 +265,7 @@ mod tests {
     }
 
     const RELEASE_BYTES: &[u8] = include_bytes!("../../../.github/workflows/agent-release.yml");
-    const BILLING_BYTES: &[u8] = include_bytes!("../../../.github/workflows/billing-read-once.yml");
+    const CI_BYTES: &[u8] = include_bytes!("../../../.github/workflows/ci.yml");
 
     struct TempCheckout(std::path::PathBuf);
 
@@ -306,7 +306,7 @@ mod tests {
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow(RELEASE_WORKFLOW, RELEASE_BYTES);
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
-        checkout.workflow(BILLING_WORKFLOW, BILLING_BYTES);
+        checkout.workflow(CI_WORKFLOW, CI_BYTES);
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow("finops-sync.yaml", b"on: [schedule]");
         assert_eq!(
@@ -348,12 +348,13 @@ mod tests {
     }
 
     #[test]
-    fn rejects_changed_relocated_or_swapped_billing_workflow() {
+    fn rejects_changed_relocated_or_swapped_ci_workflow() {
         for (name, bytes) in [
-            (BILLING_WORKFLOW, RELEASE_BYTES),
-            (RELEASE_WORKFLOW, BILLING_BYTES),
-            ("nested/billing-read-once.yml", BILLING_BYTES),
-            ("billing-read-once.yaml", BILLING_BYTES),
+            (CI_WORKFLOW, RELEASE_BYTES),
+            (RELEASE_WORKFLOW, CI_BYTES),
+            ("nested/ci.yml", CI_BYTES),
+            ("ci.yaml", CI_BYTES),
+            ("billing-read-once.yml", b"on: [push]".as_slice()),
         ] {
             let checkout = TempCheckout::new();
             checkout.workflow(name, bytes);
@@ -364,9 +365,9 @@ mod tests {
             );
         }
         let checkout = TempCheckout::new();
-        let mut changed = BILLING_BYTES.to_vec();
+        let mut changed = CI_BYTES.to_vec();
         changed.push(b' ');
-        checkout.workflow(BILLING_WORKFLOW, &changed);
+        checkout.workflow(CI_WORKFLOW, &changed);
         assert_eq!(
             validate_workflows(&checkout.0),
             Err("active workflow present")
@@ -383,7 +384,7 @@ mod tests {
         let file = checkout.0.join("known-bytes");
         fs::write(&file, RELEASE_BYTES).unwrap();
         symlink(&file, workflows.join(RELEASE_WORKFLOW)).unwrap();
-        symlink(file, workflows.join(BILLING_WORKFLOW)).unwrap();
+        symlink(file, workflows.join(CI_WORKFLOW)).unwrap();
         assert_eq!(
             validate_workflows(&checkout.0),
             Err("workflow symlink not allowed")
@@ -410,6 +411,21 @@ mod tests {
             validate_workflows(&checkout.0),
             Err("workflow symlink not allowed")
         );
+    }
+
+    #[test]
+    fn pinned_ci_workflow_stays_secret_free_and_read_only() {
+        let text = std::str::from_utf8(CI_BYTES).unwrap();
+        for banned in [
+            "secrets.",
+            "pull_request_target",
+            "workflow_run",
+            "write",
+            "id-token",
+        ] {
+            assert!(!text.contains(banned), "{banned}");
+        }
+        assert!(text.contains("permissions:\n  contents: read\n"));
     }
 
     #[test]

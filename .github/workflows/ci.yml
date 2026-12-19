@@ -1,0 +1,92 @@
+name: CI
+# Offline checks only: no secrets, no deploy, read-only token. Any edit must
+# update CI_WORKFLOW_SHA256 in crates/infra-finops-json/src/inventory.rs.
+on:
+  pull_request:
+  push:
+    branches: [main, 'review/**', 'mono/**', 'ci/**']
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup component add rustfmt clippy && rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-rust-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-rust-${{ runner.os }}-
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo run --locked -q -p infra-finops-json --bin infra -- inventory validate
+      - run: cargo build --locked --release -p infra-edge --lib --target wasm32-unknown-unknown
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+  edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup component add clippy && rustup target add wasm32-unknown-unknown
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-edge-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-edge-${{ runner.os }}-
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            apps/dashboard/package-lock.json
+            tools/edge-qa-runner/package-lock.json
+      - run: cargo fetch --locked
+      - run: npm ci --no-audit --no-fund
+        working-directory: apps/dashboard
+      - run: npm ci --no-audit --no-fund
+        working-directory: tools/edge-qa-runner
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/dashboard
+      - run: bash scripts/validate_edge.sh
+        env:
+          INFRA_EDGE_QA_RUNNER: ${{ github.workspace }}/tools/edge-qa-runner
