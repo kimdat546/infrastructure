@@ -121,6 +121,7 @@ fn main() -> ExitCode {
         #[cfg(unix)]
         {
             let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let root = root.canonicalize().unwrap_or(root);
             let rest: Option<Vec<String>> = args[1..]
                 .iter()
                 .map(|a| a.to_str().map(String::from))

@@ -610,7 +610,7 @@ pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<
     Ok(json!({
         "schema": PLAN_SCHEMA,
         "target": t.name,
-        "kind": t.kind == Kind::Production,
+        "production": t.kind == Kind::Production,
         "script": t.script,
         "account_sha256": t.account_sha256,
         "commit": i.commit,
