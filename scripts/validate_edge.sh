@@ -28,6 +28,7 @@ tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution b
   --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/mcp/entry.ts
 node apps/mcp/bundle.ts
 node apps/mcp/test.ts
+node apps/mcp/inbox-test.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts

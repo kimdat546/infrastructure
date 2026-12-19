@@ -5,6 +5,7 @@
 - [PR #3](https://github.com/kimdat546/infrastructure/pull/3) `review/m2-synthetic-bridge` → `main`: M1–M6 offline evidence; head `1299c4b` before PR #4.
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
 - PR `mcp/multi-client` → `ci/pr-checks`: MCP multi-client support (offline, not deployed). Owner-pending Access steps are in [runbooks/MCP_MULTI_CLIENT.md](runbooks/MCP_MULTI_CLIENT.md).
+- PR `mcp/agent-inbox` → `mcp/multi-client`: agent inbox for Dot + zptah agents (D1 `tasks`/`messages`, six tools, `INBOX_ENABLED` default off). Source only; owner steps [chờ chủ] in the runbook *Agent inbox* section.
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Operating policy
