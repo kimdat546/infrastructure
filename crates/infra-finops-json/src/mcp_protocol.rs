@@ -3,6 +3,7 @@
 //! verified request framing, bounded streamed body and transport deadlines.
 use crate::mcp_auth::{self, ClientKind, Config, Deny, JwksReply, Mode};
 use crate::mcp_clients::{self, AuthServer};
+use crate::mcp_inbox;
 use crate::mcp_policy::{self, DiscoveryConfig, DiscoveryFailed};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -25,7 +26,12 @@ pub enum Profile {
 }
 
 pub struct Settings<'a> {
+    /// Infrastructure read tools (`READ_ENABLED`).
     pub enabled: bool,
+    /// Agent inbox tools (`INBOX_ENABLED`), independent of `enabled`.
+    pub inbox_enabled: bool,
+    /// Trusted `(agent name, verified client id)` pairs allowed to use the inbox.
+    pub inbox_agents: &'a [(&'a str, &'a str)],
     pub mode: Mode,
     pub profile: Profile,
     pub resource: &'a str,
@@ -163,6 +169,41 @@ pub struct Response {
     pub diagnostic: Option<Deny>,
     /// Sink-only record for the adapter's audit log; never sent to the client.
     pub audit: Audit,
+    /// Validated inbox call awaiting execution by the adapter's store; the
+    /// HTTP body is produced by [`finish_inbox`].
+    pub inbox: Option<InboxCall>,
+}
+
+/// An authenticated, rate-limited and validated inbox tool call.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InboxCall {
+    pub rpc_id: Value,
+    pub tool: &'static str,
+    pub actor: String,
+    pub now: u64,
+    pub statements: Vec<mcp_inbox::Stmt>,
+}
+
+/// Build the final JSON-RPC response for an executed inbox call. `results` is
+/// `None` when the store failed; the audit outcome is updated accordingly.
+pub fn finish_inbox(call: &InboxCall, results: Option<&[Value]>, mut audit: Audit) -> Response {
+    let payload = match results {
+        Some(rows) => mcp_inbox::render(call.tool, &call.actor, call.now, rows),
+        None => json!({"error":"store_unavailable"}),
+    };
+    let is_error = payload.get("error").is_some();
+    let mut r = rpc(
+        &call.rpc_id,
+        json!({"content":[{"type":"text","text":payload.to_string()}],"isError":is_error}),
+    );
+    audit.status = 200;
+    audit.outcome = match (results.is_some(), is_error) {
+        (false, _) => "store_error",
+        (true, true) => "tool_error",
+        (true, false) => "ok",
+    };
+    r.audit = audit;
+    r
 }
 
 fn response(status: u16, body: Option<Value>) -> Response {
@@ -182,6 +223,7 @@ fn response(status: u16, body: Option<Value>) -> Response {
         body,
         diagnostic: None,
         audit: Audit::default(),
+        inbox: None,
     }
 }
 fn problem(status: u16, code: &str) -> Response {
@@ -234,7 +276,12 @@ fn media(v: &str) -> String {
 }
 fn tools(s: &Settings<'_>) -> Value {
     let mut entries = Vec::new();
-    for name in ["get_system_status", "docker_discovery_summary"] {
+    let read: &[&str] = if s.enabled {
+        &["get_system_status", "docker_discovery_summary"]
+    } else {
+        &[]
+    };
+    for &name in read {
         let discovery = name == "docker_discovery_summary";
         let description = if !discovery {
             "Read development builder configuration; execution remains disabled."
@@ -246,6 +293,9 @@ fn tools(s: &Settings<'_>) -> Value {
         entries.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":{},"additionalProperties":false},
             "annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":discovery&&s.profile==Profile::ReadOnly},
             "securitySchemes":[{"type":"oauth2","scopes":if s.mode==Mode::Access {vec![]}else{vec!["infra:read"]}}]}));
+    }
+    if s.inbox_enabled {
+        entries.extend(mcp_inbox::descriptors());
     }
     json!({"tools":entries})
 }
@@ -320,6 +370,7 @@ pub fn handle_with(
     let mut r = inner(s, request, now, ports, fetch_jwks, discover);
     audit.status = r.status;
     audit.outcome = match r.status {
+        _ if r.inbox.is_some() => "pending",
         429 => "rate_limited",
         401 => "unauthorized",
         503 => "not_configured",
@@ -357,7 +408,7 @@ fn inner(
         rs256,
         audit,
     } = ports;
-    let Some(origin) = origin_of(s.resource).filter(|_| s.enabled) else {
+    let Some(origin) = origin_of(s.resource).filter(|_| s.enabled || s.inbox_enabled) else {
         return problem(503, "not_configured");
     };
     let static_keys = s.jwks.unwrap_or(&Value::Null);
@@ -376,6 +427,7 @@ fn inner(
     });
     if !mcp_auth::config_valid(&config, now)
         || (s.mode == Mode::Access && (s.authorization_server.is_some() || s.dcr_enabled))
+        || (s.inbox_enabled && (s.mode != Mode::Access || !mcp_inbox::agents_valid(s.inbox_agents)))
         || matches!(as_meta, Some(None))
         || (s.dcr_enabled && s.authorization_server.is_none())
         || (s.mode == Mode::OAuth && s.audience != s.resource)
@@ -542,6 +594,43 @@ fn inner(
             let Some(params) = p.as_object() else {
                 return invalid_params(id);
             };
+            if params
+                .keys()
+                .any(|k| !matches!(k.as_str(), "name" | "arguments" | "_meta"))
+            {
+                return invalid_params(id);
+            }
+            if let Some(tool) = p["name"].as_str().and_then(mcp_inbox::canonical) {
+                audit.tool = Some(tool);
+                if !s.inbox_enabled {
+                    return problem(503, "inbox_disabled");
+                }
+                let tool_error = |v: Value| {
+                    rpc(
+                        id,
+                        json!({"content":[{"type":"text","text":v.to_string()}],"isError":true}),
+                    )
+                };
+                // The actor is derived from the signed client id only.
+                let Some(actor) = mcp_inbox::actor(s.inbox_agents, verified.client_id()) else {
+                    return tool_error(json!({"error":"inbox_forbidden"}));
+                };
+                let op = match mcp_inbox::parse(tool, p.get("arguments"), s.inbox_agents) {
+                    Ok(op) => op,
+                    Err(mcp_inbox::Invalid(field)) => {
+                        return tool_error(json!({"error":"invalid_argument","field":field}));
+                    }
+                };
+                let mut r = response(200, None);
+                r.inbox = Some(InboxCall {
+                    rpc_id: id.clone(),
+                    tool,
+                    actor: actor.to_owned(),
+                    now,
+                    statements: mcp_inbox::plan(&op, actor, now),
+                });
+                return r;
+            }
             let Some(name) = p["name"]
                 .as_str()
                 .filter(|v| matches!(*v, "get_system_status" | "docker_discovery_summary"))
@@ -553,11 +642,10 @@ fn inner(
             } else {
                 "docker_discovery_summary"
             });
-            if params
-                .keys()
-                .any(|k| !matches!(k.as_str(), "name" | "arguments" | "_meta"))
-                || p.get("arguments").is_some_and(|a| !empty_object(a))
-            {
+            if !s.enabled {
+                return problem(503, "read_disabled");
+            }
+            if p.get("arguments").is_some_and(|a| !empty_object(a)) {
                 return invalid_params(id);
             }
             let result = if name == "get_system_status" {
@@ -656,6 +744,8 @@ mod tests {
                 service_tokens: &[],
                 authorization_server: None,
                 dcr_enabled: false,
+                inbox_enabled: false,
+                inbox_agents: &[],
             };
             let headers: Vec<_> = c["headers"]
                 .as_object()
@@ -752,6 +842,8 @@ mod tests {
             service_tokens: &ALLOW,
             authorization_server: None,
             dcr_enabled: false,
+            inbox_enabled: false,
+            inbox_agents: &[],
         }
     }
     fn call(
@@ -794,6 +886,154 @@ mod tests {
     const LIST: &str = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
     const STATUS: &str =
         r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_system_status"}}"#;
+
+    const INBOX_AGENTS: [(&str, &str); 2] =
+        [("claude", "allowed-svc.access"), ("dot", "claude-code")];
+    fn inbox_call(name: &str, args: &str) -> String {
+        format!(
+            r#"{{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{{"name":"{name}","arguments":{args}}}}}"#
+        )
+    }
+
+    #[test]
+    fn inbox_flag_identity_validation_and_rate_limit() {
+        let f = fixture("service");
+        let jwks = json!({"keys":[f["jwk"]]});
+        let svc = svc_token("service_ok");
+        let dot = svc_token("user_client_claim");
+        let plain_user = svc_token("user_ok");
+        let hs = rpc_headers("cf-access-jwt-assertion", &svc, VERSION);
+        let hd = rpc_headers("cf-access-jwt-assertion", &dot, VERSION);
+        let hu = rpc_headers("cf-access-jwt-assertion", &plain_user, VERSION);
+        let create = inbox_call("task_create", r#"{"title":"Fix CI","assignee":"dot"}"#);
+        let mut lim = FixedWindow::new(100, 60, 16).unwrap();
+
+        // Inbox off (default): tool calls answer 503 even with reads on, and
+        // inbox tools are not listed. Both flags off: whole endpoint 503.
+        let mut s = access_settings(&jwks);
+        s.inbox_agents = &INBOX_AGENTS;
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000);
+        assert_eq!((r.status, r.audit.tool), (503, Some("task_create")));
+        assert_eq!(r.body.unwrap()["error"], "inbox_disabled");
+        assert!(r.inbox.is_none());
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, LIST, 100000);
+        assert_eq!(
+            r.body.unwrap()["result"]["tools"].as_array().unwrap().len(),
+            2
+        );
+        s.enabled = false;
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000).status,
+            503
+        );
+
+        // Inbox on, reads off: inbox tools listed, read tools 503.
+        s.inbox_enabled = true;
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, LIST, 100000);
+        let names: Vec<_> = r.body.unwrap()["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["name"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(names, mcp_inbox::TOOLS);
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, STATUS, 100000);
+        assert_eq!((r.status, r.audit.outcome), (503, "not_configured"));
+        assert_eq!(r.body.unwrap()["error"], "read_disabled");
+
+        // Authenticated agents get a pending call bound to their verified name.
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000);
+        assert_eq!((r.status, r.audit.outcome), (200, "pending"));
+        let pending = r.inbox.clone().unwrap();
+        assert_eq!(
+            (pending.tool, pending.actor.as_str()),
+            ("task_create", "claude")
+        );
+        assert_eq!(pending.statements[0].params[3], "claude");
+        let r = call(
+            &s,
+            &mut lim,
+            "POST",
+            "/mcp",
+            &hd,
+            &inbox_call("task.claim", r#"{"id":1}"#),
+            100000,
+        );
+        let pending_dot = r.inbox.unwrap();
+        assert_eq!(
+            (pending_dot.tool, pending_dot.actor.as_str()),
+            ("task_claim", "dot")
+        );
+        // Spoofing identity in arguments is rejected; unmapped clients are forbidden.
+        let spoof = inbox_call("task_comment", r#"{"id":1,"body":"hi","author":"dot"}"#);
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, &spoof, 100000);
+        assert!(r.inbox.is_none());
+        assert_eq!(r.audit.outcome, "tool_error");
+        let text = r.body.unwrap()["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(text.contains("unknown_argument"));
+        let r = call(&s, &mut lim, "POST", "/mcp", &hu, &create, 100000);
+        assert!(r.inbox.is_none());
+        assert!(
+            r.body.unwrap()["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("inbox_forbidden")
+        );
+        // Size limit.
+        let big = inbox_call(
+            "task_create",
+            &format!(r#"{{"title":"{}"}}"#, "x".repeat(201)),
+        );
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, &big, 100000);
+        assert!(r.inbox.is_none() && r.audit.outcome == "tool_error");
+
+        // finish_inbox: ok, tool error and store failure outcomes.
+        let done = finish_inbox(
+            &pending,
+            Some(&[json!({"rows":[{"id":4}]})]),
+            r.audit.clone(),
+        );
+        assert_eq!(done.audit.outcome, "ok");
+        assert!(
+            done.body.as_ref().unwrap()["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("\"id\":4")
+        );
+        assert_eq!(done.body.unwrap()["id"], 9);
+        let full = finish_inbox(&pending, Some(&[json!({"rows":[]})]), Audit::default());
+        assert_eq!(full.audit.outcome, "tool_error");
+        let failed = finish_inbox(&pending, None, Audit::default());
+        assert_eq!(failed.audit.outcome, "store_error");
+        assert_eq!(failed.body.unwrap()["result"]["isError"], true);
+
+        // Inbox calls count against the same per-client limit.
+        let mut lim = FixedWindow::new(2, 60, 16).unwrap();
+        assert!(
+            call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000)
+                .inbox
+                .is_some()
+        );
+        assert!(
+            call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000)
+                .inbox
+                .is_some()
+        );
+        let r = call(&s, &mut lim, "POST", "/mcp", &hs, &create, 100000);
+        assert_eq!((r.status, r.audit.outcome), (429, "rate_limited"));
+        assert!(r.inbox.is_none());
+
+        // Invalid agent mapping or OAuth mode with inbox: fail closed.
+        let bad = [("dot", "x"), ("dot", "y")];
+        s.inbox_agents = &bad;
+        assert_eq!(
+            call(&s, &mut lim, "POST", "/mcp", &hd, LIST, 100000).status,
+            503
+        );
+    }
 
     #[test]
     fn headless_service_token_is_read_only_and_audited() {
@@ -1081,6 +1321,8 @@ mod tests {
         let with_as = Settings {
             authorization_server: Some(&a),
             dcr_enabled: true,
+            inbox_enabled: false,
+            inbox_agents: &[],
             ..base
         };
         let r = call(&with_as, &mut lim, "GET", AS_META, &[], "", 100000);

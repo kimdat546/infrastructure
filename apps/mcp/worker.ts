@@ -2,20 +2,34 @@
 // Crypto adapter only: fetch the Access JWKS from the fixed issuer route, verify
 // the RS256 signature of Cf-Access-Jwt-Assertion, then hand the request to Rust
 // (infra-mcp-edge) which owns claims, client allowlist, protocol, per-client
-// rate limit and audit. Read-only; READ_ENABLED must be exactly "true".
+// rate limit and audit. Infrastructure tools are read-only and need READ_ENABLED
+// exactly "true". The agent inbox needs INBOX_ENABLED exactly "true" and a D1
+// binding DB; Rust validates the call and returns fixed SQL with bound params,
+// this adapter only runs it as one D1 batch (a transaction) and hands rows back.
 export interface McpEnv {
   ISSUER?: string; AUDIENCE?: string; OWNER?: string; RESOURCE?: string;
   READ_ENABLED?: string; SERVICE_TOKENS?: string;
   RATE_LIMIT_PER_MINUTE?: string; RATE_LIMIT_OVERRIDES?: string;
+  INBOX_ENABLED?: string; INBOX_AGENTS?: string;
+  DB?: D1Like;
 }
-interface Rust { memory: WebAssembly.Memory; mcp_input(len: number): number; mcp_handle(): bigint }
-type Out = { status: number; headers: Record<string, string>; body: string | null; audit: unknown };
+/// The subset of the Workers D1 binding used here (no @cloudflare/workers-types dependency).
+export interface D1Like {
+  prepare(sql: string): { bind(...values: unknown[]): unknown };
+  batch(statements: unknown[]): Promise<{ results?: unknown[]; meta?: { changes?: number } }[]>;
+}
+interface Rust {
+  memory: WebAssembly.Memory; mcp_input(len: number): number; mcp_handle(): bigint; mcp_finish(): bigint;
+}
+type Stmt = { sql: string; params: (string | number | null)[] };
+type Inbox = { statements: Stmt[]; prune: Stmt[] | null; pending: object };
+type Out = { status: number; headers: Record<string, string>; body: string | null; audit: unknown; inbox?: Inbox };
 
 const MAX_BODY = 16_384;
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const ENV_KEYS = ['ISSUER', 'AUDIENCE', 'OWNER', 'RESOURCE', 'READ_ENABLED', 'SERVICE_TOKENS',
-  'RATE_LIMIT_PER_MINUTE', 'RATE_LIMIT_OVERRIDES'] as const;
+  'RATE_LIMIT_PER_MINUTE', 'RATE_LIMIT_OVERRIDES', 'INBOX_ENABLED', 'INBOX_AGENTS'] as const;
 // Never forwarded to Rust or logs: Access consumes service-token secrets at the edge.
 const DROP = new Set(['cf-access-client-secret', 'cookie']);
 
@@ -100,14 +114,24 @@ async function verifiedModulus(token: string | null, keys: Keys | null): Promise
   }
 }
 
-export function call(input: object): Out {
+export function call(input: object, entry: 'mcp_handle' | 'mcp_finish' = 'mcp_handle'): Out {
   const w = instance();
   const bytes = new TextEncoder().encode(JSON.stringify(input));
   const ptr = w.mcp_input(bytes.length);
   new Uint8Array(w.memory.buffer, ptr, bytes.length).set(bytes);
-  const packed = w.mcp_handle();
+  const packed = w[entry]();
   const start = Number(packed >> 32n), len = Number(packed & 0xffffffffn);
   return JSON.parse(decoder.decode(new Uint8Array(w.memory.buffer, start, len)));
+}
+
+async function runBatch(db: D1Like, statements: Stmt[]): Promise<{ rows: unknown[]; changes: number }[] | null> {
+  try {
+    const results = await db.batch(statements.map(s => db.prepare(s.sql).bind(...s.params)));
+    if (results.length !== statements.length) return null;
+    return results.map(r => ({ rows: Array.isArray(r.results) ? r.results : [], changes: Number(r.meta?.changes ?? 0) }));
+  } catch {
+    return null;
+  }
 }
 
 export async function handle(request: Request, env: McpEnv, fetcher: typeof fetch = fetch,
@@ -119,17 +143,30 @@ export async function handle(request: Request, env: McpEnv, fetcher: typeof fetc
     body = raw.length <= MAX_BODY ? new TextDecoder().decode(raw) : 'x'.repeat(MAX_BODY + 1);
   }
   const token = request.headers.get('cf-access-jwt-assertion');
-  const keys = token && env.READ_ENABLED === 'true' ? await loadKeys(env.ISSUER ?? '', fetcher) : null;
+  const open = env.READ_ENABLED === 'true' || env.INBOX_ENABLED === 'true';
+  const keys = token && open ? await loadKeys(env.ISSUER ?? '', fetcher) : null;
   const verified_n = await verifiedModulus(token, keys);
   const headers: [string, string][] = [];
   request.headers.forEach((v, k) => { if (!DROP.has(k)) headers.push([k, v]); });
   const safeEnv: Record<string, string> = {};
   for (const k of ENV_KEYS) if (typeof env[k] === 'string') safeEnv[k] = env[k] as string;
-  const out = call({
+  let out = call({
     now: Math.floor(Date.now() / 1000), env: safeEnv,
     request: { method: request.method, target: request.url, headers, body },
     jwks: keys?.body ?? null, verified_n,
   });
+  if (out.inbox) {
+    const { statements, prune, pending } = out.inbox;
+    const results = env.DB ? await runBatch(env.DB, statements) : null;
+    out = call({ pending, results: results?.map(r => ({ rows: r.rows })) ?? null }, 'mcp_finish');
+    // Opportunistic retention (Rust allows it at most hourly per isolate), separate
+    // from the caller's transaction; a failure only skips this round.
+    if (prune && env.DB) {
+      const pruned = await runBatch(env.DB, prune);
+      log(JSON.stringify(pruned ? { type: 'inbox_prune', messages: pruned[0].changes, tasks: pruned[1].changes }
+        : { type: 'inbox_prune', error: 'store_unavailable' }));
+    }
+  }
   if (out.audit) log(JSON.stringify({ type: 'mcp_audit', ...(out.audit as object) }));
   return new Response(out.body, { status: out.status, headers: out.headers });
 }

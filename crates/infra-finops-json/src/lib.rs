@@ -409,3 +409,5 @@ pub mod mcp_auth;
 pub mod mcp_clients;
 
 pub mod mcp_protocol;
+
+pub mod mcp_inbox;
