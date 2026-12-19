@@ -8,6 +8,9 @@ export default defineConfig({
     prerender: { entries: ['*'] },
     // Registered by src/lib/pwa.ts so updates wait for an explicit reload prompt.
     serviceWorker: { register: false },
+    // Reproducible release builds (scripts/release_build.sh) pin the app version to
+    // the source commit; other builds keep Kit's default timestamp.
+    ...(process.env.INFRA_BUILD_VERSION ? { version: { name: process.env.INFRA_BUILD_VERSION } } : {}),
     csp: {
       mode: 'hash',
       directives: {

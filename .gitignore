@@ -17,3 +17,6 @@ __pycache__/
 
 # Rust local build outputs
 /target/
+
+# Local release evidence, temp files (M5 release tool)
+/.local/
