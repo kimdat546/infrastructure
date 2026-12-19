@@ -17,3 +17,6 @@ __pycache__/
 
 # Rust local build outputs
 /target/
+
+# Local agent scratch and M3 job journal (never committed)
+.local/
