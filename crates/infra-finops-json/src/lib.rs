@@ -301,6 +301,13 @@ pub mod dashboard;
 #[cfg(unix)]
 pub mod finops_cli;
 pub mod inventory;
+pub mod job_receipts_fixture;
+pub mod job_review;
+mod monthly_summary;
+pub mod placement_evidence_fixture;
+pub mod private_health_fixture;
+pub mod release_evidence_fixture;
+pub mod release_postcheck_fixture;
 pub mod wire;
 
 // Summary is supplemental, never added to primary usage totals.
@@ -397,8 +404,8 @@ pub mod docker_plan;
 
 pub mod mcp_policy;
 
-#[cfg(not(target_arch = "wasm32"))]
 pub mod mcp_auth;
 
-#[cfg(not(target_arch = "wasm32"))]
+pub mod mcp_clients;
+
 pub mod mcp_protocol;

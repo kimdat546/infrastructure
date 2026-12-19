@@ -17,6 +17,21 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+// The independent v1 oracle is frozen. Compare *every* original field;
+// only the separately tested, additive monthly evidence field is new.
+fn matches_legacy(actual: &Value, case: &Value) -> bool {
+    let mut v = actual.clone();
+    if case["provider"] == "github" {
+        assert!(
+            v.as_object_mut()
+                .unwrap()
+                .remove("verified_monthly_summary")
+                .is_some()
+        );
+    }
+    same(&v, &case["expected"])
+}
+
 fn reply<'a>(r: &'a Value, body: &'a [u8]) -> WireReply<'a> {
     let headers = &r["headers"];
     WireReply {
@@ -104,11 +119,7 @@ fn full_wire_reports_match_independent_oracle() {
         };
         assert_eq!(transport.calls, rs.len());
         assert!(transport.replies.is_empty());
-        assert!(
-            same(&collected, &case["expected"]),
-            "adapter {}",
-            case["name"]
-        );
+        assert!(matches_legacy(&collected, case), "adapter {}", case["name"]);
         let result = if case["provider"] == "github" {
             wire::github(&g, replies[0], replies[1])
         } else {
@@ -119,7 +130,7 @@ fn full_wire_reports_match_independent_oracle() {
         };
         assert!(!result.to_string().contains("fixture-secret"));
         assert!(
-            same(&result, &case["expected"]),
+            matches_legacy(&result, case),
             "{} {} actual={} expected={}",
             case["provider"],
             case["name"],

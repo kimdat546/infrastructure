@@ -1,0 +1,9 @@
+{
+  "name": "infra-edge-qa-runner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline Miniflare 3 QA runner for scripts/validate_edge.sh. Never deployed.",
+  "dependencies": {
+    "miniflare": "^3.20250718.3"
+  }
+}

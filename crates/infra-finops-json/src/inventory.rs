@@ -1,11 +1,22 @@
 //! Offline inventory consistency checks. Not current provider evidence or authorization.
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
 
 const MAX_FILE: u64 = 1024 * 1024;
+const RELEASE_WORKFLOW: &str = "agent-release.yml";
+const CI_WORKFLOW: &str = "ci.yml";
+const MAX_REVIEWED_WORKFLOW: u64 = 16 * 1024;
+// Owner-dispatched, main-only release from 535d86f. A digest is an
+// offline inventory exception, never permission to run the workflow.
+const RELEASE_WORKFLOW_SHA256: &str =
+    "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
+// Secret-free offline PR/push checks (read-only token, no deploy). Editing
+// ci.yml requires updating this digest; unknown workflows stay rejected.
+const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
 const FILES: [&str; 9] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -110,12 +121,24 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
     )
 }
 
-fn no_active_workflows(path: &Path) -> Result<(), &'static str> {
-    let entries = match fs::read_dir(path) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(_) => return Err("cannot inspect workflow directory"),
+fn reviewed_workflow(path: &Path) -> Result<bool, &'static str> {
+    let expected = match path.file_name().and_then(|name| name.to_str()) {
+        Some(RELEASE_WORKFLOW) => RELEASE_WORKFLOW_SHA256,
+        Some(CI_WORKFLOW) => CI_WORKFLOW_SHA256,
+        _ => return Ok(false),
     };
+    let mut bytes = Vec::new();
+    fs::File::open(path)
+        .map_err(|_| "cannot read reviewed workflow")?
+        .take(MAX_REVIEWED_WORKFLOW + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "cannot read reviewed workflow")?;
+    Ok(bytes.len() as u64 <= MAX_REVIEWED_WORKFLOW
+        && format!("{:x}", Sha256::digest(&bytes)) == expected)
+}
+
+fn validate_workflow_entries(path: &Path, top_level: bool) -> Result<(), &'static str> {
+    let entries = fs::read_dir(path).map_err(|_| "cannot inspect workflow directory")?;
     for entry in entries {
         let entry = entry.map_err(|_| "cannot inspect workflow entry")?;
         let kind = entry
@@ -124,17 +147,35 @@ fn no_active_workflows(path: &Path) -> Result<(), &'static str> {
         if kind.is_symlink() {
             return Err("workflow symlink not allowed");
         }
+        let path = entry.path();
         if kind.is_dir() {
-            no_active_workflows(&entry.path())?;
-        } else if entry
-            .path()
+            validate_workflow_entries(&path, false)?;
+        } else if path
             .extension()
-            .is_some_and(|e| e == "yaml" || e == "yml")
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("yaml") || e.eq_ignore_ascii_case("yml"))
+            && !(top_level && kind.is_file() && reviewed_workflow(&path)?)
         {
             return Err("active workflow present");
         }
     }
     Ok(())
+}
+
+fn validate_workflows(root: &Path) -> Result<(), &'static str> {
+    let path = root.join(".github/workflows");
+    for dir in [root.join(".github"), path.clone()] {
+        match fs::symlink_metadata(dir) {
+            Ok(meta) if meta.file_type().is_symlink() => {
+                return Err("workflow symlink not allowed");
+            }
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err("cannot inspect workflow directory"),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(_) => return Err("cannot inspect workflow directory"),
+        }
+    }
+    validate_workflow_entries(&path, true)
 }
 
 /// Checks a local checkout only. Never emits file contents or raw parser errors.
@@ -156,7 +197,7 @@ pub fn validate_checkout(root: &Path) -> Result<(), &'static str> {
     }
     let values = values.try_into().map_err(|_| "invalid inventory set")?;
     validate(&values)?;
-    no_active_workflows(&root.join(".github/workflows"))
+    validate_workflows(root)
 }
 
 #[cfg(test)]
@@ -221,6 +262,170 @@ mod tests {
         let mut data = fixture();
         data[4]["monthly_incremental_cash_budget"] = json!(1);
         assert!(validate(&data).is_err());
+    }
+
+    const RELEASE_BYTES: &[u8] = include_bytes!("../../../.github/workflows/agent-release.yml");
+    const CI_BYTES: &[u8] = include_bytes!("../../../.github/workflows/ci.yml");
+
+    struct TempCheckout(std::path::PathBuf);
+
+    impl TempCheckout {
+        fn new() -> Self {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            use std::time::{SystemTime, UNIX_EPOCH};
+            static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let path = std::env::temp_dir().join(format!(
+                "infra-inventory-{}-{now}-{}",
+                std::process::id(),
+                SEQUENCE.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir(&path).unwrap();
+            Self(path)
+        }
+
+        fn workflow(&self, relative: &str, bytes: &[u8]) {
+            let path = self.0.join(".github/workflows").join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, bytes).unwrap();
+        }
+    }
+
+    impl Drop for TempCheckout {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn only_exact_reviewed_workflows_pass() {
+        let checkout = TempCheckout::new();
+        assert_eq!(validate_workflows(&checkout.0), Ok(()));
+        checkout.workflow(RELEASE_WORKFLOW, RELEASE_BYTES);
+        assert_eq!(validate_workflows(&checkout.0), Ok(()));
+        checkout.workflow(CI_WORKFLOW, CI_BYTES);
+        assert_eq!(validate_workflows(&checkout.0), Ok(()));
+        checkout.workflow("finops-sync.yaml", b"on: [schedule]");
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("active workflow present")
+        );
+    }
+
+    #[test]
+    fn rejects_modified_renamed_nested_or_oversize_release_workflows() {
+        for name in [
+            "agent-release.yaml",
+            "nested/agent-release.yml",
+            "other.YML",
+        ] {
+            let checkout = TempCheckout::new();
+            checkout.workflow(name, RELEASE_BYTES);
+            assert_eq!(
+                validate_workflows(&checkout.0),
+                Err("active workflow present"),
+                "{name}"
+            );
+        }
+
+        let checkout = TempCheckout::new();
+        let mut modified = RELEASE_BYTES.to_vec();
+        modified.extend_from_slice(b"\n# changed even without a new trigger\n");
+        checkout.workflow(RELEASE_WORKFLOW, &modified);
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("active workflow present")
+        );
+        let oversized = vec![b' '; MAX_REVIEWED_WORKFLOW as usize + 1];
+        checkout.workflow(RELEASE_WORKFLOW, &oversized);
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("active workflow present")
+        );
+    }
+
+    #[test]
+    fn rejects_changed_relocated_or_swapped_ci_workflow() {
+        for (name, bytes) in [
+            (CI_WORKFLOW, RELEASE_BYTES),
+            (RELEASE_WORKFLOW, CI_BYTES),
+            ("nested/ci.yml", CI_BYTES),
+            ("ci.yaml", CI_BYTES),
+            ("billing-read-once.yml", b"on: [push]".as_slice()),
+        ] {
+            let checkout = TempCheckout::new();
+            checkout.workflow(name, bytes);
+            assert_eq!(
+                validate_workflows(&checkout.0),
+                Err("active workflow present"),
+                "{name}"
+            );
+        }
+        let checkout = TempCheckout::new();
+        let mut changed = CI_BYTES.to_vec();
+        changed.push(b' ');
+        checkout.workflow(CI_WORKFLOW, &changed);
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("active workflow present")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_reviewed_workflow_and_directory_symlinks() {
+        use std::os::unix::fs::symlink;
+        let checkout = TempCheckout::new();
+        let workflows = checkout.0.join(".github/workflows");
+        fs::create_dir_all(&workflows).unwrap();
+        let file = checkout.0.join("known-bytes");
+        fs::write(&file, RELEASE_BYTES).unwrap();
+        symlink(&file, workflows.join(RELEASE_WORKFLOW)).unwrap();
+        symlink(file, workflows.join(CI_WORKFLOW)).unwrap();
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("workflow symlink not allowed")
+        );
+
+        let checkout = TempCheckout::new();
+        let relocated = checkout.0.join("relocated");
+        fs::create_dir_all(relocated.join("workflows")).unwrap();
+        fs::write(
+            relocated.join("workflows").join(RELEASE_WORKFLOW),
+            RELEASE_BYTES,
+        )
+        .unwrap();
+        symlink(relocated, checkout.0.join(".github")).unwrap();
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("workflow symlink not allowed")
+        );
+
+        let checkout = TempCheckout::new();
+        fs::create_dir(checkout.0.join(".github")).unwrap();
+        symlink("missing", checkout.0.join(".github/workflows")).unwrap();
+        assert_eq!(
+            validate_workflows(&checkout.0),
+            Err("workflow symlink not allowed")
+        );
+    }
+
+    #[test]
+    fn pinned_ci_workflow_stays_secret_free_and_read_only() {
+        let text = std::str::from_utf8(CI_BYTES).unwrap();
+        for banned in [
+            "secrets.",
+            "pull_request_target",
+            "workflow_run",
+            "write",
+            "id-token",
+        ] {
+            assert!(!text.contains(banned), "{banned}");
+        }
+        assert!(text.contains("permissions:\n  contents: read\n"));
     }
 
     #[test]

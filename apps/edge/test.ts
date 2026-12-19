@@ -4,7 +4,8 @@ import {resolve} from 'node:path';
 import {generateKeyPairSync, sign} from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const { Miniflare } = createRequire(import.meta.url)('miniflare');
+import {loadMiniflare} from './miniflare-qa.ts';
+const {Miniflare}=loadMiniflare();
 const {chromium,expect} = createRequire(resolve('apps/dashboard/package.json'))('@playwright/test');
 const root=resolve('target/edge');
 const origin='https://infra.hypercoding.dev';
@@ -74,7 +75,8 @@ try {
   const db=await mf.getD1Database('HISTORY');
   const machines=await mf.getD1Database('MACHINES');
   await machines.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();
-  for(const name of ['audit','audit-index'])await machines.prepare(readFileSync('apps/telemetry/'+name+'.sql','utf8')).run();
+  assert.equal((await send('/api/v1/machine-history')).status,503,'history endpoint fails closed before the migration');
+  for(const name of ['audit','audit-index','history'])await machines.prepare(readFileSync('apps/telemetry/'+name+'.sql','utf8')).run();
   const event={action:'rollback',node:'thinkpad-e480',code:'recovered',trace:'c'.repeat(32),observed:now-5,sent:now,version:2,target:1,elapsed_ms:1550};
 
   const sample={schema:1,node:'vps',observed:now-60,cpu_bp:4150,memory_bytes:[1073741824,536870912],
@@ -82,7 +84,19 @@ try {
   await machines.prepare('INSERT INTO latest_samples VALUES(?,?,?)').bind('vps',sample.observed,JSON.stringify(sample)).run();
   await machines.prepare('INSERT INTO agent_audit(node,trace,received,payload) VALUES(?,?,?,?)').bind(event.node,event.trace,now,JSON.stringify(event)).run();
   assert.deepEqual(await (await send('/api/v1/audit')).json(),[event]);
-  for(const item of ['audit','activity','storage','machines']){
+  assert.deepEqual(await (await send('/api/v1/machine-history')).json(),[]);
+  const hour=now-now%3600;
+  const put=(node:string,t:number,cpu:number,mem:number|null)=>machines.prepare(
+    'INSERT INTO sample_history(node,observed,cpu_bp,memory_total,memory_available,root_total,root_available,rx_bps,tx_bps,uptime_s) VALUES(?,?,?,?,?,?,?,?,?,?)')
+    .bind(node,t,cpu,mem===null?null:1000,mem===null?null:1000-mem,200,50,10,4,60).run();
+  await put('vps',hour-8*86400,9000,1);
+  await put('vps',hour-3600,1000,100);await put('vps',hour-3600+300,2001,201);
+  await put('vps',hour,500,null);await put('thinkpad-e480',hour-7200,100,10);
+  assert.deepEqual(await (await send('/api/v1/machine-history')).json(),[
+    {node:'thinkpad-e480',hour:hour-7200,samples:1,cpu_bp:100,memory_used:10,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4},
+    {node:'vps',hour:hour-3600,samples:2,cpu_bp:1501,memory_used:151,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4},
+    {node:'vps',hour,samples:1,cpu_bp:500,memory_used:null,memory_total:null,root_used:150,root_total:200,rx_bps:10,tx_bps:4}]);
+  for(const item of ['audit','activity','storage','machines','machine-history']){
     const path='/api/v1/'+item;
     assert.equal((await send(path,'')).status,401);
     assert.equal((await send(path,issue({email:'wrong@example.test'}))).status,401);
@@ -119,6 +133,11 @@ try {
   assert.equal((await send('/api/v1/dashboard','',six)).status,401);
   const compare=await (await send('/api/v1/dashboard',token,six)).json();
   assert.equal(compare.schema_version,6);
+  // The deployable entry point has no test injection, even with exact opt-in.
+  const absent=await send('/api/v1/dashboard',token,{...six,'x-infra-view':'finops-v1'});
+  assert.equal(absent.status,200);
+  assert.match(absent.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await absent.json(),compare);
   assert.equal(compare.policy.new_jobs_allowed,false);
   assert.deepEqual(compare.reference,{basis:'owner_reported_workers_free',daily_requests:100000,
     reset_unix:midnight+86400,threshold_pct:null,verified_remaining:null,window_closed:true});
@@ -180,7 +199,9 @@ try {
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
-      const r=await send(url.pathname+url.search,token,{accept:route.request().headers().accept??'*/*'});
+      const headers=route.request().headers();
+      const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*',
+        ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
     await page.goto(origin+'/');
@@ -212,6 +233,7 @@ try {
       }
       if(name==='Activity')await expect(page.getByRole('table',{name:'Stored observations'})).toContainText('1,234');
       if(name==='FinOps'){
+        await expect(page.getByText('Private monthly billing feed not connected.',{exact:false})).toBeVisible();
         const storage=page.getByRole('region',{name:'Storage analytics'});
         await expect(storage).toContainText('721');
         await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});

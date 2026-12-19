@@ -138,9 +138,36 @@ fn github_endpoint(reply: WireReply<'_>, c: &GitHubContext<'_>, summary: bool) -
     out
 }
 
+fn github_monthly(c: &GitHubContext<'_>, summary: WireReply<'_>) -> (Value, Option<Value>) {
+    let endpoint = github_endpoint(summary, c, true);
+    let view = crate::monthly_summary::project(c, &endpoint, summary.response.body, summary.link);
+    (endpoint, view)
+}
+
+pub(crate) fn github_summary_check(c: &GitHubContext<'_>, reply: WireReply<'_>) -> Value {
+    let month = format!("{:04}-{:02}", c.year, c.month);
+    if matches!(reply.response.http, Some(401 | 403)) {
+        return json!({"status":"denied","scope":null,"month":month,"sku_count":null,"zero_net_present":null});
+    }
+    let view = if reply.response.http == Some(200) {
+        github_monthly(c, reply).1
+    } else {
+        None
+    };
+    if let Some(groups) = view.as_ref().and_then(|v| v["groups"].as_array()) {
+        let distinct: BTreeSet<_> = groups
+            .iter()
+            .filter_map(|g| Some((g["product"].as_str()?, g["sku"].as_str()?)))
+            .collect();
+        let zero = groups.iter().any(|g| g["net_amount"].as_f64() == Some(0.0));
+        return json!({"status":"ok","scope":"personal_account","month":month,"sku_count":distinct.len(),"zero_net_present":zero});
+    }
+    json!({"status":"malformed","scope":null,"month":month,"sku_count":null,"zero_net_present":null})
+}
+
 pub fn github(c: &GitHubContext<'_>, usage: WireReply<'_>, summary: WireReply<'_>) -> Value {
     let usage = github_endpoint(usage, c, false);
-    let summary = github_endpoint(summary, c, true);
+    let (summary, monthly) = github_monthly(c, summary);
     let complete = usage["data"]["coverage_status"] == "reported_rows_valid";
     let totals = if complete {
         usage["data"]["returned_rows_totals"].clone()
@@ -150,7 +177,7 @@ pub fn github(c: &GitHubContext<'_>, usage: WireReply<'_>, summary: WireReply<'_
     json!({"schema_version":1,"provider":"github","collected_at":c.collected_at,"source":"GitHub personal billing REST API",
         "period":{"year":c.year,"month":c.month,"timezone":"UTC","kind":"calendar_month"},
         "status":if complete {"available"} else {"partial"},"primary_endpoint":"usage","summary_preview":true,
-        "reported_metered_totals":totals,"actual_invoice_total_usd":null,"cash_paid_usd":null,"accrued_cost_usd":null,
+        "verified_monthly_summary":monthly,"reported_metered_totals":totals,"actual_invoice_total_usd":null,"cash_paid_usd":null,"accrued_cost_usd":null,
         "quota_baseline_complete":false,"remaining_compute_credit_usd":null,"spending_budget_usd":null,"stop_usage_when_limit_reached":null,
         "endpoints":{"usage":usage,"summary":summary},"notes":"Do not sum usage and summary. Summary is preview and supplementary. No personal budget verification, quota balance or invoice inference."})
 }

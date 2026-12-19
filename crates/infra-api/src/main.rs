@@ -81,6 +81,7 @@ fn handle(s: &Settings, req: &Request, clock: u64) -> Response {
         audience: &s.audience,
         owner: &s.owner,
         jwks: &jwks,
+        service_tokens: &[],
     };
     if mcp_auth::verify(single(headers, "cf-access-jwt-assertion"), &cfg, clock).is_err() {
         return error(StatusCode::UNAUTHORIZED, "unauthorized");
