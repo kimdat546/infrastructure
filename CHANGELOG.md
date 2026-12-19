@@ -629,3 +629,10 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Reconciled [milestone acceptance](ROADMAP.md), [current evidence](PROJECT_STATE.md), handoff and runbooks with main at `9c3ee35`. Linked retired runbooks to their historical copies.
 - Distinguished the recorded staging drill from owner-reported production use. Signed-in reads, ThinkPad update and production retention remain unverified.
 - Offline inventory validation passed. Documentation only, no deployment or provider changes.
+
+## 2026-12-19 — ThinkPad signed slot probe
+
+- Observed via SSH and D1. Installed the diagnostic updater from merged PR #26 at `d1f0221` with a retained rollback binary. State was unchanged across the swap. The timer succeeded and schema 2 samples continued from build 0.
+- Failure reproduced without activation. Build 1 verified but the service's state mount denied execution (126). Identical bytes passed under PrivateTmp. Build 1 stays quarantined. No new release, promotion or Worker change.
+- Proposed updater change on `fix/thinkpad-pilot-probe` stages authenticated bytes in PrivateTmp for install and runtime probes. Added Linux tests for non-executable slots, restart, fallback, failure and cleanup. The source change is pending review and has not been deployed.
+- Local checks passed on macOS (154 workspace tests, fmt, Clippy and inventory). Linux musl release cross-build, test compilation and Clippy passed. Linux test execution is covered by PR CI. See the [runbook](runbooks/THINKPAD_PILOT.md#quarantine-and-diagnostic-updater--2026-12-19).

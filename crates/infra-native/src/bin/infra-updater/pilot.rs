@@ -157,12 +157,35 @@ fn post(key: &Ed25519KeyPair, event: bool, value: &Value) -> Option<()> {
 #[derive(Debug, PartialEq)]
 enum ProbeError {
     SlotVerification,
+    Staging(io::ErrorKind),
     Launch(io::ErrorKind),
     Exit(i32),
     Signal(i32),
     Oversize,
     InvalidJson,
     InvalidSample,
+}
+
+// StateDirectory may be noexec in the service namespace. Use only the bytes
+// just authenticated, in the unit's PrivateTmp. Never change mount options.
+fn sample_verified(bytes: &[u8], tmp: &Path) -> Result<Value, ProbeError> {
+    let staging = |e: io::Error| ProbeError::Staging(e.kind());
+    let mut nonce = [0; 16];
+    SystemRandom::new()
+        .fill(&mut nonce)
+        .map_err(|_| ProbeError::Staging(io::ErrorKind::Other))?;
+    let path = tmp.join(format!("infra-pilot-{}", hex(&nonce)));
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o500)
+        .open(&path)
+        .map_err(staging)?;
+    let written = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file); // Close the writer before exec (ETXTBSY).
+    let result = written.map_err(staging).and_then(|_| sample(&path));
+    fs::remove_file(path).map_err(staging)?;
+    result
 }
 
 fn sample(path: &Path) -> Result<Value, ProbeError> {
@@ -332,25 +355,25 @@ impl Pilot {
         q.push(row);
         self.save()
     }
-    fn resolve(&self, n: u64) -> Option<PathBuf> {
-        if n == 0 {
-            return Some(self.boot.clone());
-        }
+    fn verified_slot(&self, n: u64) -> Option<Vec<u8>> {
         let raw = fs::read_to_string(self.dir.join(format!("{n}.manifest"))).ok()?;
         let (version, digest) = verified(&raw, &self.key, None)?;
         let path = self.dir.join(format!("{n}.bin"));
-        if u64::from(version) != n
-            || fs::metadata(&path).ok()?.len() > LIMIT as u64
-            || hash(&fs::read(&path).ok()?) != digest
-        {
+        if u64::from(version) != n || fs::metadata(&path).ok()?.len() > LIMIT as u64 {
             return None;
         }
-        Some(path)
+        let bytes = fs::read(path).ok()?;
+        (bytes.len() <= LIMIT && hash(&bytes) == digest).then_some(bytes)
     }
     fn probe(&self, n: u64) -> Option<Value> {
-        self.resolve(n)
-            .ok_or(ProbeError::SlotVerification)
-            .and_then(|path| sample(&path))
+        let result = if n == 0 {
+            sample(&self.boot)
+        } else {
+            self.verified_slot(n)
+                .ok_or(ProbeError::SlotVerification)
+                .and_then(|bytes| sample_verified(&bytes, Path::new("/tmp")))
+        };
+        result
             .inspect_err(|err| eprintln!("probe build={n} reason={err:?}"))
             .ok()
     }
@@ -638,6 +661,48 @@ echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"c
         }
         atomic(&f.p.dir, "candidate", b"#!/bin/sh\nexit 9\n", 0o700).unwrap();
         assert_eq!(sample(&path), Err(ProbeError::Exit(9)));
+    }
+    #[test]
+    fn install_restart_and_rollback_do_not_execute_state_paths() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let mut f = Fixture::new();
+        // Simulate a noexec state mount even on CI hosts that allow exec.
+        let guard = b"#!/bin/sh\ncase \"$0\" in *.bin) exit 126;; esac\n";
+        f.good = [guard.as_slice(), &f.good].concat();
+        f.install(1);
+        let first = f.p.dir.join("1.bin");
+        assert_eq!(sample(&first), Err(ProbeError::Exit(126)));
+        fs::set_permissions(&first, fs::Permissions::from_mode(0o600)).unwrap();
+        f.p = Pilot::open(f.p.dir.clone(), f.p.boot.clone(), f.p.key).unwrap();
+        f.p.recover().unwrap();
+        assert!(f.p.healthy().unwrap().is_some());
+        assert_eq!(f.p.num("active"), 1);
+        f.install(2);
+        fs::write(f.p.dir.join("2.manifest"), b"invalid").unwrap();
+        assert!(f.p.healthy().unwrap().is_some());
+        assert_eq!(f.p.num("active"), 1);
+        assert_eq!(f.p.num("high"), 2);
+        assert_eq!(
+            fs::metadata(first).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    #[test]
+    fn staging_cleans_up_on_success_and_failure_and_fails_closed() {
+        let f = Fixture::new();
+        let tmp = f.p.dir.join("scratch");
+        assert_eq!(
+            sample_verified(&f.good, &tmp),
+            Err(ProbeError::Staging(io::ErrorKind::NotFound))
+        );
+        fs::create_dir(&tmp).unwrap();
+        assert!(sample_verified(&f.good, &tmp).is_ok());
+        assert_eq!(
+            sample_verified(b"#!/bin/sh\nexit 9\n", &tmp),
+            Err(ProbeError::Exit(9))
+        );
+        assert_eq!(fs::read_dir(tmp).unwrap().count(), 0);
     }
     #[test]
     fn failed_probe_quarantines_and_runtime_failure_rolls_back() {
