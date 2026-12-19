@@ -446,3 +446,17 @@ core unit, 5 new, plus 3 parity); workspace rustfmt and the independent
 check of all six unchanged artifact pins passed. Locked offline Cargo
 could not start the new CLI/process tests without cached `ring`.
 No staging, deployment, rollback, provider call or schedule action.
+
+### 2026-12-19 · M5 offline acceptance and M6 placement evidence
+
+Record the owner-reported M5 fixture acceptance at PR #3 `75b4219`: on Mac,
+infra-core 67/67, infra-finops-json 58/58 including `release_postcheck_cli`,
+post-check fixture, inventory validation and Rust formatting passed. Live
+staging, production and recovery approvals remain separate and unchecked.
+
+M6 now compares synthetic evidence for one fixed proposal: scoped measured
+headroom, a full-window zero-cash bound and eligible credits, separate
+protected-service impact, plus rollback and bounded stateful recovery
+evidence. No placement is selected or executed. Direct Rust checks passed
+(69 unit, including 5 new, and 3 parity); workspace rustfmt passed. Locked
+offline CLI and process checks could not start without cached `ring`.

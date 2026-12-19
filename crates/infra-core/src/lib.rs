@@ -11,6 +11,7 @@ pub mod finops;
 pub mod finops_report;
 pub mod github_receipts;
 pub mod lifecycle;
+pub mod placement_evidence;
 pub mod private_health;
 pub mod release_evidence;
 pub mod release_postcheck;

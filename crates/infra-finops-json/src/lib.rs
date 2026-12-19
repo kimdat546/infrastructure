@@ -304,6 +304,7 @@ pub mod inventory;
 pub mod job_receipts_fixture;
 pub mod job_review;
 mod monthly_summary;
+pub mod placement_evidence_fixture;
 pub mod private_health_fixture;
 pub mod release_evidence_fixture;
 pub mod release_postcheck_fixture;
