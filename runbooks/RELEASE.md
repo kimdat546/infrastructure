@@ -60,6 +60,10 @@ The dashboard Worker rejects every origin other than `https://infra.hypercoding.
 
 `--drill broken-candidate` is allowed only on a target with `drill_allowed` (staging). It replaces the single `request_denied` marker in `worker.js` with `release_drill_broken`. That produces a real, deployable candidate whose body check fails, which must trigger the automatic rollback. The plan records the drilled digests, so `apply` reproduces them.
 
+## Staging evidence
+
+The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps were: plan, release, drill with automatic rollback, verify, manual rollback, verify. All passed, and workers.dev was verified closed afterwards. See [PROJECT_STATE.md](../PROJECT_STATE.md#m5-release-tool--staging-run-live--2026-12-19-observed-via-api-agent-run). Staging-only behaviour: after enabling workers.dev the tool waits for 3 consecutive non-404 answers (warm-up, at most about 2 minutes). Then it runs the checks. It closes the window on every path, re-sending the close and re-reading up to 5 times.
+
 ## Pending owner steps [chờ chủ]
 
 - **Production release with this tool.** M5 item 3 requires separate authority for the exact target, artifacts, post-checks, stop criteria and recovery. Run `plan`/`apply --allow-production` only after the owner approves that specific release. The first production plan also verifies the production binding lists.

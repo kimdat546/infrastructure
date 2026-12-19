@@ -13,6 +13,9 @@ Owner said "deploy đi" (15:46 ICT) for `infra-dashboard` only. Version `f675f85
 ## Telemetry v2 (2026-12-19, branch `feat/telemetry-v2` → `main`, source only)
 Tables renamed to `machine_status`/`machine_metrics` (`agent_audit` allows `mac`), sample schema 2 with overload signals (load, swap, PSI, CPU temp on Linux; memory pressure, thermal state, CPU limit on macOS), receiver accepts v1+v2, history endpoint extended, Mac LaunchAgent + installer. Tested on the Mac (see CHANGELOG). **[chờ chủ]:** (1) "đồng ý deploy" → apply `apps/telemetry/migrations/0002-telemetry-v2.sql` and deploy receiver + dashboard back-to-back ([runbook](runbooks/MACHINE_TELEMETRY.md#telemetry-v2-migration)); (2) register Mac public key as `MAC_KEY` on `infra-telemetry`; (3) install the LaunchAgent ([runbook](runbooks/MACHINE_TELEMETRY.md#macos-launchagent)). Telegram alerts on hold. This supersedes the PR #7 plan of applying `history.sql` + `retention-meta.sql` separately.
 
+## M5 release tool (2026-12-19, branch `feat/m5-release-tool` → `main`, PR open)
+`infra release plan|apply|verify|rollback` ([runbook](runbooks/RELEASE.md)). The full live cycle ran on the staging Worker `infra-dashboard-staging` (no bindings, workers.dev off at rest), including a broken-candidate drill with automatic rollback. Evidence is in PROJECT_STATE.md. **[chờ chủ]:** merge; production use (`--allow-production`, separate approval); optional CI workflow + `CLOUDFLARE_DEPLOY_TOKEN` (Workers Scripts Edit only); keep or delete the staging Worker.
+
 ## Operating policy
 Owner automation policy (2026-12-19) replaces the separate approval gates: the agent proceeds with code, tests, pushes, PRs, CI, deploys with automatic rollback and free-tier jobs, then logs and reports. Ask first only for real spend / plan upgrade / exceeding free tier, data deletion, internet exposure, new secrets or account connections, and merges to `main`. Goal: reuse existing resources, no added cost.
 
