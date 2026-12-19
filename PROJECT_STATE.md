@@ -95,12 +95,17 @@ recovery and production open and separately gated. Automation is disabled.
 
 ## M6 · offline placement evidence
 
-One [synthetic fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares scoped
-capacity after reserves, whole-window cash and credit evidence, protected
-service impact, and rollback/stateful recovery. Core unit and parity checks
-(69 and 3) and formatting passed. The new CLI/process checks still need a
-prepared offline Cargo cache. No real capacity, rates, credits or recovery
-are verified and no placement is recommended or performed.
+**Owner-reported, 2026-12-19 ICT.** [PR #3](https://github.com/kimdat546/infrastructure/pull/3) [`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187) applied cleanly and
+passed on Mac: infra-core 72/72, infra-finops-json 60/60 (including
+`placement_evidence_cli`), `placement review --fixture`, inventory
+validation and Rust formatting. This closes the offline evidence checkpoint
+and the prior authoring-cache gap.
+
+The [fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) checks capacity after
+reserves, whole-window cash and eligible credit, protection of separate
+services and bounded recovery for one fixed synthetic proposal/target.
+No live capacity, balances, rates, placement, restore or spending was
+verified. See the open [M6 acceptance gates](ROADMAP.md#m6-acceptance-checklist).
 
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.

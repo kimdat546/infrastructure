@@ -1,6 +1,27 @@
 # Active session handoff — Infrastructure
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md).
 
+## M1–M6 at a glance
+
+[PR #3](https://github.com/kimdat546/infrastructure/pull/3) (`review/m2-synthetic-bridge`) was verified open and unmerged at
+[`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187), the base of this handoff. Offline acceptance is scoped to the
+evidence below, not a production release or permission to act.
+
+| Milestone | Offline evidence accepted | Next owner gate / still unverified |
+|---|---|---|
+| M1 · dashboard foundation | Eight synthetic UI routes; 44/44 legacy JS sources retired, no tracked legacy JS/Python; [historical migration CI](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) passed at `daf782a3`. | No new M1 approval recorded. Keep migration/fixture guards; this does not certify a deployed runtime or production change. |
+| M2 · private MVP | Rust fixture to signed Workerd/Wasm and private browser; v6 compatibility, owner/deny, no-store and safe Unknown checked offline. | [Single Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied` for `2026-12`, exit 2; `scope`, `sku_count` and `zero_net_present` were null. Cause unverified. Wait for the owner to review/remediate credentials; any fresh read, runtime activation and deploy/recovery need separate approvals. Leave `ops/billing-read-once` unchanged, no retry. No-staging exception is M2 only. |
+| M3 · orchestration | Bounded job review, scoped receipts and reconciliation fixture; execution disabled. | Separate scoped live preflight/connection and any access changes; then approve just one exact non-production job with verified quota, cost and durable ownership. Close with independently reviewed result and bounded recovery before any wider use. |
+| M4 · private health | Scoped capacity and separate Dify/AdGuard states with fail-closed fixtures. | Approve one exact read-only check on an existing evidence path for one owner-approved machine. No direct service probes. Tailscale/firewall changes, agent installation and production rollout are separate. |
+| M5 · release evidence | Exact artifact pins and candidate/reversion post-check fixtures. | Approve isolated staging, prove real health/owner-read/denial/no-store and verify recovery in its approved scope. Production and its recovery approval are separate. |
+| M6 · placement | One synthetic proposal: reserves, whole-window zero cash/eligible credit, protected services and bounded recovery. | Approve measured evidence, any restore rehearsal, and one exact placement pilot separately. No verified real limits, balances, placement or restore; rollout and periodic reviews need separate approval. |
+
+**Separate seven-day trial:** seven daily slots were approved at
+[`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570);
+the historical checkpoint recorded the first scheduled write pending.
+Current receipts, active status, executed slots and completion were not checked. Keep the schedule, existing Wasm pin and
+scope unchanged; no rerun, receipt check, backfill or extension.
+
 ## M4 · machine-health offline acceptance
 
 The owner reports PR #3 [`bb2d9a8`](https://github.com/kimdat546/infrastructure/commit/bb2d9a84109adfa9c8ca18183608021c2f72059a) applied cleanly (two commits).
@@ -39,18 +60,18 @@ authority require a separate decision after staging and recovery acceptance.
 M2's staging exception is not applicable to M5. No enablement, provider
 action or change to M2/M3/M4 gates, the ops branch or the trial occurred.
 
-## M6 · first offline placement evidence
+## M6 · placement evidence accepted offline
 
-The [placement fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) checks one
-already specified synthetic target without choosing a host. It holds on
-missing or wrong-scope evidence, insufficient headroom, uncertain cost,
-protected-service impact or insufficient recovery proof. Direct Rust
-1.100.1 checks passed (69 unit including 5 M6, and 3 parity) and workspace
-formatting passed. The new Cargo CLI/process tests could not start on this
-host's locked offline cache (missing `ring`); run the runbook commands on
-the prepared Mac. Actual placement, restore verification, spend and
-periodic reviews remain gated. No M2–M5 live gates, ops branch or seven-day
-trial changes.
+The owner reports [PR #3](https://github.com/kimdat546/infrastructure/pull/3) [`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187) applied cleanly and passed
+on Mac: infra-core 72/72, infra-finops-json 60/60 including
+`placement_evidence_cli`, `placement review --fixture`, inventory
+validation and Rust formatting. This closes the local CLI/process evidence
+gap. The [fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) checks a single
+preselected proposal and target: capacity after reserves, full-window
+cost and eligible credit, protected services and scoped recovery. It is
+evidence completeness only, not measured live capacity, credit, placement
+or restore. Use the [M6 acceptance checklist](ROADMAP.md#m6-acceptance-checklist)
+for separately scoped evidence, recovery, pilot and rollout decisions.
 
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 

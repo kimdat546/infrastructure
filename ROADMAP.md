@@ -288,21 +288,46 @@ M2/M3/M4 live gates, the ops branch and the seven-day trial are unchanged.
 
 ## M6 acceptance checklist
 
-**2026-12-19 ICT · First offline slice only.** The
-[placement fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares evidence for
-one preselected synthetic proposal and target. It does not choose a host
-or permit execution.
+**2026-12-19 ICT · Offline accepted; measured live optimization is open.**
+The owner reported clean apply and Mac PASS at [PR #3](https://github.com/kimdat546/infrastructure/pull/3)
+[`65fd722`](https://github.com/kimdat546/infrastructure/commit/65fd722298c9f186b7a6bbf93a389710f0e71187): infra-core 72/72, infra-finops-json 60/60 (including
+`placement_evidence_cli`), `placement review --fixture`, inventory
+validation and Rust formatting.
 
-- [x] **Reviewable evidence rules, offline.** Scope/time, measured memory
-  and scratch headroom, a full-window zero-cash bound and credit evidence,
-  separate protected-service impact and bounded recovery all have explicit
-  hold outcomes. Direct Rust core cases passed; the fixture CLI/process
-  checks still need a prepared offline cache.
-- [ ] **Measured optimization and recovery.** Require owner-scoped genuine
-  workload and capacity evidence, fresh eligible cost/credit constraints,
-  protected-service safety and independently reviewed failure/restore
-  evidence. Approve any pilot, live change or periodic review separately.
-  No Docker/MCP, real placement, spending or schedule is enabled.
+- [x] **Scoped placement evidence, offline.** The
+  [fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares one fixed proposal
+  and target. Fresh matched evidence must cover measured memory and
+  scratch reserves, whole-window zero cash and eligible credit, separate
+  protection of Dify and AdGuard, and rollback evidence. A stateful
+  profile also requires backup and restore evidence within independently
+  pinned time and data-loss limits. Missing, stale, wrong-scope or
+  insufficient evidence holds; a complete fixture proves no real values
+  and does not select or move a workload.
+- [ ] **Separate, bounded read-only evidence approval.** Pin the exact
+  workload/revision, target, data sources, authorized recipient, observation
+  window, limits and expected zero incremental cash. Establish actual
+  capacity and reserves over representative demand, current eligible credit
+  and cost exposure through the full window, and independent protection of
+  existing services. An isolated synthetic observation cannot verify any
+  of these. Stop if evidence is denied, unknown, stale or incomplete.
+- [ ] **Separate recovery proof.** Review same-scope rollback, isolation and
+  failure behavior; any real rehearsal must be explicitly approved and
+  bounded. For stateful work independently approve backup provenance,
+  restoration target, maximum recovery time and maximum data loss before
+  a drill. Preserve Dify and AdGuard and existing data; do not make them
+  live probe or failover targets. No authorization follows from this text.
+- [ ] **Separate placement pilot and later rollout.** Only after evidence
+  and recovery pass, approve the single workload, exact target/revision,
+  duration, ownership, budget, stop/cleanup and receipt checks. Unknown cost
+  or safety blocks placement. Any Docker/MCP connection or enablement,
+  new access, spend, migration or deployment requires its own decision.
+  Accept a pilot result separately; production placement or periodic review
+  is not included and requires separate approval.
+
+No real capacity, provider balance, placement, restore or rollout was
+verified. The [runbook](runbooks/M6_PLACEMENT_EVIDENCE.md#separate-approval-gates-not-authorization)
+defines the evidence and stop rules. M2–M5 gates, the ops branch and the
+separate seven-day trial are unchanged.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.
