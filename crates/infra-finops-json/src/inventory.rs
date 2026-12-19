@@ -17,6 +17,11 @@ const RELEASE_WORKFLOW_SHA256: &str =
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
 const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
+// Harmless owner-reviewed M3 probe (workflow_dispatch only, permissions {}).
+// Must equal workflow_sha256 in policies/jobs.json; editing either needs both.
+const M3_PROBE_WORKFLOW: &str = "m3-probe.yml";
+const M3_PROBE_WORKFLOW_SHA256: &str =
+    "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee";
 const FILES: [&str; 8] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -104,6 +109,7 @@ fn reviewed_workflow(path: &Path) -> Result<bool, &'static str> {
     let expected = match path.file_name().and_then(|name| name.to_str()) {
         Some(RELEASE_WORKFLOW) => RELEASE_WORKFLOW_SHA256,
         Some(CI_WORKFLOW) => CI_WORKFLOW_SHA256,
+        Some(M3_PROBE_WORKFLOW) => M3_PROBE_WORKFLOW_SHA256,
         _ => return Ok(false),
     };
     let mut bytes = Vec::new();
@@ -242,6 +248,8 @@ mod tests {
 
     const RELEASE_BYTES: &[u8] = include_bytes!("../../../.github/workflows/agent-release.yml");
     const CI_BYTES: &[u8] = include_bytes!("../../../.github/workflows/ci.yml");
+    const PROBE_BYTES: &[u8] = include_bytes!("../../../.github/workflows/m3-probe.yml");
+    const JOBS_POLICY: &[u8] = include_bytes!("../../../policies/jobs.json");
 
     struct TempCheckout(std::path::PathBuf);
 
@@ -283,6 +291,8 @@ mod tests {
         checkout.workflow(RELEASE_WORKFLOW, RELEASE_BYTES);
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow(CI_WORKFLOW, CI_BYTES);
+        assert_eq!(validate_workflows(&checkout.0), Ok(()));
+        checkout.workflow(M3_PROBE_WORKFLOW, PROBE_BYTES);
         assert_eq!(validate_workflows(&checkout.0), Ok(()));
         checkout.workflow("finops-sync.yaml", b"on: [schedule]");
         assert_eq!(
@@ -402,6 +412,36 @@ mod tests {
             assert!(!text.contains(banned), "{banned}");
         }
         assert!(text.contains("permissions:\n  contents: read\n"));
+    }
+
+    #[test]
+    fn m3_probe_is_pinned_harmless_and_matches_job_policy() {
+        assert_eq!(
+            format!("{:x}", Sha256::digest(PROBE_BYTES)),
+            M3_PROBE_WORKFLOW_SHA256
+        );
+        let policy: Value = serde_json::from_slice(JOBS_POLICY).unwrap();
+        assert_eq!(
+            policy["jobs"]["m3-probe"]["workflow_sha256"],
+            M3_PROBE_WORKFLOW_SHA256
+        );
+        let text = std::str::from_utf8(PROBE_BYTES).unwrap();
+        for banned in [
+            "secrets.",
+            "pull_request",
+            "push:",
+            "schedule",
+            "workflow_run",
+            "self-hosted",
+            "actions/checkout",
+            "uses:",
+            "write",
+        ] {
+            assert!(!text.contains(banned), "{banned}");
+        }
+        assert!(text.contains("on:\n  workflow_dispatch:\n"));
+        assert!(text.contains("permissions: {}\n"));
+        assert!(text.contains("timeout-minutes: 5\n"));
     }
 
     #[test]

@@ -117,6 +117,22 @@ fn main() -> ExitCode {
             eprintln!("Native Docker metadata transport unavailable on this target.");
             ExitCode::FAILURE
         }
+    } else if args.first().is_some_and(|a| a == "job") {
+        #[cfg(unix)]
+        {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let (report, code) = infra_finops_json::jobs::cli(&root, &args[1..]);
+            let mut out = io::stdout().lock();
+            if serde_json::to_writer_pretty(&mut out, &report).is_err() || writeln!(out).is_err() {
+                return ExitCode::FAILURE;
+            }
+            ExitCode::from(code)
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("Job dispatch unavailable on this target.");
+            ExitCode::FAILURE
+        }
     } else if args.len() == 1 && args[0] == "--help" {
         println!("infra demo    Print synthetic dashboard contract v1 (offline only)");
         println!(
@@ -129,6 +145,7 @@ fn main() -> ExitCode {
         println!(
             "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
         );
+        println!("{}", infra_finops_json::jobs::USAGE);
         ExitCode::SUCCESS
     } else {
         eprintln!("No network requests made. Use infra --help.");
