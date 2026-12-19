@@ -15,7 +15,7 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 
 ## Dashboard and Billing
 
-[Deployment record](runbooks/PRIVATE_DASHBOARD.md#current-deployment) (#16–#19) documents `infra-dashboard` version `6266af44` from `9c1f762` behind Access. The Worker reads Cloudflare and GitHub via `CF_READ_TOKEN` and `GH_READ_TOKEN` with a one-hour cache. Anonymous and forged requests redirected to Access. A local Cloudflare probe used different credentials. Worker permissions and actual history coverage remain unverified until an owner session refreshes the snapshot.
+[Deployment record](runbooks/PRIVATE_DASHBOARD.md#current-deployment) (#16–#19) documents `infra-dashboard` version `6266af44` from `9c1f762` behind Access. The Worker reads Cloudflare and GitHub via `CF_READ_TOKEN` and `GH_READ_TOKEN` with a one-hour cache. Anonymous and forged requests redirected to Access. A local Cloudflare probe used different credentials. Worker permissions and actual history coverage remain unverified until an owner session refreshes the snapshot. Observed through 13:39 UTC (analytics + tail): one signed-in request only, `/_app/version.json` → 200 at 10:27 UTC (the Access session is accepted). No `/api` call came in, so there is no refresh result or error code.
 
 [GitHub Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied`. Cause and monthly cost remain unknown. The daily trial ended, `HISTORY` is unbound and the old database was retained. Agent inbox was dropped.
 
