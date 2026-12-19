@@ -657,5 +657,6 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 ## 2026-12-20 — Dashboard Access duration review
 
 - At 00:06 ICT the previous M5 plan passed its anonymous checks. A 00:13 version-specific read confirmed that the live Worker still had the seven-day cap. The owner held the plan. No deploy, rollback, or Access changes.
-- Mono reported **1 month**, inherited by the single Allow policy, with One-time PIN only. The [source review](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) proposes a strict 730-hour read ceiling based on Cloudflare's historical application provider. The current numeric mapping and independent owner match remain unverified. Release stays on hold.
+- Mono reported **1 month**, inherited by the single Allow policy, with One-time PIN only. The [read limit](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) for review was set to exactly 730 hours.
 - Before the change, six of sixteen local Access and FinOps cases failed against the seven-day limit. After the change 34 Node tests, four Rust authentication tests, inventory validation, strict TypeScript, Svelte checks, private build and the signed workerd/Chromium suites passed locally. Tests used synthetic identities. No production login or revocation was exercised.
+- At 00:38 ICT Mono confirmed by read-only GET that **1 month** sets the application's `session_duration` to `730h` (2,628,000 seconds). An existing session worked. A new 730-hour sign-in remains untested. Production stays on hold.

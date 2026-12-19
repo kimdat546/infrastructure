@@ -56,7 +56,7 @@ Production bindings were documented in the runbooks on 2026-12-19. Each producti
 
 ### Dashboard production hold
 
-As of 2026-12-20 ICT the owner wants to keep the application's **1 month** preset. The seven-day Worker remains live. The [730-hour candidate](PRIVATE_DASHBOARD.md#dashboard-read-session) requires numeric confirmation before release. A passing plan checks anonymous Access redirects but cannot confirm the application's duration, policy or owner login.
+As of 2026-12-20 ICT the owner wants to keep the application's **1 month** preset. The seven-day Worker remains live. At 00:38 ICT Mono [confirmed the application setting](PRIVATE_DASHBOARD.md#dashboard-read-session) by read-only GET. The value of `session_duration` was `730h` (2,628,000 seconds). A fresh production sign-in under this setting remains untested. A passing plan checks anonymous Access redirects but cannot confirm the application's duration, policy or owner login.
 
 After owner integration, require green CI on the exact merged commit and complete the [Access checklist](PRIVATE_DASHBOARD.md#access-configuration-checklist). Stop on unresolved duration, any other drift or missing checks. Only with separate release authorization, use a clean checkout on the Mac and existing Wrangler OAuth. Run a new production plan for `dashboard`, review the rollback version, runtime, inherited bindings and digests, then apply that plan and verify the resulting evidence. Never reuse the pre-merge plan. Check a fresh signed-in read separately. Preserve automatic rollback and follow [seven-day recovery](PRIVATE_DASHBOARD.md#rollback-to-the-seven-day-worker) if needed.
 

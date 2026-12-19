@@ -10,7 +10,7 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 | M2 private MVP | Live verified for deployment and Access denials. PWA and option A shipped. | Confirm signed-in refresh and resolve GitHub Billing denial. |
 | M3 jobs | Live verified for [main-only probe](runbooks/M3_JOBS.md), including success on [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). Earlier runs demonstrated deadline cancellation. | Public logs and single-host journal limit recovery and confidentiality. |
 | M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, Activity, recovery and pruning on real data. |
-| M5 releases | Staging verified. Dashboard production plan held. | Confirm the application duration, then re-plan on the merged SHA and verify authenticated reads. |
+| M5 releases | Staging verified. Dashboard production plan held. | Duration verified. After owner integration and green CI on the merged SHA, re-plan and verify reads after a fresh sign-in. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
 
 ## Dashboard and Billing
@@ -19,7 +19,7 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 
 On 2026-12-19 the owner reported an initial Overview error followed by successful signed-in reads. Cloudflare HTTP analytics recorded dashboard API successes. Worker analytics around the snapshot show a successful invocation longer than the UI's five-second limit. The two aggregates have no shared request identifier or browser abort trace. Local Chromium reproduced the timeout with a slow mock provider. Chromium and workerd confirmed the source fix. Production verification and actual history coverage remain open.
 
-On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 month** from the Dashboard application, One-time PIN only and Accept all providers off. The UI exposed no numeric duration. Owner binding equality remains independently unverified. [The review branch](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) proposes 730 hours based on the historical Cloudflare Access application provider. Release is blocked pending confirmation. No Zero Trust changes.
+On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 month** from the Dashboard application, One-time PIN only and Accept all providers off. At 00:38 ICT a [read-only application check](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) confirmed `session_duration` = `730h` (2,628,000 seconds). An existing owner session passed a protected read. A fresh 730-hour sign-in remains untested and the owner binding was not compared directly. No Zero Trust changes.
 
 [GitHub Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied`. Cause and monthly cost remain unknown. The daily trial ended, `HISTORY` is unbound and the old database was retained. Agent inbox was dropped.
 

@@ -26,8 +26,8 @@ type KeyMap = Map<string, CryptoKey>;
 const origin = 'https://infra.hypercoding.dev';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const algorithm = { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' };
-// Dashboard reads only. The 730h candidate comes from Cloudflare's Access
-// application provider. Confirm the current preset before release (PRIVATE_DASHBOARD.md).
+// Dashboard reads only. The Access application's 1 month preset was verified
+// as session_duration = 730h on 2026-12-20 (PRIVATE_DASHBOARD.md).
 // Bound the signed exp - iat exactly, without extending the issuer's expiry.
 export const MAX_ACCESS_LIFETIME_SECONDS=730*60*60;
 // Sensitive actions (future writes such as M3 dispatch or deploy) additionally

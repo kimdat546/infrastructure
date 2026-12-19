@@ -47,7 +47,7 @@ async function status(token:string) {
 }
 
 // Keep the expected boundary independent of the implementation.
-const month=2_628_000; // 730h candidate, pending confirmation of the app setting
+const month=2_628_000; // Dashboard Access session_duration verified as 730h on 2026-12-20
 test('Dashboard read lifetime and sensitive-action freshness are separate limits',()=>{
   assert.equal(MAX_ACCESS_LIFETIME_SECONDS,month);
   assert.equal(FRESH_AUTH_MAX_AGE_SECONDS,300);
