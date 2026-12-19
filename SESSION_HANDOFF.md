@@ -4,6 +4,7 @@
 ## Branches and PRs (observed via gh, 2026-12-19)
 - [PR #3](https://github.com/kimdat546/infrastructure/pull/3) `review/m2-synthetic-bridge` → `main`: M1–M6 offline evidence; head `1299c4b` before PR #4.
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
+- `access/github-idp` → `ci/pr-checks`: operator Access check accepts OTP and/or GitHub IdPs; runbook owner steps for GitHub + passkey login. No Cloudflare change. Move the operator pin past `8fb20c6` before the owner ticks GitHub on the app.
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Operating policy
