@@ -1,6 +1,6 @@
 # Worker releases: `infra release` (M5)
 
-**2026-12-20 ICT** · [Dashboard production](PRIVATE_DASHBOARD.md#current-deployment) passed M5 plan, apply and verify on `aed36c89e571`. Version `68b9b121` replaced `6266af44` at 100%.
+**2026-12-20 ICT** · [Dashboard production](PRIVATE_DASHBOARD.md#current-deployment) passed M5 plan, apply and verify on `4fcf1bd88d26`. Version `7d789e10` replaced `68b9b121` at 100%.
 
 The tool runs these steps in order. Pin the commit, build reproducibly, record the SHA-256 of each module, check the account, Worker, runtime and bindings, upload a version that inherits every binding, deploy it at 100%, then run real post-checks. If the post-checks fail, the tool rolls back automatically to the previous version, which it verified at plan time.
 
