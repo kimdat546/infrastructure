@@ -30,7 +30,7 @@ Agent audit and automatic updates precede permanent installation. [Pilot accepta
 | M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
-| M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass |
+| M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
 
 M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See [Rust migration](runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
 
@@ -285,6 +285,24 @@ isolated staging. Any new credentials, access/resource changes or spending
 are separate decisions. See the [remaining acceptance
 gates](runbooks/M5_RELEASE_EVIDENCE.md#remaining-acceptance-not-authorization).
 M2/M3/M4 live gates, the ops branch and the seven-day trial are unchanged.
+
+## M6 acceptance checklist
+
+**2026-12-19 ICT · First offline slice only.** The
+[placement fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares evidence for
+one preselected synthetic proposal and target. It does not choose a host
+or permit execution.
+
+- [x] **Reviewable evidence rules, offline.** Scope/time, measured memory
+  and scratch headroom, a full-window zero-cash bound and credit evidence,
+  separate protected-service impact and bounded recovery all have explicit
+  hold outcomes. Direct Rust core cases passed; the fixture CLI/process
+  checks still need a prepared offline cache.
+- [ ] **Measured optimization and recovery.** Require owner-scoped genuine
+  workload and capacity evidence, fresh eligible cost/credit constraints,
+  protected-service safety and independently reviewed failure/restore
+  evidence. Approve any pilot, live change or periodic review separately.
+  No Docker/MCP, real placement, spending or schedule is enabled.
 
 ## Frontend acceptance
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.

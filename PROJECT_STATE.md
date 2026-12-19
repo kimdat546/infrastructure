@@ -93,6 +93,15 @@ verify real health or provider provenance, or grant production authority.
 The [M5 checklist](ROADMAP.md#m5-acceptance-checklist) leaves staging,
 recovery and production open and separately gated. Automation is disabled.
 
+## M6 · offline placement evidence
+
+One [synthetic fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) compares scoped
+capacity after reserves, whole-window cash and credit evidence, protected
+service impact, and rollback/stateful recovery. Core unit and parity checks
+(69 and 3) and formatting passed. The new CLI/process checks still need a
+prepared offline Cargo cache. No real capacity, rates, credits or recovery
+are verified and no placement is recommended or performed.
+
 ## ThinkPad pilot · Cloudflare live · 2026-12-18 ICT
 [Source b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) and [runbook](runbooks/THINKPAD_PILOT.md). Owner approved the dedicated D1, exact telemetry hostname, receiver and dashboard release. Both Workers serve 100% of their respective traffic. All four retrieved module hashes matched. Seven intake checks and sixteen owner-gate redirects passed. Both tables remained empty. No device key, release offer, host install, scheduled sender, paid upgrade, ACL or apex/wildcard change. Workers and D1 aggregate estimates had headroom at preflight. Actual invoiced spend unknown.
 Next, verify an ordinary-user sample on ThinkPad. Keep all credentials outside Git. Require host approval before system installation and timer activation. Register only the public device key, verify a single receipt in Machines and Activity, then review retention and traffic limits before scheduling. No AI caller attribution or remote execution.

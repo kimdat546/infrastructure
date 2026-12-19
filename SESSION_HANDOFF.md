@@ -39,6 +39,19 @@ authority require a separate decision after staging and recovery acceptance.
 M2's staging exception is not applicable to M5. No enablement, provider
 action or change to M2/M3/M4 gates, the ops branch or the trial occurred.
 
+## M6 · first offline placement evidence
+
+The [placement fixture](runbooks/M6_PLACEMENT_EVIDENCE.md) checks one
+already specified synthetic target without choosing a host. It holds on
+missing or wrong-scope evidence, insufficient headroom, uncertain cost,
+protected-service impact or insufficient recovery proof. Direct Rust
+1.100.1 checks passed (69 unit including 5 M6, and 3 parity) and workspace
+formatting passed. The new Cargo CLI/process tests could not start on this
+host's locked offline cache (missing `ring`); run the runbook commands on
+the prepared Mac. Actual placement, restore verification, spend and
+periodic reviews remain gated. No M2–M5 live gates, ops branch or seven-day
+trial changes.
+
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 
 The owner reports the Billing read-once patch applied cleanly on PR #3.
