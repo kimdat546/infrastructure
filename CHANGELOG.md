@@ -681,3 +681,10 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 
 - M5 released `4fcf1bd88d26` (#32) as [Dashboard version 13](runbooks/PRIVATE_DASHBOARD.md#current-deployment) at 100%. Verification passed at 01:31:04 ICT. Only the UI module changed. All seven bindings were inherited.
 - Ardia showed the provider reading and audit together on internal navigation, Refresh and direct load without a separate Activity request. Overview, Machines, machine history, FinOps and all 20 anonymous Access checks passed.
+
+## 2026-12-20 — M3 bounded core tests and recovery
+
+- Based on `8fe968b` after #33 and #34. GitHub confirmed [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50525773464), six terminal probe runs and 0 billable ms on the earlier [main probe](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). The live GET-only check stopped before dispatch on main workflow and policy drift, public logs and absent local state. No Billing retry, account change, deployment or new M3 run.
+- `a721221` sets the CLI crate's minimum Rust to 1.89 for crash-released OS locks. `8e295f0` pins a fixed infra-core test in the existing manual workflow, enforces main CI and policy evidence, and binds private journal reservations, cancellation and reconciliation to provider receipts. [Runbook](runbooks/M3_JOBS.md).
+- **Failures corrected.** The higher crate minimum exposed Clippy warnings. The CI test double initially failed to compile, then a broad mock fault also changed preflight CI. Scoped it to the intended run. Local Bash accepted a case-changed ref with implicit error handling. Explicit exits and a regression test now reject it.
+- **Passed locally.** Formatting, locked workspace Clippy with warnings denied, 167 Rust tests including 35 job tests, inventory validation and release Wasm build. Parsed workflow YAML, checked Bash syntax and ShellCheck, exercised eight request cases and verified the four source hashes and six core unit tests offline from `8fe968b`. GitHub mutations and recovery used simulated HTTP. Private log audience and same-job live lifecycle remain open.

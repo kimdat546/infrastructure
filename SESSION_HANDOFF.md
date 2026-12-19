@@ -6,6 +6,10 @@
 
 Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The [M3 probe](runbooks/M3_JOBS.md) is restricted to main. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
 
+## M3 · review only
+
+2026-12-20 ICT · Based on `8fe968b` (#33 and #34). [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) and the previous [probe](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) were checked via GitHub. [Core test and receipt recovery](runbooks/M3_JOBS.md) passed offline at `8e295f0`. GET-only preflight correctly blocked. No new M3 dispatch. After owner integration check the exact main CI and run `infra job check m3-core-test --ref main`. Public Actions logs still prevent launch. Keep visibility and Billing unchanged. Preserve any prior journal.
+
 ## ThinkPad (M4)
 
 [Build 2 verified](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) on 2026-12-20 ICT from `33238be`. Journal and D1 confirmed installation and acceptance. The timer is active, bootstrap 0 is retained and build 1 stays quarantined. Keep `high=2`. Review the current offer before 2026-12-27 00:12:55 ICT. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out.

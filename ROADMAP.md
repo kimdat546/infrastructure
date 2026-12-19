@@ -31,7 +31,7 @@ Mac, ThinkPad and one VPS are reporting. Verify [ThinkPad update and recovery](r
 |---|---|---|---|
 | M1 | Read-only dashboard and migration foundation | Accepted offline | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Live verified for deployment and denial tests | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
-| M3 | Development orchestration | Live verified for main-only probe | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
+| M3 | Development orchestration | Earlier probe verified live. Core tests and recovery verified offline | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Live verified for three senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Live verified on staging, production use owner-reported | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Tested offline classifier and live verified snapshot | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
@@ -85,7 +85,7 @@ M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked l
 The seven-day trial has been retired. Do not rerun or backfill it.
 
 ## M3 acceptance checklist
-[Main-only dispatch](runbooks/M3_JOBS.md) succeeded in run 50477245900 (#23). Earlier run 50472288987 demonstrated deadline cancellation (#20).
+[Runbook and limits](runbooks/M3_JOBS.md) · GitHub checked 2026-12-20 ICT. [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main with the earlier probe. [50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) demonstrated cancellation before main-only cutover. The new fixed `m3-core-test` has no hosted dispatch evidence.
 
 - [x] **Real identity, provenance and authorization.** Independently verify
   the owner, account, repository, allowed ref, exact source commit and
@@ -93,7 +93,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
   inputs, least-privilege access and fail-closed denial of untrusted or
   mismatched inputs. Caller-supplied assertions and fixture results are not
   verified observations.
-  *Met for `m3-probe` (2026-12-19):* credential account = repository owner, repo identity and visibility via API, branch → commit, workflow digest at that commit, run `head_sha`/branch/event/path/attempt 1, expected job set, allowlisted refs/inputs refused otherwise, `permissions: {}`, no secrets.
+  *Met for the earlier `m3-probe` only (2026-12-19).* credential account = repository owner, repo identity and visibility via API, branch → commit, workflow digest at that commit, run `head_sha`/branch/event/path/attempt 1, expected job set, allowlisted refs/inputs refused otherwise, `permissions: {}`, no secrets.
 - [ ] **Current quota, enforceable cost and durable ownership.** Verify
   account-specific included runner allowance and enforceable protection from
   paid overage for the exact workload and time window. Unknown or stale
@@ -103,7 +103,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
   and attempts in the ownership check. Loss of a receipt or lease must not
   cause another dispatch, automatic re-arming, adoption by name or release
   of an unresolved reservation.
-  *Partly met (2026-12-19):* public repo plus standard runner, with GitHub `/timing` billable 0 ms recorded per run. Durable intent before dispatch, lock file, ambiguous → `unresolved` with no retry, explicit operator abandon only, and a refusal while any run of the workflow is active. *Open:* the journal is single-host (loss of `.local/m3-journal` is not detected), and adoption matches the random correlation id in `run-name`.
+  *Tested offline, 2026-12-20.* Exact main CI and policy checks, public standard compute eligibility, separate REST capacity, one local reservation across tasks, missing-record detection and receipt-only ownership. No automatic reset after interruption. *Open.* Monthly allowance remains unknown. Only the reviewed public runner class is independent of that pool. A single host cannot fence other checkouts or recover total state loss.
 - [ ] **Bounded job lifecycle, evidence and recovery.** Demonstrate authorized
   dispatch, bounded runtime, terminal result, scoped cancellation/timeout and
   recovery for the same reviewed job. Verify failed and ambiguous outcomes
@@ -114,7 +114,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
   do not change repository visibility to make the check pass. Production
   or dispatcher credentials must not reach the build runner. One successful
   build alone cannot close these gates.
-  *Partly met (2026-12-19):* dispatch, bounded runtime, terminal result, own-run cancel on deadline were demonstrated live. `status`/`abandon` recovery and failed/ambiguous outcomes (visible, never retried) are covered by simulated-HTTP tests only. *Open:* logs are public because the repository is public (visibility must not be changed). No artifacts are used.
+  *Tested offline, 2026-12-20.* Fixed unit tests, restart, failed and lost submissions, timeout, cancel intent, attempt drift and final job, artifact and timing verification. *Open.* GitHub exposes runner logs to public readers. The CLI blocks before dispatch. Preserve visibility. Verify a private bounded audience and the full lifecycle on the same approved job before acceptance.
 
 ## M4 acceptance checklist
 
