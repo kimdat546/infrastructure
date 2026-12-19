@@ -62,7 +62,7 @@ try {
   }
   response='ok';
   for (const bad of [issue({email:'wrong@example.test'}),issue({aud:['b'.repeat(64)]}),issue({iss:'https://other.test'}),
-    issue({exp:now-1}),issue({nbf:now+120}),issue({exp:now+3600}),issue({type:'org'}),issue({common_name:'service'}),
+    issue({exp:now-1}),issue({nbf:now+120}),issue({exp:now+604801}),issue({type:'org'}),issue({common_name:'service'}),
     issue({},{alg:'none'}),issue({},{kid:'other'}),issue({},{jku:'https://other.test'}),token+','+token,token.slice(0,-2)+(token.endsWith('AA')?'BA':'AA')]) {
     assert.equal((await send('/',bad)).status,401);
   }
@@ -72,6 +72,7 @@ try {
   const session=await send('/api/v1/session');
   assert.equal(session.status,200);
   assert.equal((await session.json()).read_only,true);
+  assert.equal((await send('/api/v1/session',issue({exp:now+604800}))).status,200,'7-day Access session accepted');
   const db=await mf.getD1Database('HISTORY');
   const machines=await mf.getD1Database('MACHINES');
   await machines.prepare(readFileSync('apps/telemetry/schema.sql','utf8')).run();

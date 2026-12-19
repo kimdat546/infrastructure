@@ -129,7 +129,7 @@ Status (2026-12-19): proposed. The owner is adding GitHub as a login method and 
 
 The operator check in `apps/edge/sync/operator.ts` accepts an app whose `allowed_idps` is a non-empty, duplicate-free list of existing identity providers of type `onetimepin` or `github`. It fails closed on any other type, an id that is missing or ambiguous, and an empty list (which Cloudflare treats as "all IdPs"). The owner-email allow policy check is unchanged. The reviewed operator revision pinned above predates this check and fails closed when GitHub is ticked on the app. Move that pin to the reviewed commit that contains the new check before ticking GitHub, or expect the refresh to stop until then. Stopping is safe: it writes nothing.
 
-The Worker does not depend on the IdP. It verifies the Access application JWT signature, `aud`, `iss`, owner `email`, `type`, `sub` and timestamps with a 900-second maximum lifetime. These claims are the same for OTP and GitHub logins, so the Worker needs no change and no redeploy.
+The Worker does not depend on the IdP. It verifies the Access application JWT signature, `aud`, `iss`, owner `email`, `type`, `sub` and timestamps with a maximum lifetime of 7 days (`MAX_ACCESS_LIFETIME_SECONDS`, see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes)). These claims are the same for OTP and GitHub logins, so the Worker needs no change and no redeploy.
 
 Owner steps:
 
@@ -142,6 +142,25 @@ Owner steps:
 7. **Later, optionally remove OTP.** Untick one-time PIN on the app once GitHub logins have worked reliably. The check accepts GitHub as the only IdP. Keep a recovery route in mind: losing the GitHub account or passkey then locks out the dashboard until the owner restores OTP in the Zero Trust dashboard. Do not delete the account-level OTP provider while other Access apps use it.
 
 Rollback: untick GitHub on the app. OTP keeps working. No Worker, DNS or D1 change is involved.
+
+## Access session length: 7 days with fresh re-auth for writes
+
+Status (2026-12-19): source only on branch `feat/access-session-7d`. Nothing deployed and no Cloudflare change made. Owner decision: the dashboard Access session becomes 7 days so that the dashboard works as an installed phone PWA. With 15-minute sessions the PWA is unusable. As in zptah, the session is long but sensitive actions require a fresh sign-in.
+
+- **Read routes.** `apps/edge/worker-http.ts` accepts an Access application assertion with `exp - iat` up to `MAX_ACCESS_LIFETIME_SECONDS` = 604800 (7 days). Previously the limit was 900 s. Signature, `iss`, `aud`, owner `email`, `type`, `sub`, `common_name`, `nbf`/`exp`/`iat` and the no-clock-skew rule are unchanged. A private read still withholds its bytes if the assertion expires while the read is pending.
+- **Billing lease.** The synthetic `github_billing_view` lease stays capped at 15 minutes, even with a 7-day session.
+- **Fresh re-auth helper.** `requireFreshAuth(grant)` returns `null` only when the verified `iat` is at most `FRESH_AUTH_MAX_AGE_SECONDS` = 300 s old. Otherwise it returns 401 `{"error":"reauth_required","reason":"access_login_older_than_max_age","max_age_seconds":300}` with `no-store`. No route uses it yet because the dashboard is read-only. Every future write route (M3 dispatch, deploy, any mutation) must call it right after `authorize` and before any side effect. On `reauth_required` the UI must not retry with `fetch`. It must do a full-page navigation through Access so the owner signs in again: first the same-origin `/cdn-cgi/access/logout`, then the original page, which Access redirects to login. After that the owner repeats the action within 5 minutes.
+- **Caveat (unknown, verify live before the first write route).** A fresh `iat` proves that Access issued a new application token. It does not prove that the IdP prompted again. If the account-wide Access session is still valid, Access may issue a new application token silently. Before relying on step-up for a write route, check on the live app that logout + login really asks for OTP/GitHub, or shorten the global session.
+- **Unchanged.** The MCP Worker and `mcp_auth.rs` keep the 15-minute assertion limit (see [MCP multi-client](MCP_MULTI_CLIENT.md)). The native `infra-api` origin uses that verifier too.
+
+Owner steps (order matters):
+
+1. **[agent, done in source]** The PR with the 7-day Worker passes CI.
+2. **[chờ chủ]** Merge it and deploy that Worker version through the normal release steps. Verify that the active version at 100% matches the reviewed digests and that sign-in still works with the current 15-minute session.
+3. **[chờ chủ] Only after step 2:** in Zero Trust → Access → Applications → `infra.hypercoding.dev` → Session Duration, choose **7 days** (`168h`) and save. Leave policy, IdPs, cookies and destinations unchanged. Do not do this before the deploy: the old Worker rejects any assertion living longer than 900 s, which locks the owner out of the dashboard (every request returns 401).
+4. **[chờ chủ] Verify.** Sign in again in a private window and load Overview and the PWA. The operator check (`apps/edge/sync/operator.ts`) now accepts `session_duration` `15m` or `168h` and nothing else. The pinned operator revision only accepts `15m`, so move that pin to a reviewed commit containing this change before step 3, or expect the refresh to stop safely (it writes nothing). Then confirm with a read-only run (no `trial`).
+
+Rollback: set Session Duration back to 15 minutes first. The new Worker accepts both values. Only then roll back the Worker, if needed. Rolling back the Worker while 7-day sessions are live returns 401 until the session is shortened again.
 
 ## Install as an app (PWA)
 
@@ -167,7 +186,7 @@ Status (2026-12-19): source only, on branch `feat/dashboard-pwa`. Nothing is dep
 - The manifest is linked with `crossorigin="use-credentials"`, so the browser sends the `CF_Authorization` cookie and Access lets it through like any page request. The worker script, its update checks and the icons are same-origin requests that carry the cookie by default.
 - **Fallback owner step, only if a browser still fails to load the manifest or icons, or to register the worker behind Access** (symptoms: no install prompt, or *Manifest: Line: 1, column: 1, Syntax error* because the Access login HTML was returned). In Zero Trust → Access → Applications, add a separate self-hosted application, or a policy with action **Bypass**, whose destinations are only `infra.hypercoding.dev/manifest.webmanifest`, `infra.hypercoding.dev/service-worker.js` and `infra.hypercoding.dev/icons/*`. These files contain no data.
   - Keep the main app, its owner-email Allow policy and every other path unchanged. Never bypass `/`, `/_app/*` or `/api/*`.
-  - Bypassed requests carry no Access JWT, so today's Worker returns 401 for them. A small, reviewed Worker change that serves exactly those public paths without the JWT would have to ship with the bypass.
+  - Bypassed requests carry no Access JWT, so the current Worker returns 401 for them. A small, reviewed Worker change that serves exactly those public paths without the JWT would have to ship with the bypass.
   - The agent makes neither change. Both are owner decisions.
 
 ### Install on a phone
@@ -176,10 +195,11 @@ Status (2026-12-19): source only, on branch `feat/dashboard-pwa`. Nothing is dep
 - **Separate login inside the app.** An installed app on iOS has its own cookie jar: the Safari sign-in does not carry over, so the first launch shows the Access login again inside the app. Android usually shares Chrome's cookies, but it can also ask again. When the session expires, the app reloads into the Access login automatically (see above).
 - Offline, the app opens the offline page (*You're offline*) and shows no evidence. *Try again* reloads once the connection is back.
 
-### Session length (owner decision, not changed)
-The current Access session lasts about 15 minutes, and the Worker rejects application tokens that live longer than 900 s (`exp − iat > 900` in `apps/edge/worker-http.ts`). In an installed app this means frequent re-logins, and with email OTP each one needs a new code, which gets tiresome.
-- Recommended: GitHub login with a passkey (see *Login methods* above). Re-login is then one tap plus Face ID / fingerprint.
-- Optional: a longer session. The Access application session duration and the Worker's 900-second limit must change together, in one reviewed change. Otherwise every token from the longer session fails with 401. A longer session also widens the window in which a stolen device or cookie works, so pick the shortest duration that is tolerable.
+### Session length in the installed app
+The owner decided on a 7-day dashboard Access session ([section above](#access-session-length-7-days-with-fresh-re-auth-for-writes), PR #12). The Worker accepts it once deployed, and Session Duration is changed only after that deploy. Until both steps are done, the session lasts about 15 minutes. In the installed app that means frequent re-logins, and with email OTP each one needs a new code.
+- Recommended in any case: GitHub login with a passkey (see *Login methods* above). Re-login is then one tap plus Face ID / fingerprint.
+- The service worker handles expiry the same way for 15-minute and 7-day sessions: Access redirect → one full-page navigation to the login inside the app.
+- `requireFreshAuth` (`401 reauth_required`) is reserved for future write routes. The service worker does not handle it today. When the first write route ships, its UI must turn that response into a full-page navigation through Access, as that section describes.
 
 ### Later: Web Push
 An installed PWA can receive Web Push notifications, including on iOS 16.4+ when the app is installed to the Home Screen. Alerts such as credit thresholds or a failed health check could use this later. That would need VAPID keys (a new secret), a subscription store and a sender, and the free-tier cost would have to be checked. It is new scope and needs separate owner approval.
@@ -198,11 +218,11 @@ An installed PWA can receive Web Push notifications, including on iOS 16.4+ when
 
 ## Trust boundaries
 
-- A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes. The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
+- A dedicated self-hosted Access application covers only the exact hostname, including the API and all assets. One allow policy uses the same single owner email as the existing Infrastructure policy. Allowed IdPs are a non-empty subset of {one-time PIN, GitHub}; see [Login methods](#login-methods-github-with-passkey-and-email-otp). Application sessions last 15 minutes today; the owner decided on 7 days (2026-12-19), applied only after the Worker that accepts it is deployed, see [Access session length](#access-session-length-7-days-with-fresh-re-auth-for-writes). The HttpOnly attribute is enabled. No bypass, wildcard, public preview or workers.dev URL is enabled for this service.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
 - Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. The only outbound network dependency in the Worker is the public Access signing-key endpoint.
 - `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `HISTORY` is the dedicated D1 binding. Never copy binding values or private rows into Git, logs or builds.
-- `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second expiry. This native process is not part of the Worker deployment.
+- `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second key expiry. It verifies assertions with the shared `mcp_auth` verifier, which keeps the MCP 15-minute lifetime cap, so this loopback origin does not accept 7-day dashboard sessions. This native process is not part of the Worker deployment.
 
 ## Reproduce locally
 

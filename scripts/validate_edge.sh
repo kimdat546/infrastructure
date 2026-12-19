@@ -28,7 +28,6 @@ tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution b
   --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/mcp/entry.ts
 node apps/mcp/bundle.ts
 node apps/mcp/test.ts
-node apps/mcp/inbox-test.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts
@@ -39,3 +38,4 @@ cargo build --locked --offline -p infra-edge --bin prepare-observation
 tsc --ignoreConfig --strict --target es2022 --module esnext --moduleResolution bundler \
   --outDir target/sync apps/edge/sync/refresh.ts apps/edge/sync/operator.ts
 node --test apps/edge/sync/refresh.test.ts apps/edge/sync/operator.test.ts
+node --test apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts

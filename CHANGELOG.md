@@ -513,10 +513,24 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - `infra-mcp-edge` + `apps/mcp/worker.ts`: two-phase Wasm call (`mcp_handle` → D1 batch → `mcp_finish`) and an optional prune batch. Migration `apps/mcp/migrations/0001_agent_inbox.sql` (not applied).
 - Tests: Rust unit/protocol/envelope tests, plus `apps/mcp/inbox-test.ts` (real TS + Wasm Worker on the real migration in SQLite shaped like D1) wired into `scripts/validate_edge.sh`. Dashboard Inbox view left as a runbook TODO. No deploy, no D1 migration applied, no Access/DNS change.
 
+## 2026-12-19 — Agent inbox removed (branch `cleanup/remove-agent-inbox`)
+- Owner decision 2026-12-19: the Dot agent inbox is dropped. This reverts the inbox commit `b671e31` (PR #8, carried to `main` by merges `3aead3c`/`6589655` and PR #9).
+- Removed: `crates/infra-finops-json/src/mcp_inbox.rs` and the six inbox tools, the `INBOX_ENABLED`/`INBOX_AGENTS` settings and the `DB` binding/two-phase `mcp_finish` path in `mcp_protocol.rs`, `infra-mcp-edge` and `apps/mcp/worker.ts`, `apps/mcp/migrations/0001_agent_inbox.sql`, `apps/mcp/inbox-test.ts` (with its node:sqlite D1 shim) and its line in `scripts/validate_edge.sh`, and the *Agent inbox* runbook section.
+- Kept unchanged: the PR #6 multi-client MCP work (OAuth/PKCE, loopback redirects, service tokens, rate limits, audit, Wasm adapter). The migration was never applied to a live D1 and nothing was deployed, so there is no live state to clean up. History stays in git at `b671e31`.
+
+## 2026-12-19 — Dashboard Access session up to 7 days, fresh re-auth helper (branch `feat/access-session-7d`)
+- Owner decision: the dashboard Access session becomes 7 days so it works as an installed phone PWA. Sensitive actions need a fresh login, as in zptah.
+- `apps/edge/worker-http.ts`: `MAX_ACCESS_LIFETIME_SECONDS` = 604800 replaces the 900 s `exp - iat` cap. Other assertion checks are unchanged. The synthetic billing lease stays capped at 15 minutes. Fixed the comment above `readInventoryV6`: the 32 KiB cap lives in readApi's JS wrapper, and bad inventory becomes 503.
+- New `requireFreshAuth(grant)` (`FRESH_AUTH_MAX_AGE_SECONDS` = 300): returns 401 `reauth_required` for future write routes. No route uses it yet.
+- `apps/edge/sync/operator.ts`: Access `session_duration` may be `15m` or `168h`.
+- MCP (`mcp_auth.rs`, also used by native `infra-api`) keeps its 15-minute cap.
+- Tests: new `apps/edge/worker-access.test.ts` (7 d accepted, 7 d + 1 s rejected, iat now-299 accepted, now-301 rejected), lease-cap case in `worker-finops.test.ts`, operator session cases, and a 7-day case in Miniflare `test.ts`. `validate_edge.sh` now also runs `worker-access` and `worker-finops`. Local Node 24: 22 + 10 node:test cases passed; full `validate_edge.sh` not run locally (no node_modules), CI is the gate.
+- Runbook: owner steps [chờ chủ] in `runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes`: deploy first, then set Session Duration to 7 days. No deploy, no Cloudflare/Access change.
+
 ## 2026-12-19 — Dashboard PWA, source only (branch `feat/dashboard-pwa`)
 - Manifest (`Infra`, standalone, scope `/`, DESIGN.md colours) linked with `crossorigin="use-credentials"` for Access. Icons 192/512, maskable, Apple touch and favicon are generated deterministically by `apps/dashboard/scripts/generate-icons.ts`; `npm run check` verifies that the committed PNGs match.
 - iOS meta tags, `viewport-fit=cover`, safe-area padding, and `theme-color` that follows light/dark and the in-app theme.
 - SvelteKit service worker: precaches only hashed build files, icons, the manifest and the static offline page, in a versioned cache that is cleaned on activate. It never caches `/api/*`, route HTML or redirects. Navigations are network-only with an offline fallback. An Access redirect on an API read triggers one rate-limited full-page reload to re-login. Updates wait for a visible *Reload* prompt.
 - Worker and `infra-api` serve the PWA files, including binary PNG assets in the Worker bundle. HTML CSP adds `worker-src`/`manifest-src 'self'`. `/service-worker.js` is `private, no-cache` with `default-src 'none'; connect-src 'self'`.
 - Tests: the Playwright `e2e/pwa.spec.ts` (6 tests) and the existing dashboard tests pass, with workers blocked by default so `page.route` mocks stay valid. Also passing on the Mac: `scripts/validate_edge.sh`, the new Rust unit test, and the workspace `cargo test`/fmt/clippy plus `inventory validate`.
-- Runbook: install steps for iPhone and Android, the separate in-app login, an optional owner-only Access bypass fallback, the session-length trade-off (900 s Worker limit + Access session) and Web Push as future scope. No deploy, no Cloudflare/Access/DNS change.
+- Runbook: install steps for iPhone and Android, the separate in-app login, an optional owner-only Access bypass fallback, how sessions behave in the app with the 7-day Access session from PR #12 and Web Push as future scope. No deploy, no Cloudflare/Access/DNS change.

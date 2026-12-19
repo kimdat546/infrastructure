@@ -2,22 +2,15 @@
 //! Access JWKS from the fixed issuer route, verifies the RS256 signature with Web
 //! Crypto and passes the verified modulus here; every header, claim, client,
 //! protocol, rate-limit and audit rule runs in `infra_finops_json::mcp_protocol`.
-//! No network, secrets or deployment. Read access requires `READ_ENABLED=true`
-//! and the agent inbox requires `INBOX_ENABLED=true`, independently; anything
-//! else answers 503. Inbox calls return fixed SQL for the host to run as one D1
-//! batch, then [`finish`] renders the rows; the host never builds SQL.
+//! No network, secrets, write tools or deployment. Read access requires
+//! `READ_ENABLED=true` explicitly; anything else answers 503.
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use infra_finops_json::mcp_auth::{JwksReply, Mode, client_identifier};
-use infra_finops_json::mcp_inbox;
 use infra_finops_json::mcp_policy::DiscoveryFailed;
-use infra_finops_json::mcp_protocol::{
-    self, Audit, FixedWindow, InboxCall, Profile, Request, Settings,
-};
+use infra_finops_json::mcp_protocol::{self, FixedWindow, Profile, Request, Settings};
 use serde_json::{Value, json};
 
 const MAX_INPUT: usize = 160 * 1024;
-/// `finish` input carries D1 rows (bounded by the inbox page and text limits).
-pub const MAX_FINISH_INPUT: usize = 2 * 1024 * 1024;
 const DEFAULT_RATE_PER_MINUTE: u32 = 60;
 
 fn adapter_error() -> Value {
@@ -59,12 +52,7 @@ pub fn limiter_from_env(env: &Value) -> FixedWindow {
 /// Handle one request envelope: `{"now","env","request":{"method","target",
 /// "headers":[[k,v]],"body"},"jwks","verified_n"}`. Returns `{"status","headers",
 /// "body","audit"}`; `audit` is for the log sink only.
-///
-/// For an inbox tool call the output also has `"inbox":{"statements":[...],
-/// "prune":[...]|null,"pending":{...}}`; the host runs `statements` as one D1
-/// batch, passes `{"pending","results"}` to [`finish`] and runs `prune` (at most
-/// once per hour per isolate, tracked in `last_prune`) as a separate batch.
-pub fn run(input: &[u8], limiter: &mut FixedWindow, last_prune: &mut u64) -> Value {
+pub fn run(input: &[u8], limiter: &mut FixedWindow) -> Value {
     if input.len() > MAX_INPUT {
         return adapter_error();
     }
@@ -84,13 +72,8 @@ pub fn run(input: &[u8], limiter: &mut FixedWindow, last_prune: &mut u64) -> Val
     if tokens.len() > 32 || !tokens.iter().all(|t| client_identifier(t)) {
         return adapter_error();
     }
-    let Some(agents) = mcp_inbox::parse_agents(s("INBOX_AGENTS")) else {
-        return adapter_error();
-    };
     let settings = Settings {
         enabled: s("READ_ENABLED") == "true",
-        inbox_enabled: s("INBOX_ENABLED") == "true",
-        inbox_agents: &agents,
         mode: Mode::Access,
         profile: Profile::Baseline,
         resource: s("RESOURCE"),
@@ -144,66 +127,8 @@ pub fn run(input: &[u8], limiter: &mut FixedWindow, last_prune: &mut u64) -> Val
         || Err(DiscoveryFailed),
         &rs256,
     );
-    let audit = resp.audit.to_json();
-    let mut out = json!({"status":resp.status,"headers":resp.headers,
-        "body":resp.body.map(|b| b.to_string()),"audit":audit});
-    if let Some(call) = resp.inbox {
-        let prune =
-            (now.saturating_sub(*last_prune) >= mcp_inbox::PRUNE_INTERVAL_SECS).then(|| {
-                *last_prune = now;
-                mcp_inbox::prune(now)
-                    .iter()
-                    .map(mcp_inbox::Stmt::to_json)
-                    .collect::<Vec<_>>()
-            });
-        out["inbox"] = json!({
-            "statements": call.statements.iter().map(mcp_inbox::Stmt::to_json).collect::<Vec<_>>(),
-            "prune": prune,
-            "pending": {"rpc_id":call.rpc_id,"tool":call.tool,"actor":call.actor,"now":call.now,"audit":out["audit"]},
-        });
-    }
-    out
-}
-
-/// Render an executed inbox call: `{"pending":<from run>,"results":[{"rows":[..]}]|null}`.
-/// `results: null` means the D1 batch failed. Returns `{"status","headers","body","audit"}`.
-pub fn finish(input: &[u8]) -> Value {
-    if input.len() > MAX_FINISH_INPUT {
-        return adapter_error();
-    }
-    let Ok(v) = serde_json::from_slice::<Value>(input) else {
-        return adapter_error();
-    };
-    let p = &v["pending"];
-    let rpc_id_ok = p["rpc_id"].is_i64() || p["rpc_id"].as_str().is_some_and(|s| s.len() <= 128);
-    let (Some(tool), Some(actor), Some(now)) = (
-        p["tool"].as_str().and_then(mcp_inbox::canonical),
-        p["actor"].as_str().filter(|a| mcp_inbox::agent_name(a)),
-        p["now"].as_u64(),
-    ) else {
-        return adapter_error();
-    };
-    if !rpc_id_ok || !p["audit"].is_object() {
-        return adapter_error();
-    }
-    let call = InboxCall {
-        rpc_id: p["rpc_id"].clone(),
-        tool,
-        actor: actor.to_owned(),
-        now,
-        statements: Vec::new(),
-    };
-    let results = match &v["results"] {
-        Value::Array(a) if a.len() <= 8 => Some(a.as_slice()),
-        Value::Null => None,
-        _ => return adapter_error(),
-    };
-    let resp = mcp_protocol::finish_inbox(&call, results, Audit::default());
-    let mut audit = p["audit"].clone();
-    audit["status"] = json!(resp.status);
-    audit["outcome"] = json!(resp.audit.outcome);
     json!({"status":resp.status,"headers":resp.headers,
-        "body":resp.body.map(|b| b.to_string()),"audit":audit})
+        "body":resp.body.map(|b| b.to_string()),"audit":resp.audit.to_json()})
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -213,7 +138,6 @@ mod ffi {
         static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
         static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
         static LIMITER: RefCell<Option<infra_finops_json::mcp_protocol::FixedWindow>> = const { RefCell::new(None) };
-        static LAST_PRUNE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     }
     /// Reserve `len` input bytes and return their address for the host to fill.
     #[unsafe(no_mangle)]
@@ -221,7 +145,7 @@ mod ffi {
         INPUT.with(|b| {
             let mut b = b.borrow_mut();
             b.clear();
-            b.resize(len.min(super::MAX_FINISH_INPUT as u32 + 1) as usize, 0);
+            b.resize(len.min(super::MAX_INPUT as u32 + 1) as usize, 0);
             b.as_mut_ptr()
         })
     }
@@ -238,21 +162,9 @@ mod ffi {
                         .unwrap_or_default();
                     super::limiter_from_env(&env)
                 });
-                let mut last = LAST_PRUNE.with(|c| c.get());
-                let out = super::run(&input, limiter, &mut last);
-                LAST_PRUNE.with(|c| c.set(last));
-                out.to_string().into_bytes()
+                super::run(&input, limiter).to_string().into_bytes()
             })
         });
-        output(out)
-    }
-    /// Render an executed inbox call (see `finish`); same output packing.
-    #[unsafe(no_mangle)]
-    pub extern "C" fn mcp_finish() -> u64 {
-        let out = INPUT.with(|i| super::finish(&i.borrow()).to_string().into_bytes());
-        output(out)
-    }
-    fn output(out: Vec<u8>) -> u64 {
         OUTPUT.with(|o| {
             let mut o = o.borrow_mut();
             *o = out;
@@ -305,11 +217,7 @@ mod tests {
     fn headless_and_user_clients_through_wasm_envelope() {
         let e = env("true");
         let mut lim = limiter_from_env(&e);
-        let r = run(
-            &envelope(&e, &token("service_ok"), true, LIST),
-            &mut lim,
-            &mut 0,
-        );
+        let r = run(&envelope(&e, &token("service_ok"), true, LIST), &mut lim);
         assert_eq!(r["status"], 200, "{r}");
         let body: Value = serde_json::from_str(r["body"].as_str().unwrap()).unwrap();
         let names: Vec<_> = body["result"]["tools"]
@@ -322,54 +230,33 @@ mod tests {
         assert_eq!(r["audit"]["client_id"], "allowed-svc.access");
         assert_eq!(r["audit"]["client_kind"], "access_service");
         // Signature not verified by the host, or verified with a different key: 401.
-        let r = run(
-            &envelope(&e, &token("user_ok"), false, LIST),
-            &mut lim,
-            &mut 0,
-        );
+        let r = run(&envelope(&e, &token("user_ok"), false, LIST), &mut lim);
         assert_eq!(r["status"], 401);
         assert_eq!(r["audit"]["client_kind"], "unauthenticated");
         let mut other = envelope(&e, &token("user_ok"), true, LIST);
         let mut v: Value = serde_json::from_slice(&other).unwrap();
         v["verified_n"] = json!("AQAB");
         other = v.to_string().into_bytes();
-        assert_eq!(run(&other, &mut lim, &mut 0)["status"], 401);
+        assert_eq!(run(&other, &mut lim)["status"], 401);
         // Wrong aud: 401 even with a verified signature.
         let r = run(
             &envelope(&e, &token("service_wrong_aud"), true, LIST),
             &mut lim,
-            &mut 0,
         );
         assert_eq!(r["status"], 401);
         // Per-client limit (2/min): the service token is now limited, the user is not.
-        let r = run(
-            &envelope(&e, &token("service_ok"), true, LIST),
-            &mut lim,
-            &mut 0,
-        );
+        let r = run(&envelope(&e, &token("service_ok"), true, LIST), &mut lim);
         assert_eq!(r["status"], 200);
-        let r = run(
-            &envelope(&e, &token("service_ok"), true, LIST),
-            &mut lim,
-            &mut 0,
-        );
+        let r = run(&envelope(&e, &token("service_ok"), true, LIST), &mut lim);
         assert_eq!(r["status"], 429);
         assert_eq!(r["audit"]["outcome"], "rate_limited");
         assert_eq!(
-            run(
-                &envelope(&e, &token("user_ok"), true, LIST),
-                &mut lim,
-                &mut 0
-            )["status"],
+            run(&envelope(&e, &token("user_ok"), true, LIST), &mut lim)["status"],
             200
         );
         // Discovery is hard-disabled in this adapter.
         let call = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"docker_discovery_summary"}}"#;
-        let r = run(
-            &envelope(&e, &token("user_ok"), true, call),
-            &mut lim,
-            &mut 0,
-        );
+        let r = run(&envelope(&e, &token("user_ok"), true, call), &mut lim);
         assert!(r["body"].as_str().unwrap().contains("discovery_disabled"));
     }
 
@@ -378,110 +265,18 @@ mod tests {
         for read in ["", "false", "TRUE", "1"] {
             let e = env(read);
             let mut lim = limiter_from_env(&e);
-            let r = run(
-                &envelope(&e, &token("service_ok"), true, LIST),
-                &mut lim,
-                &mut 0,
-            );
+            let r = run(&envelope(&e, &token("service_ok"), true, LIST), &mut lim);
             assert_eq!(r["status"], 503, "{read}");
         }
         let mut e = env("true");
         e["SERVICE_TOKENS"] = json!("*");
         let mut lim = limiter_from_env(&e);
         assert_eq!(
-            run(
-                &envelope(&e, &token("service_ok"), true, LIST),
-                &mut lim,
-                &mut 0
-            )["status"],
+            run(&envelope(&e, &token("service_ok"), true, LIST), &mut lim)["status"],
             503
         );
-        assert_eq!(run(b"not json", &mut lim, &mut 0)["status"], 503);
-        assert_eq!(
-            run(&vec![b' '; MAX_INPUT + 1], &mut lim, &mut 0)["status"],
-            503
-        );
-    }
-
-    #[test]
-    fn inbox_envelope_pending_finish_and_hourly_prune() {
-        let mut e = env("false");
-        e["INBOX_AGENTS"] = json!("claude=allowed-svc.access");
-        let create = r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"task_create","arguments":{"title":"t"}}}"#;
-        let mut lim = FixedWindow::new(100, 60, 16).unwrap();
-        let mut last = 0;
-        // INBOX_ENABLED unset / not exactly "true": 503.
-        for flag in [None, Some("1"), Some("TRUE")] {
-            if let Some(f) = flag {
-                e["INBOX_ENABLED"] = json!(f);
-            }
-            let r = run(
-                &envelope(&e, &token("service_ok"), true, create),
-                &mut lim,
-                &mut last,
-            );
-            assert_eq!(r["status"], 503);
-            assert!(r.get("inbox").is_none());
-        }
-        e["INBOX_ENABLED"] = json!("true");
-        let r = run(
-            &envelope(&e, &token("service_ok"), true, create),
-            &mut lim,
-            &mut last,
-        );
-        assert_eq!(r["status"], 200);
-        assert_eq!(r["audit"]["outcome"], "pending");
-        let inbox = &r["inbox"];
-        assert_eq!(inbox["pending"]["actor"], "claude");
-        assert_eq!(inbox["statements"][0]["params"][3], "claude");
-        assert_eq!(inbox["prune"].as_array().unwrap().len(), 2);
-        assert_eq!(last, 100000);
-        // Second call within the hour: no prune.
-        let r2 = run(
-            &envelope(&e, &token("service_ok"), true, create),
-            &mut lim,
-            &mut last,
-        );
-        assert!(r2["inbox"]["prune"].is_null());
-        let done = finish(
-            json!({"pending":inbox["pending"],"results":[{"rows":[{"id":1}]}]})
-                .to_string()
-                .as_bytes(),
-        );
-        assert_eq!(done["status"], 200);
-        assert_eq!(done["audit"]["outcome"], "ok");
-        assert_eq!(done["audit"]["client_id"], "allowed-svc.access");
-        let body: Value = serde_json::from_str(done["body"].as_str().unwrap()).unwrap();
-        assert_eq!(body["id"], 5);
-        assert!(
-            body["result"]["content"][0]["text"]
-                .as_str()
-                .unwrap()
-                .contains("\"created_by\":\"claude\"")
-        );
-        let failed = finish(
-            json!({"pending":inbox["pending"],"results":null})
-                .to_string()
-                .as_bytes(),
-        );
-        assert_eq!(failed["audit"]["outcome"], "store_error");
-        // Tampered pending state fails closed.
-        let mut bad = inbox["pending"].clone();
-        bad["actor"] = json!("Not An Agent");
-        assert_eq!(
-            finish(json!({"pending":bad,"results":[]}).to_string().as_bytes())["status"],
-            503
-        );
-        // Malformed agent mapping fails closed for the whole adapter.
-        e["INBOX_AGENTS"] = json!("claude=a,claude=b");
-        assert_eq!(
-            run(
-                &envelope(&e, &token("service_ok"), true, LIST),
-                &mut lim,
-                &mut last
-            )["status"],
-            503
-        );
+        assert_eq!(run(b"not json", &mut lim)["status"], 503);
+        assert_eq!(run(&vec![b' '; MAX_INPUT + 1], &mut lim)["status"], 503);
     }
 
     #[test]
