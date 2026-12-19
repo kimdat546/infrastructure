@@ -473,3 +473,18 @@ verified, and no real recovery or restore was performed.
 Record the remaining owner decisions in the M6 checklist and consolidate
 the M1–M6 offline handoff. Documentation only; no code, schedules, live
 approval, execution, credential, ops-branch or seven-day trial changes.
+
+## 2026-12-19 — Secret-free PR CI, billing workflow removal, automation policy (PR #4)
+- Removed `.github/workflows/billing-read-once.yml` and its inventory SHA pin so a merge cannot leave a re-runnable workflow holding `GH_BILLING_TOKEN`. Evidence of [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) (`denied`, exit 2) and the last reviewed workflow remain in git history at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/.github/workflows/billing-read-once.yml). `ops/billing-read-once` is unchanged.
+- Added `.github/workflows/ci.yml` (no secrets, `contents: read`, SHA-pinned actions): rust (fmt, clippy, tests, inventory validate, Wasm), dashboard (check, build, Playwright) and edge (`validate_edge.sh`). `inventory validate` pins `ci.yml` by SHA-256 and still rejects unknown/modified workflows. Committed the locked Miniflare 3 QA runner as `tools/edge-qa-runner`.
+- AGENTS.md: new *Chính sách tự động (owner, 2026-12-19)* replacing separate approval gates; ROADMAP gate lists relabelled as technical checklists; MEMORY.md line added.
+- Local Mac before push: `cargo fmt --check`, `cargo test --locked --workspace`, `infra inventory validate` and `scripts/validate_edge.sh` passed. Workspace clippy fails on macOS only (dead code under `cfg(linux)` in `infra-agent`); Linux CI clippy passed. First CI run failed in the dashboard job (missing generated `demo.json`); fixed by running `prepare-demo.sh` first.
+
+## 2026-12-19 — Session handoff history archived
+SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 detail, FinOps checkpoint, M2 bridge/QA/browser smoke/defensive review, M2 direct private release plan, M3 checkpoint, ThinkPad pilot, resume notes) is preserved at [`1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md). Summary of that history:
+- M4 accepted offline at `bb2d9a8` (infra-core 57/57, infra-finops-json 54/54); M5 at `75b4219` (67/67, 58/58); M6 fixture evidence at `65fd722`/`1299c4b`; M3 at `f816e69` (50/50, 52/52).
+- FinOps offline checkpoint: hotfix `616d5d6`, format-only `4f01c08`; Node 8/8, Svelte check, demo 4/4 and private 5/5 Playwright on Mac.
+- M2 bridge: synthetic in-process FinOps envelope on the owner-only dashboard route; Node 15/15; `validate_edge.sh` passed on Mac at `f1b1395` and `04e9e72` with Miniflare 3.20250718.3 / workerd 1.20250718.0.
+- M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
+- ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
+- Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.

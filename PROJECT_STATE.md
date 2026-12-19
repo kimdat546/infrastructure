@@ -1,6 +1,9 @@
 # Infrastructure — current state
 **2026-12-19 ICT.** This is a current evidence summary, not a historical transcript. [Master roadmap](ROADMAP.md) defines acceptance; [handoff](SESSION_HANDOFF.md) defines next work. Detailed prior evidence: [immutable history](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/PROJECT_STATE.md); [changelog](CHANGELOG.md).
 
+## CI and workflows · 2026-12-19 (observed via gh)
+Secret-free `.github/workflows/ci.yml` runs on PRs and pushes ([PR #4](https://github.com/kimdat546/infrastructure/pull/4)); only `ci.yml` and owner-dispatched `agent-release.yml` are allowed by `inventory validate`. `billing-read-once.yml` was removed from the tree; run 50371587506 evidence stays in git history. Policy: [AGENTS.md › Chính sách tự động](AGENTS.md#chính-sách-tự-động-owner-2026-12-19).
+
 ## M2 FinOps · offline accepted; real Billing read blocked
 
 **2026-12-19 ICT, owner-reported.** The Billing read-once patch applied
@@ -13,10 +16,8 @@ and zero-net presence. Both HTTP 401 and 403 map to that status; the specific
 status and cause are not established by the sanitized result.
 
 **Live Billing is incomplete, blocked on owner credential remediation.**
-Monthly Billing stays Unknown. Keep the ops branch unchanged; do not
-rerun, retry, inspect the secret, or touch the seven-day trial. No separate
-staging for M2; deploying or enabling a real runtime source still requires
-approval. See the [handoff](SESSION_HANDOFF.md#m2--live-billing-check-blocked-2026-12-19-ict).
+Monthly Billing stays Unknown. Keep the ops branch unchanged; the agent does not rerun, retry or inspect
+the secret. Deploys and runtime sources now follow the automation policy. See the [handoff](SESSION_HANDOFF.md#m2--live-billing-check-blocked-2026-12-19-ict).
 
 ### Local acceptance evidence
 
