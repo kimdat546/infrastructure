@@ -2,9 +2,12 @@
 **2026-12-19 ICT.** Read this first, then [AGENTS.md](AGENTS.md) (incl. *Chính sách tự động*), [ROADMAP.md](ROADMAP.md), [PROJECT_STATE.md](PROJECT_STATE.md). History: [CHANGELOG.md](CHANGELOG.md) and the [previous full handoff at `1299c4b`](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md).
 
 ## Branches and PRs (observed via gh, 2026-12-19)
-- PRs #1–#13 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13 — [chờ chủ] deploy first, then set Access Session Duration to 7 days, see [runbook](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)).
-- `cleanup/remove-redundant` → `main`: removes M3–M6 fixtures, dead code, the Docker simulation chain and stale runbooks per [docs/cleanup-candidates-2026-12-19.md](docs/cleanup-candidates-2026-12-19.md). Merge is owner-only.
+- PRs #1–#13 are merged into `main` (incl. multi-client MCP #6/#9, telemetry retention #7, agent-inbox removal #10, cleanup report #11, 7-day Access session #12, dashboard PWA #13) and #14 (cleanup). `main` = `2ba7cbe`.
+- `ops/deploy-dashboard-2ba7cbe` → `main`: docs-only record of the dashboard deploy below. Merge is owner-only.
 - Remote branches: 55 merged/one-shot branches deleted 2026-12-19 (list + tip SHAs in CHANGELOG). Kept: `main`, `ops/billing-read-once` (evidence of run 50371587506; do not delete or push), `feat/*`, `cleanup/*`, and `phase-r/docker-rust-final-check`, `phase-r/mcp-policy-1`, `phase-r/mcp-policy-2`, `phase-r/private-static-1` (superseded, owner decides).
+
+## Dashboard deploy 2ba7cbe (2026-12-19 08:50 UTC, observed via API)
+Owner said "deploy đi" (15:46 ICT) for `infra-dashboard` only. Version `f675f850-06e3-4e24-b21b-717cdd38506c` (`main` 2ba7cbe: 7-day JWT #12 + PWA #13) is at 100%. All 8 bindings were inherited and are identical. Domain, routes, workers.dev and compat settings are unchanged. Live modules are byte-identical to the local build. Unauthenticated requests got 302 to Access on 9 paths. **Rollback:** `2d835858-9374-48e7-ab57-2056dc06a099` (b796167). Digests are in [runbook](runbooks/PRIVATE_DASHBOARD.md#current-deployment). **[chờ chủ] Next:** confirm sign-in, then set Access Session Duration to **7 days** ([step 3](runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes)). Move the operator pin first, or the refresh stops safely.
 
 ## Telemetry history/retention (2026-12-19, [PR #7](https://github.com/kimdat546/infrastructure/pull/7), merged)
 Owner decision: samples 30 d, audit 90 d, auto-delete, no cron (5/5 free cron triggers used). Receiver appends `sample_history` per accepted sample and prunes ≤ hourly via `ctx.waitUntil` (≤500 rows/table/run). Read-only `/api/v1/machine-history` added; no UI yet. `validate_edge.sh` passed on Mac. **Not done:** apply `history.sql` + `retention-meta.sql` to live D1 *before* deploying the receiver (see runbooks/MACHINE_TELEMETRY.md#retention-and-history).
@@ -29,14 +32,14 @@ Owner automation policy (2026-12-19) replaces the separate approval gates: the a
 Owner-triggered [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied` for `2026-12` (exit 2; scope, SKU count, zero-net null). 401 and 403 both map to `denied`; cause unverified. Monthly Billing stays Unknown. A new read needs the owner to fix the credential (secret entry = ask first). No retry from the agent.
 
 ## Other live facts (owner-reported or historical, not re-verified this session)
-- `infra.hypercoding.dev` serves the private dashboard from [`b796167`](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) (2026-12-18).
+- `infra.hypercoding.dev` serves the private dashboard from `2ba7cbe` (version `f675f850`, 2026-12-19, observed via API).
 - Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked.
 - ThinkPad telemetry ingress and D1 live with no device keys; agent signing workflow prepared, never run.
 - MCP: multi-client code and the new `infra-mcp-dev` Worker source (`apps/mcp`, Wasm `infra-mcp-edge`) are ready offline. Deployment, Access loopback/service-token configuration and `read_enabled` all wait on the owner. Docker runtime paused.
 - MCP/Docker runtime paused. Repository is temporarily public: keep private observations and credentials out of Git.
 
 ## Next
-1. Get `cleanup/remove-redundant` CI green; owner reviews/merges into `main`.
+1. Owner: confirm dashboard sign-in, then set Access Session Duration to 7 days; review/merge `ops/deploy-dashboard-2ba7cbe`.
 2. Owner decides on the 4 kept `phase-r/*` branches (all superseded; see CHANGELOG 2026-12-19).
 3. Pick the next live step (M2 Billing, or a real M3 build), logging each action.
 
