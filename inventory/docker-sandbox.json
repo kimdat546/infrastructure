@@ -225,7 +225,8 @@
         "rate_limit": "per_client_fixed_window",
         "audit": "per_request_client_id",
         "owner_pending": ["access_loopback_redirects", "service_token_creation", "service_auth_policy", "assertion_lifetime_check", "deploy_review"],
-        "runbook": "runbooks/MCP_MULTI_CLIENT.md"
+        "runbook": "runbooks/MCP_MULTI_CLIENT.md",
+        "worker_source": "apps/mcp/entry.ts + crates/infra-mcp-edge (wasm)"
       }
     }
   },

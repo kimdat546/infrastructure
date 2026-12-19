@@ -1,7 +1,23 @@
 //! Native verification of owner-bound RS256 tokens. No issuance, discovery from claims,
 //! credential logging, or deployment. The platform must supply trusted configuration.
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+#[cfg(not(target_arch = "wasm32"))]
 use ring::signature::{RSA_PKCS1_2048_8192_SHA256, RsaPublicKeyComponents};
+
+/// RS256 (PKCS#1 v1.5, SHA-256, e=65537) verification of `signed` with the
+/// selected modulus. Native uses ring; a Workers adapter supplies the result of
+/// Web Crypto verification over the same bytes and key.
+pub type RsaVerify<'f> = &'f dyn Fn(&[u8], &[u8], &[u8]) -> bool;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ring_rs256(modulus: &[u8], signed: &[u8], sig: &[u8]) -> bool {
+    RsaPublicKeyComponents {
+        n: modulus,
+        e: &[1u8, 0, 1][..],
+    }
+    .verify(&RSA_PKCS1_2048_8192_SHA256, signed, sig)
+    .is_ok()
+}
 use serde_json::Value;
 
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
@@ -205,10 +221,22 @@ pub(crate) fn config_valid(c: &Config<'_>, now: u64) -> bool {
 }
 /// Verify the exact signed bytes; no alternate algorithms, remote JWT keys, or
 /// implicit trust in Access headers. Only the verified owner/read scope escapes.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn verify<'a>(
     authorization: Option<&str>,
     c: &Config<'a>,
     now: u64,
+) -> Result<VerifiedIdentity<'a>, Deny> {
+    verify_with(authorization, c, now, &ring_rs256)
+}
+
+/// Same checks as [`verify`] with an injected RS256 primitive. Every header,
+/// key, claim and time rule stays in this function.
+pub fn verify_with<'a>(
+    authorization: Option<&str>,
+    c: &Config<'a>,
+    now: u64,
+    rs256: RsaVerify<'_>,
 ) -> Result<VerifiedIdentity<'a>, Deny> {
     if !config_valid(c, now) {
         return Err(Deny::Configuration);
@@ -282,12 +310,9 @@ pub fn verify<'a>(
     }
     let sig = decode(s).ok_or(Deny::Parse)?;
     let signed = token.get(..h.len() + 1 + p.len()).ok_or(Deny::Parse)?;
-    RsaPublicKeyComponents {
-        n: modulus.as_slice(),
-        e: &[1u8, 0, 1][..],
+    if !rs256(&modulus, signed.as_bytes(), &sig) {
+        return Err(Deny::Signature);
     }
-    .verify(&RSA_PKCS1_2048_8192_SHA256, signed.as_bytes(), &sig)
-    .map_err(|_| Deny::Signature)?;
     let service = c.mode == Mode::Access && claim.get("common_name").is_some();
     let identity_ok = claim["iss"] == c.issuer
         && match c.mode {

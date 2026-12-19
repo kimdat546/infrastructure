@@ -286,6 +286,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-mcp-edge"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "infra-finops-json",
+ "serde_json",
+]
+
+[[package]]
 name = "infra-native"
 version = "0.1.0"
 dependencies = [

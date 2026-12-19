@@ -14,6 +14,13 @@ Status 2026-12-19: **offline code + tests only; not deployed.** The live `infra-
 
 Client id in the audit log: for OAuth it is the `client_id` claim. For a service token it is `common_name`. For an interactive Access session it is the signed `client_id` claim if Access provides one, otherwise `access-user`.
 
+## infra-mcp-dev Worker source (`apps/mcp`, `crates/infra-mcp-edge`)
+- `apps/mcp/entry.ts` is the Worker release entry, and `apps/mcp/worker.ts` is the adapter. The adapter fetches the Access JWKS from `<ISSUER>/cdn-cgi/access/certs` (5 s timeout, no redirects, 64 KiB cap, cached 5 minutes). It verifies the RS256 signature of `Cf-Access-Jwt-Assertion` with Web Crypto, then calls the Rust Wasm core (`infra-mcp-edge` → `mcp_protocol::handle_with`). It drops `cf-access-client-secret` and `cookie` before calling Rust. It writes one `mcp_audit` JSON line per request to the console.
+- Mode is Access, profile is baseline (Docker discovery hard-disabled). The per-client limiter lives in the isolate.
+- Env vars (none of them are secrets): `ISSUER`, `AUDIENCE` (Access app AUD), `OWNER`, `RESOURCE` (`https://<host>/mcp`), `READ_ENABLED` (only the exact string `true` opens reads; default closed), `SERVICE_TOKENS` (comma-separated service-token Client IDs), `RATE_LIMIT_PER_MINUTE` (default 60, max 600), `RATE_LIMIT_OVERRIDES` (`<client>=<n>,…`).
+- Build: `cargo build --release -p infra-mcp-edge --lib --target wasm32-unknown-unknown && node apps/mcp/bundle.ts` produces `target/mcp/worker.js` and `mcp.wasm`. Test: `node apps/mcp/test.ts`. Both run in CI through `scripts/validate_edge.sh`.
+- **[chờ chủ] Deploy**: not done. Replacing the live `infra-mcp-dev` (currently the historical JS build) needs your review: target, commit, env values, rollback version, cost (Workers Free).
+
 ## Connecting clients (after the owner steps and a separately reviewed deploy)
 Replace `<MCP_URL>` with the deployed resource URL (for example `https://<host>/mcp`).
 

@@ -276,6 +276,7 @@ fn assertion_shape(v: &str) -> bool {
 /// Only the configured public JWKS route may be passed to the first closure.
 /// The discovery closure may be called once, only after real signature
 /// verification, owner/read scope and both independent server-side flags.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn handle(
     s: &Settings<'_>,
     request: &Request<'_>,
@@ -284,13 +285,39 @@ pub fn handle(
     fetch_jwks: impl FnOnce(&str) -> Option<JwksReply>,
     discover: impl FnOnce() -> Result<Value, DiscoveryFailed>,
 ) -> Response {
+    handle_with(
+        s,
+        request,
+        now,
+        limiter,
+        fetch_jwks,
+        discover,
+        &mcp_auth::ring_rs256,
+    )
+}
+
+/// [`handle`] with an injected RS256 primitive for platform adapters (Workers).
+pub fn handle_with(
+    s: &Settings<'_>,
+    request: &Request<'_>,
+    now: u64,
+    limiter: &mut dyn RateLimiter,
+    fetch_jwks: impl FnOnce(&str) -> Option<JwksReply>,
+    discover: impl FnOnce() -> Result<Value, DiscoveryFailed>,
+    rs256: mcp_auth::RsaVerify<'_>,
+) -> Response {
     let mut audit = Audit {
         at: now,
         http_method: known_http(request.method),
         route: "other",
         ..Audit::default()
     };
-    let mut r = inner(s, request, now, limiter, fetch_jwks, discover, &mut audit);
+    let ports = Ports {
+        limiter,
+        rs256,
+        audit: &mut audit,
+    };
+    let mut r = inner(s, request, now, ports, fetch_jwks, discover);
     audit.status = r.status;
     audit.outcome = match r.status {
         429 => "rate_limited",
@@ -311,15 +338,25 @@ pub fn handle(
     r
 }
 
+struct Ports<'p> {
+    limiter: &'p mut dyn RateLimiter,
+    rs256: mcp_auth::RsaVerify<'p>,
+    audit: &'p mut Audit,
+}
+
 fn inner(
     s: &Settings<'_>,
     request: &Request<'_>,
     now: u64,
-    limiter: &mut dyn RateLimiter,
+    ports: Ports<'_>,
     fetch_jwks: impl FnOnce(&str) -> Option<JwksReply>,
     discover: impl FnOnce() -> Result<Value, DiscoveryFailed>,
-    audit: &mut Audit,
 ) -> Response {
+    let Ports {
+        limiter,
+        rs256,
+        audit,
+    } = ports;
     let Some(origin) = origin_of(s.resource).filter(|_| s.enabled) else {
         return problem(503, "not_configured");
     };
@@ -401,7 +438,7 @@ fn inner(
         },
         ..config
     };
-    let verified = match mcp_auth::verify(authorization, &config, now) {
+    let verified = match mcp_auth::verify_with(authorization, &config, now, rs256) {
         Ok(i) => i,
         Err(reason) => return challenge(s, origin, reason),
     };

@@ -8,6 +8,9 @@ cargo build --offline --locked -p infra-api --bin infra-api
 cargo build --offline --locked -p infra-finops-json --bin infra
 cargo build --offline --locked --release -p infra-edge --lib --target wasm32-unknown-unknown
 cargo clippy --offline --locked -p infra-edge --lib --target wasm32-unknown-unknown -- -D warnings
+# infra-mcp-dev multi-client adapter: Rust Wasm core + TypeScript Web Crypto entry (not deployed).
+cargo build --offline --locked --release -p infra-mcp-edge --lib --target wasm32-unknown-unknown
+cargo clippy --offline --locked -p infra-mcp-edge --lib --target wasm32-unknown-unknown -- -D warnings
 bash apps/dashboard/prepare-demo.sh
 (
   cd apps/dashboard
@@ -21,6 +24,10 @@ tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution b
   --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/edge/worker.ts \
   apps/edge/finops-browser-worker.ts apps/telemetry/receiver.ts
 node apps/edge/bundle.ts
+tsc --ignoreConfig --strict --module esnext --target es2022 --moduleResolution bundler \
+  --lib ES2022,DOM --noEmit apps/edge/modules.d.ts apps/mcp/entry.ts
+node apps/mcp/bundle.ts
+node apps/mcp/test.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
 node apps/telemetry/test.ts
