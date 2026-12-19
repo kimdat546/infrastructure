@@ -74,7 +74,6 @@ pub struct CloudflareApi {
 
 struct Raw {
     status: u16,
-    content_type: String,
     body: Vec<u8>,
 }
 
@@ -112,7 +111,7 @@ impl CloudflareApi {
             ])
             .args(["-K", "-", "-X", method, "-o"])
             .arg(&out)
-            .args(["-w", "%{http_code} %{content_type}"])
+            .args(["-w", "%{http_code}"])
             .args(extra)
             .arg(format!("{API}/accounts/{}{path}", self.account))
             .stdin(Stdio::piped())
@@ -139,13 +138,12 @@ impl CloudflareApi {
                 output.status.code()
             ));
         }
-        let (code, ctype) = meta.split_once(' ').unwrap_or((meta.as_str(), ""));
-        let status = code
+        let status = meta
+            .trim()
             .parse()
             .map_err(|_| "unexpected curl output".to_string())?;
         Ok(Raw {
             status,
-            content_type: ctype.to_string(),
             body: body?,
         })
     }
@@ -259,53 +257,28 @@ fn version_id(id: &str) -> Result<&str, String> {
     Ok(id)
 }
 
-/// Parse a `multipart/form-data` body into (part name, bytes).
-pub fn parse_multipart(content_type: &str, body: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let boundary = content_type
-        .split(';')
-        .map(str::trim)
-        .find_map(|p| p.strip_prefix("boundary="))
-        .map(|b| b.trim_matches('"'))
-        .filter(|b| !b.is_empty() && b.len() <= 200)
-        .ok_or("content is not multipart")?;
-    let delim = format!("--{boundary}");
-    let find = |hay: &[u8], needle: &[u8], from: usize| {
-        hay.get(from..)?
-            .windows(needle.len())
-            .position(|w| w == needle)
-            .map(|p| p + from)
-    };
-    let mut parts = vec![];
-    let mut pos = find(body, delim.as_bytes(), 0).ok_or("multipart start missing")? + delim.len();
-    loop {
-        if body.get(pos..pos + 2) == Some(b"--") {
-            return Ok(parts);
-        }
-        if body.get(pos..pos + 2) != Some(b"\r\n") {
-            return Err("malformed multipart".into());
-        }
-        pos += 2;
-        let head_end = find(body, b"\r\n\r\n", pos).ok_or("malformed multipart headers")?;
-        let head = std::str::from_utf8(&body[pos..head_end]).map_err(|_| "malformed headers")?;
-        let name = head
-            .lines()
-            .find(|l| l.to_ascii_lowercase().starts_with("content-disposition:"))
-            .and_then(|l| {
-                l.split(';')
-                    .map(str::trim)
-                    .find_map(|p| p.strip_prefix("name="))
-            })
-            .map(|n| n.trim_matches('"').to_string())
-            .ok_or("multipart part without name")?;
-        let start = head_end + 4;
-        let end =
-            find(body, format!("\r\n{delim}").as_bytes(), start).ok_or("multipart end missing")?;
-        parts.push((name, body[start..end].to_vec()));
-        if parts.len() > 32 {
-            return Err("too many parts".into());
-        }
-        pos = end + 2 + delim.len();
+/// Decode `modules[].{name, content_base64}` from a version read.
+pub fn version_modules(result: &Value) -> Result<Vec<(String, Vec<u8>)>, String> {
+    use base64::Engine;
+    let modules = result["modules"]
+        .as_array()
+        .ok_or("version has no modules")?;
+    if modules.is_empty() || modules.len() > 32 {
+        return Err("unexpected module count".into());
     }
+    modules
+        .iter()
+        .map(|m| {
+            let name = m["name"].as_str().ok_or("module without name")?;
+            let b64 = m["content_base64"]
+                .as_str()
+                .ok_or("module without content")?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .map_err(|_| "module content is not base64".to_string())?;
+            Ok((name.to_string(), bytes))
+        })
+        .collect()
 }
 
 fn bindings_of(v: &Value) -> Vec<Binding> {
@@ -387,20 +360,20 @@ impl Api for CloudflareApi {
         })
     }
 
+    /// Per-version module bytes. Do NOT use `scripts/{name}/content/v2?version=`:
+    /// observed 2026-12-19 on staging, it ignores `version` and returns the most
+    /// recently uploaded version, which made a rollback look like a digest drift.
     fn content(&mut self, script: &str, id: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+        script_path(script)?;
         let p = format!(
-            "{}/content/v2?version={}",
-            script_path(script)?,
+            "/workers/workers/{script}/versions/{}?include=modules",
             version_id(id)?
         );
-        let raw = self.call("GET", &p, &[])?;
-        if raw.status != 200 {
-            return Err(format!(
-                "Cloudflare content download failed: HTTP {}",
-                raw.status
-            ));
+        let r = self.json("GET", &p, &[], "version modules read")?;
+        if r["id"].as_str() != Some(id) {
+            return Err("version modules read returned another version".into());
         }
-        parse_multipart(&raw.content_type, &raw.body)
+        version_modules(&r)
     }
 
     fn workers_dev(&mut self, script: &str) -> Result<(bool, bool), String> {
@@ -796,17 +769,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn multipart_round_trip() {
-        let body = b"--XyZ\r\nContent-Disposition: form-data; name=\"worker.js\"; filename=\"worker.js\"\r\nContent-Type: application/javascript+module\r\n\r\nexport default {}\r\n--XyZ\r\nContent-Disposition: form-data; name=\"api.wasm\"\r\n\r\n\0asm\r\n\r\n--XyZ--\r\n";
-        let parts = parse_multipart("multipart/form-data; boundary=XyZ", body).unwrap();
-        assert_eq!(parts.len(), 2);
+    fn version_modules_decodes_each_module() {
+        let r = json!({"id":"v","modules":[
+            {"name":"worker.js","content_type":"application/javascript+module","content_base64":"ZXhwb3J0IGRlZmF1bHQge30="},
+            {"name":"api.wasm","content_type":"application/wasm","content_base64":"AGFzbQ=="}]});
+        let m = version_modules(&r).unwrap();
         assert_eq!(
-            parts[0],
+            m[0],
             ("worker.js".to_string(), b"export default {}".to_vec())
         );
-        assert_eq!(parts[1], ("api.wasm".to_string(), b"\0asm\r\n".to_vec()));
-        assert!(parse_multipart("application/json", body).is_err());
-        assert!(parse_multipart("multipart/form-data; boundary=Other", body).is_err());
+        assert_eq!(m[1], ("api.wasm".to_string(), b"\0asm".to_vec()));
+        assert!(version_modules(&json!({"modules":[]})).is_err());
+        assert!(version_modules(&json!({"modules":[{"name":"a","content_base64":"%%"}]})).is_err());
     }
 
     #[test]

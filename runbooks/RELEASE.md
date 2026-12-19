@@ -72,6 +72,7 @@ The dashboard Worker rejects every origin other than `https://infra.hypercoding.
 - **Delete the staging Worker** if it is no longer wanted. Deletion counts as data deletion, so the owner decides. At rest it has workers.dev and previews off and no route, so it serves nothing.
 
 ## Limitations
+- **Live digests per version** come from `GET /accounts/{id}/workers/workers/{script}/versions/{version}?include=modules`. Do **not** use `workers/scripts/{script}/content/v2?version=…`. It was observed on staging on 2026-12-19 to ignore `version` and return the most recently *uploaded* version. That made the first real rollback drill report a false digest drift, with exit 4 and no retry, as designed. For a fresh candidate it happens to return the right bytes, so it is not proof for a rollback target.
 
 - HTTP probes cannot tell which version answered. Propagation is covered by the settle wait (10–15 s) and the confirmation rounds. The API digest check is exact.
 - Stateful changes (D1 migrations) are out of scope. The tool releases code only and refuses binding changes. Migrations keep their own runbooks and need backup evidence.
