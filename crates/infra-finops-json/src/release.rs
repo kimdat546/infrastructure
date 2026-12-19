@@ -473,18 +473,37 @@ fn open_window(api: &mut dyn Api, target: &Target, log: &mut Vec<Value>) -> Resu
     }
 }
 
-fn close_window(api: &mut dyn Api, target: &Target, log: &mut Vec<Value>) -> Result<(), String> {
+/// Turn workers.dev off and confirm. The status read can lag the write
+/// (observed on staging 2026-12-19), so re-send and re-read a bounded number
+/// of times before reporting the window as still open.
+fn close_window(
+    api: &mut dyn Api,
+    probe: &mut dyn Probe,
+    target: &Target,
+    log: &mut Vec<Value>,
+) -> Result<(), String> {
     if target.workers_dev != WorkersDev::DuringProbes {
         return Ok(());
     }
-    api.set_workers_dev(&target.script, false)?;
-    let state = api.workers_dev(&target.script)?;
-    log.push(json!({"step":"workers_dev","enabled":state.0,"previews":state.1}));
-    if state != (false, false) {
-        return Err("workers.dev still enabled after probes".into());
+    let mut state = (true, true);
+    for attempt in 1..=CLOSE_ATTEMPTS {
+        api.set_workers_dev(&target.script, false)?;
+        state = api.workers_dev(&target.script)?;
+        if state == (false, false) {
+            log.push(
+                json!({"step":"workers_dev","enabled":false,"previews":false,"attempt":attempt}),
+            );
+            return Ok(());
+        }
+        probe.sleep(3);
     }
-    Ok(())
+    log.push(
+        json!({"step":"workers_dev","enabled":state.0,"previews":state.1,"attempt":CLOSE_ATTEMPTS}),
+    );
+    Err("workers.dev still enabled after probes".into())
 }
+
+const CLOSE_ATTEMPTS: u32 = 5;
 
 fn at_rest(api: &mut dyn Api, target: &Target) -> Result<(), String> {
     if api.workers_dev(&target.script)? != (false, false) {
@@ -596,7 +615,7 @@ pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<
             .collect();
         let base = open_window(api, t, &mut log)?;
         let checked = run_checks(probe, &base, t, &mut log);
-        close_window(api, t, &mut log)?;
+        close_window(api, probe, t, &mut log)?;
         checked.map_err(|e| {
             format!("current version failed its post-checks; not a verified rollback target: {e}")
         })?;
@@ -750,7 +769,7 @@ pub fn apply(
             }
         };
     }
-    if let Err(e) = close_window(api, t, &mut log) {
+    if let Err(e) = close_window(api, probe, t, &mut log) {
         log.push(json!({"step":"close_window","ok":false,"error":e}));
         if outcome == "released" {
             outcome = "released_window_open";
@@ -794,6 +813,11 @@ pub fn verify(
             &evidence["modules"],
             None::<Vec<Binding>>,
         ),
+        Some("restored") if evidence["command"] == "rollback" => (
+            evidence["restored"].as_str(),
+            &evidence["modules"],
+            Some(bindings_from(&evidence["bindings"])?),
+        ),
         Some("rolled_back") => (
             evidence["previous"]["version_id"].as_str(),
             &evidence["previous"]["modules"],
@@ -815,7 +839,7 @@ pub fn verify(
         bindings: bindings.as_deref(),
     };
     let r = verify_version(api, probe, &base, target, want, &mut log);
-    let closed = close_window(api, target, &mut log);
+    let closed = close_window(api, probe, target, &mut log);
     Ok(
         json!({"schema": EVIDENCE_SCHEMA, "command": "verify", "target": target.name,
         "version": id, "ok": r.is_ok() && closed.is_ok(),
@@ -873,10 +897,14 @@ pub fn rollback(
         bindings: Some(&bindings),
     };
     let r = verify_version(api, probe, &base, target, want, &mut log);
-    let closed = close_window(api, target, &mut log);
+    let closed = close_window(api, probe, target, &mut log);
     Ok(
         json!({"schema": EVIDENCE_SCHEMA, "command": "rollback", "target": target.name,
-        "superseded": superseded, "restored": prev_id, "ok": r.is_ok() && closed.is_ok(),
+        "script": target.script, "account_sha256": target.account_sha256,
+        "superseded": superseded, "restored": prev_id,
+        "outcome": if r.is_ok() && closed.is_ok() { "restored" } else { "restore_failed" },
+        "modules": modules, "bindings": bindings_json(&bindings),
+        "ok": r.is_ok() && closed.is_ok(),
         "failure": r.err().or(closed.err()), "log": log}),
     )
 }
@@ -943,6 +971,8 @@ mod tests {
         calls: Vec<String>,
         fail_deploy_of: Option<String>,
         sleeps: u64,
+        stale_wd_reads: u32,
+        lag_after_close: u32,
     }
 
     /// One shared fake world for both the API and the HTTP probes: the probe
@@ -976,12 +1006,21 @@ mod tests {
             v.map(|v| v.1.clone()).ok_or("content not found".into())
         }
         fn workers_dev(&mut self, _: &str) -> Result<(bool, bool), String> {
-            Ok(self.w().wd)
+            let mut w = self.w();
+            if w.stale_wd_reads > 0 {
+                w.stale_wd_reads -= 1;
+                return Ok((true, false));
+            }
+            Ok(w.wd)
         }
         fn set_workers_dev(&mut self, _: &str, enabled: bool) -> Result<(), String> {
             let mut w = self.w();
             w.calls.push(format!("wd:{enabled}"));
             w.wd = (enabled, false);
+            if !enabled && w.stale_wd_reads == 0 {
+                // Status reads lag the write once per close.
+                w.stale_wd_reads = std::mem::take(&mut w.lag_after_close);
+            }
             Ok(())
         }
         fn workers_dev_base(&mut self, _: &str) -> Result<String, String> {
@@ -1385,6 +1424,24 @@ mod tests {
                 "probe bodies are not stored"
             );
         }
+    }
+
+    #[test]
+    fn lagging_workers_dev_status_is_rechecked_then_reported() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let pl = run_plan(&f, &inputs(&t, &mods, None)).unwrap();
+        let ev = run_apply(&f, &inputs(&t, &mods, None), &pl).unwrap();
+        let rb = rollback(&t, ACCOUNT, &ev, false, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(rb["outcome"], "restored");
+        f.w().lag_after_close = 2;
+        let v = verify(&t, ACCOUNT, &rb, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(v["ok"], true, "{v}");
+        f.w().lag_after_close = 99;
+        let v = verify(&t, ACCOUNT, &rb, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["failure"], "workers.dev still enabled after probes");
     }
 
     #[test]

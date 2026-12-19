@@ -660,9 +660,10 @@ pub fn main(root: &Path, args: &[String]) -> ExitCode {
             );
             match outcome {
                 "rolled_back" => ExitCode::from(3),
-                "rollback_failed" | "failed_no_rollback_target" | "released_window_open" => {
-                    ExitCode::from(4)
-                }
+                "rollback_failed"
+                | "restore_failed"
+                | "failed_no_rollback_target"
+                | "released_window_open" => ExitCode::from(4),
                 "failed" => ExitCode::from(1),
                 _ => ExitCode::SUCCESS,
             }
