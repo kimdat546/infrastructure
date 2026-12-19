@@ -11,6 +11,15 @@ type KeyMap = Map<string, CryptoKey>;
 const origin = 'https://infra.hypercoding.dev';
 const decoder = new TextDecoder('utf-8', {fatal:true});
 const algorithm = { name:'RSASSA-PKCS1-v1_5', hash:'SHA-256' };
+// Owner decision 2026-12-19: the dashboard Access application session may last
+// up to 7 days so the dashboard stays usable as an installed phone PWA. Every
+// other assertion check is unchanged. The MCP Worker keeps its own 15-minute cap.
+export const MAX_ACCESS_LIFETIME_SECONDS=604_800;
+// Sensitive actions (future writes such as M3 dispatch or deploy) additionally
+// require an Access token issued no more than 5 minutes ago. See requireFreshAuth.
+export const FRESH_AUTH_MAX_AGE_SECONDS=300;
+// A billing view lease stays capped at 15 minutes, independent of session length.
+const maxBillingLeaseSeconds=900;
 export const common = {
   'cache-control':'private, no-store',
   'referrer-policy':'no-referrer',
@@ -76,7 +85,7 @@ async function loadKeys(issuer:string): Promise<KeyMap> {
   } finally { clearTimeout(timeout); }
 }
 
-type Grant = {owner:string; expiresAtUnix:number};
+export type Grant = {owner:string; issuedAtUnix:number; expiresAtUnix:number};
 
 // Authorization can expire while a private read is pending. Check again
 // before returning its bytes, including the legacy inventory-only routes.
@@ -110,9 +119,30 @@ async function authorize(request:Request,env:AccessEnv):Promise<Grant|401|503> {
     if (p.iss!==env.ISSUER || p.email!==env.OWNER || !validId(p.sub) || p.type!=='app' ||
         'common_name' in p || !Array.isArray(p.aud) || p.aud.length!==1 || p.aud[0]!==env.AUDIENCE ||
         ![p.iat,p.exp,p.nbf].every(v=>Number.isSafeInteger(v) && v>0) ||
-        p.iat>now || p.nbf>now || p.exp<=now || p.exp-p.iat>900) return 401;
-    return {owner:env.OWNER,expiresAtUnix:p.exp};
+        p.iat>now || p.nbf>now || p.exp<=now || p.exp-p.iat>MAX_ACCESS_LIFETIME_SECONDS) return 401;
+    return {owner:env.OWNER,issuedAtUnix:p.iat,expiresAtUnix:p.exp};
   } catch { return 401; }
+}
+
+/**
+ * Step-up check for sensitive actions. No route uses it yet: the dashboard is
+ * read-only. A future write route (M3 dispatch, deploy) must call it after
+ * `authorize` succeeds and before any side effect:
+ *
+ *   const stale=requireFreshAuth(auth); if (stale) return stale;
+ *
+ * It accepts only a grant whose verified Access `iat` is at most
+ * FRESH_AUTH_MAX_AGE_SECONDS old (a future `iat` is already rejected by
+ * `authorize`). Otherwise it returns 401 with `error: "reauth_required"`; the UI
+ * must turn that into a full-page navigation through Access login, not a retry.
+ */
+export function requireFreshAuth(grant:Grant,nowMs=Date.now()):Response|null {
+  const now=Math.floor(nowMs/1000);
+  if (Number.isSafeInteger(grant.issuedAtUnix) && grant.issuedAtUnix<=now &&
+      now-grant.issuedAtUnix<=FRESH_AUTH_MAX_AGE_SECONDS) return null;
+  return new Response(JSON.stringify({
+    error:'reauth_required',reason:'access_login_older_than_max_age',max_age_seconds:FRESH_AUTH_MAX_AGE_SECONDS
+  }),{status:401,headers:{...common,'content-type':'application/json'}});
 }
 
 type SyntheticBillingBinding = Readonly<{
@@ -139,8 +169,10 @@ function allowlistedSummary(s:MonthlySummary):MonthlySummary {
   };
 }
 
-// readApi already enforces the same Wasm limit. Keep the bridge bounded
-// independently while preserving the original response on missing evidence.
+// readApi's JavaScript wrapper caps the Wasm output at the same 32 KiB. Keep the
+// bridge bounded independently. Non-v6, invalid or oversized inventory throws,
+// which the handler turns into 503; only a missing binding or a not-ready
+// billing view preserves the original response (see withSyntheticBilling).
 async function readInventoryV6(response:Response):Promise<Compared> {
   if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json' ||
       Number(response.headers.get('content-length'))>maxInventoryBytes || !response.body) throw Error();
@@ -176,19 +208,21 @@ async function withSyntheticBilling(response:Response,grant:Grant,read:()=>Synth
   const binding=read();
   if (!binding || binding.owner!==grant.owner) return response;
   const inventory=await readInventoryV6(response);
+  const now=Date.now();
+  if (expiryMs<=now) return deny(401);
+  // A 7-day session must not extend the billing lease past 15 minutes.
+  const lease=Math.min(grant.expiresAtUnix,Math.floor(now/1000)+maxBillingLeaseSeconds);
   const input={
     expected_account:binding.expectedAccount,
     expected_period:binding.expectedPeriod,
-    expires_at_unix:grant.expiresAtUnix,
+    expires_at_unix:lease,
     verified_monthly_summary:binding.projection
   };
-  const now=Date.now();
-  if (expiryMs<=now) return deny(401);
   const checked=billingView(input,now);
   if (checked.state!=='ready') return response;
   const github_billing_view={
     expected_account:input.expected_account,expected_period:input.expected_period,
-    expires_at_unix:grant.expiresAtUnix,
+    expires_at_unix:lease,
     verified_monthly_summary:allowlistedSummary(checked.summary)
   };
   if (expiryMs<=Date.now()) return deny(401);

@@ -517,3 +517,12 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - Owner decision 2026-12-19: the Dot agent inbox is dropped. This reverts the inbox commit `b671e31` (PR #8, carried to `main` by merges `3aead3c`/`6589655` and PR #9).
 - Removed: `crates/infra-finops-json/src/mcp_inbox.rs` and the six inbox tools, the `INBOX_ENABLED`/`INBOX_AGENTS` settings and the `DB` binding/two-phase `mcp_finish` path in `mcp_protocol.rs`, `infra-mcp-edge` and `apps/mcp/worker.ts`, `apps/mcp/migrations/0001_agent_inbox.sql`, `apps/mcp/inbox-test.ts` (with its node:sqlite D1 shim) and its line in `scripts/validate_edge.sh`, and the *Agent inbox* runbook section.
 - Kept unchanged: the PR #6 multi-client MCP work (OAuth/PKCE, loopback redirects, service tokens, rate limits, audit, Wasm adapter). The migration was never applied to a live D1 and nothing was deployed, so there is no live state to clean up. History stays in git at `b671e31`.
+
+## 2026-12-19 — Dashboard Access session up to 7 days, fresh re-auth helper (branch `feat/access-session-7d`)
+- Owner decision: the dashboard Access session becomes 7 days so it works as an installed phone PWA. Sensitive actions need a fresh login, as in zptah.
+- `apps/edge/worker-http.ts`: `MAX_ACCESS_LIFETIME_SECONDS` = 604800 replaces the 900 s `exp - iat` cap. Other assertion checks are unchanged. The synthetic billing lease stays capped at 15 minutes. Fixed the comment above `readInventoryV6`: the 32 KiB cap lives in readApi's JS wrapper, and bad inventory becomes 503.
+- New `requireFreshAuth(grant)` (`FRESH_AUTH_MAX_AGE_SECONDS` = 300): returns 401 `reauth_required` for future write routes. No route uses it yet.
+- `apps/edge/sync/operator.ts`: Access `session_duration` may be `15m` or `168h`.
+- MCP (`mcp_auth.rs`, also used by native `infra-api`) keeps its 15-minute cap.
+- Tests: new `apps/edge/worker-access.test.ts` (7 d accepted, 7 d + 1 s rejected, iat now-299 accepted, now-301 rejected), lease-cap case in `worker-finops.test.ts`, operator session cases, and a 7-day case in Miniflare `test.ts`. `validate_edge.sh` now also runs `worker-access` and `worker-finops`. Local Node 24: 22 + 10 node:test cases passed; full `validate_edge.sh` not run locally (no node_modules), CI is the gate.
+- Runbook: owner steps [chờ chủ] in `runbooks/PRIVATE_DASHBOARD.md#access-session-length-7-days-with-fresh-re-auth-for-writes`: deploy first, then set Session Duration to 7 days. No deploy, no Cloudflare/Access change.
