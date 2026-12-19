@@ -1,15 +1,19 @@
 <script lang="ts">
   import {onMount} from 'svelte';
+  import {beforeNavigate} from '$app/navigation';
   import Machines from './Machines.svelte';
   import GithubBilling from './GithubBilling.svelte';
-  import {privateView,type BillingView} from './github-billing';
+  import {DashboardHttpError,privateView,type BillingView} from './github-billing';
   import StorageActivity from './StorageActivity.svelte';
   import DailyReference from './DailyReference.svelte';
   import TrafficHistory from './TrafficHistory.svelte';
   import MetricTable from './MetricTable.svelte';
   import {decode,type Snapshot,type Inventory,type Providers,type Measured,type Historical,type Compared} from './private-api';
   let {title}:{title:string}=$props();
-  let status=$state<'loading'|'ready'|'denied'|'error'>('loading');
+  // A cold cache waits inline for apps/edge/live.ts. Leave time for Access and transport.
+  const refreshBudget=25_000, timeoutMs=refreshBudget+5_000, retryDelay=1_000;
+  let status=$state<'loading'|'retrying'|'ready'|'denied'|'timeout'|'invalid'|'error'|'network'>('loading');
+  let pending=$derived(status==='loading'||status==='retrying');
   let snapshot=$state<Snapshot|null>(null);
   let request:AbortController|undefined;
   let billing=$state<BillingView>({state:'not_connected'});
@@ -18,30 +22,68 @@
   function checkExpiry(){
     if (billing.state==='ready' && Date.now()>=billing.expiresAt){clearEvidence();status='denied';}
   }
+  function cancel(){
+    request?.abort();
+    request=undefined;
+    clearEvidence();
+    status='loading';
+  }
   async function refresh(){
-    request?.abort();const controller=new AbortController();request=controller;
+    if(request)return;
+    const controller=new AbortController();
+    request=controller;
     status='loading';clearEvidence();
-    const timer=setTimeout(()=>controller.abort(),5000);
+    const deadline=performance.now()+timeoutMs;
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
+    const read=()=>privateView(title==='FinOps',controller.signal,decode);
     try{
-      const result=await privateView(title==='FinOps',controller.signal,decode);
+      const result=await read().catch(async error=>{
+        // With redirect:error a fetch rejection can be Access login. Retry only
+        // explicit transient responses and only if a full refresh still fits.
+        if(!(error instanceof DashboardHttpError) || !error.retryable || controller.signal.aborted ||
+            deadline-performance.now()<retryDelay+refreshBudget)throw error;
+        status='retrying';
+        await new Promise<void>(resolve=>{
+          const retry=setTimeout(resolve,retryDelay);
+          controller.signal.addEventListener('abort',()=>{clearTimeout(retry);resolve();},{once:true});
+        });
+        if(controller.signal.aborted || deadline-performance.now()<refreshBudget)throw error;
+        return read();
+      });
       if(request!==controller)return;
+      if(controller.signal.aborted || performance.now()>=deadline){status='timeout';return;}
       snapshot=result.snapshot;billing=result.billing;status='ready';
       if (billing.state==='ready') {
         expiry=setTimeout(checkExpiry,Math.max(0,billing.expiresAt-Date.now()));
         checkExpiry();
       }
     }
-    catch(e){if(request!==controller)return;status=e instanceof Error&&e.message==='Access denied'?'denied':'error';}
-    finally{clearTimeout(timer);}
+    catch(e){
+      if(request!==controller)return;
+      if(controller.signal.aborted || performance.now()>=deadline)status='timeout';
+      else if(e instanceof Error && e.message==='Access denied')status='denied';
+      else if(e instanceof DashboardHttpError)status='error';
+      else if(e instanceof TypeError)status='network';
+      else status='invalid';
+    }
+    finally{
+      clearTimeout(timer);
+      if(request===controller)request=undefined;
+    }
   }
+  beforeNavigate(({from,to,willUnload})=>{
+    if(willUnload || from?.url.pathname!==to?.url.pathname)cancel();
+  });
   onMount(()=>{
     void refresh();
     function restored(e:PageTransitionEvent){if(e.persisted)void refresh();else checkExpiry();}
     window.addEventListener('pageshow',restored);
+    window.addEventListener('pagehide',cancel);
     document.addEventListener('visibilitychange',checkExpiry);
     return ()=>{
-      const previous=request;request=undefined;previous?.abort();clearTimeout(expiry);
+      cancel();
       window.removeEventListener('pageshow',restored);
+      window.removeEventListener('pagehide',cancel);
       document.removeEventListener('visibilitychange',checkExpiry);
     };
   });
@@ -103,13 +145,20 @@
   let section=$derived(snapshot?.schema_version===1 && snapshot.sections.find(s=>s.id===title.toLowerCase()));
 </script>
 <svelte:head><title>{title} · Infrastructure</title></svelte:head>
-<div class="page-title"><div><p class="eyebrow">PRIVATE WORKSPACE</p><h1>{title}</h1><p class="muted">Read-only workspace · Jobs disabled</p></div><button onclick={refresh} disabled={status==='loading'}>Refresh evidence</button></div>
-{#if status==='loading'}
-  <div class="notice" role="status"><strong>Checking API access</strong><span>No evidence loaded.</span></div>
+<div class="page-title"><div><p class="eyebrow">PRIVATE WORKSPACE</p><h1>{title}</h1><p class="muted">Read-only workspace · Jobs disabled</p></div><button onclick={refresh} disabled={pending}>Refresh evidence</button></div>
+{#if pending}
+  <div class="notice" role="status">
+    <strong>{status==='retrying'?'Retrying once after a temporary API error':'Checking API access'}</strong>
+    <span>Waiting for provider data. A fresh snapshot can take up to {timeoutMs/1000} seconds in total.</span>
+  </div>
 {:else if status==='denied'}
   <div class="notice" role="alert"><strong>Access denied</strong><span>Reload through your authorized Cloudflare Access session. No private evidence loaded.</span></div>
-{:else if status==='error'}
-  <div class="notice" role="alert"><strong>API unavailable</strong><span>No private evidence loaded. Unknown is not zero.</span></div>
+{:else if status==='timeout'}
+  <div class="notice" role="alert"><strong>API request timed out</strong><span>No evidence loaded after {timeoutMs/1000} seconds. Try Refresh evidence.</span></div>
+{:else if status==='error'||status==='invalid'||status==='network'}
+  <div class="notice" role="alert"><strong>API unavailable</strong>
+    <span>{status==='invalid'?'Invalid API response.':status==='network'?'Check your connection and Access session.':'The API returned an error.'} No private evidence loaded.</span>
+  </div>
 {:else if snapshot && snapshot.schema_version!==1}
   {@const observed=new Date(snapshot.observed_unix*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')}
   {@const rows=inventoryRows(title,snapshot,observed)}

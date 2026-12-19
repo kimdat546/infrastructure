@@ -76,6 +76,9 @@ const mf=new Miniflare({
     if(host==='api.cloudflare.com' || host==='api.github.com'){
       providerCalls.push({url:req.url,auth:req.headers.get('authorization')});
       assert(!req.headers.has('cf-access-jwt-assertion') && !req.headers.has('cookie'));
+      // Slow but valid cold refresh: beyond the former UI timeout, inside the 8s provider limit.
+      if(providers==='ok' && host==='api.github.com' && new URL(req.url).pathname==='/user')
+        await new Promise(resolve=>setTimeout(resolve,6000));
       return provider(req,req.method==='POST'?await req.json():null);
     }
     calls++;
@@ -347,12 +350,28 @@ try {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Workerd with Chromium passed all eight routes');
+    // Only the isolated Miniflare cache. Let Overview itself trigger the inline refresh.
+    providers='ok';
+    providerCalls.length=0;
+    await cache.delete(cacheKeys.data);
+    await cache.delete(cacheKeys.lock);
+    const reads:string[]=[];
+    page.on('request',req=>{
+      if(new URL(req.url()).pathname==='/api/v1/dashboard')reads.push(req.headers().accept);
+    });
+    await page.goto(origin+'/');
+    const refresh=page.getByRole('button',{name:'Refresh evidence'});
+    await expect(refresh).toBeDisabled();
+    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible({timeout:15000});
+    assert.deepEqual(reads,[six.accept]);
+    const coldCalls=providerCalls.length;
+    assert.equal(providerCalls.filter(c=>new URL(c.url).pathname==='/user').length,1);
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
+    assert.deepEqual(reads,[six.accept,six.accept]);
+    assert.equal(providerCalls.length,coldCalls,'warm refresh avoids provider calls');
   } finally {await browser.close();}
-  // Providers recover: with the cache cleared, the next request refreshes inline from the mocked APIs.
-  providers='ok';
-  providerCalls.length=0;
-  await cache.delete(cacheKeys.data);
-  await cache.delete(cacheKeys.lock);
   const live=await send('/api/v1/dashboard',token,six);
   assert.equal(live.status,200);
   const liveText=await live.text();

@@ -1,5 +1,128 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Page} from '@playwright/test';
 const snapshot={schema_version:1,source:'unconnected',observed_at_utc:null,sections:['overview','compute','machines','projects','network','finops','activity','policies'].map(id=>({id,status:'not_connected',records:null})),policy:{incremental_cash_target_usd:0,actual_invoice_usd:null,quota_baseline_complete:false,new_jobs_allowed:false}};
+const dashboard='**/api/v1/dashboard';
+async function freezeTime(page:Page){
+  await page.clock.install({time:new Date('2026-01-01T12:00:00Z')});
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+}
+
+test('one delayed retry can recover, repeated temporary errors stop after two reads',async({page})=>{
+  await freezeTime(page);
+  const statuses=[503,200,502,504];
+  let reads=0;
+  await page.route(dashboard,r=>{
+    expect(r.request().headers().accept).toBe('application/vnd.infra.inventory.v6+json');
+    return r.fulfill({status:statuses[reads++],json:snapshot});
+  });
+  await page.goto('/');
+  const refresh=page.getByRole('button',{name:'Refresh evidence'});
+  const ready=page.getByText('Authenticated read-only API');
+  await expect(page.getByText(/Retrying once/)).toBeVisible();
+  await expect(refresh).toBeDisabled();
+  await page.clock.fastForward(999);
+  expect(reads).toBe(1);
+  await page.clock.fastForward(1);
+  await expect(ready).toBeVisible();
+  await refresh.click();
+  await expect(page.getByText(/Retrying once/)).toBeVisible();
+  await expect(ready).toHaveCount(0);
+  await page.clock.fastForward(1000);
+  await expect(page.getByRole('alert')).toContainText('The API returned an error');
+  await page.clock.fastForward(31_000);
+  expect(reads).toBe(4);
+});
+
+test('a retry shares the original deadline and a hanging request is aborted',async({page})=>{
+  await freezeTime(page);
+  let reads=0;
+  await page.route(dashboard,r=>{
+    if(++reads===1)return r.fulfill({status:503});
+    // Leave the second request pending until the UI cancels it.
+  });
+  await page.goto('/');
+  await expect(page.getByText(/Retrying once/)).toBeVisible();
+  await page.clock.fastForward(1000);
+  await expect.poll(()=>reads).toBe(2);
+  const cancelled=page.waitForEvent('requestfailed',r=>r.url().endsWith('/api/v1/dashboard'));
+  await page.clock.fastForward(28_999);
+  await expect(page.getByRole('button',{name:'Refresh evidence'})).toBeDisabled();
+  await page.clock.fastForward(1);
+  await expect(page.getByRole('alert')).toContainText('timed out');
+  await cancelled;
+  expect(reads).toBe(2);
+});
+
+test('navigation during backoff cancels the old retry and pagehide purges restored evidence',async({page})=>{
+  await freezeTime(page);
+  let reads=0;
+  await page.route(dashboard,r=>r.fulfill({status:[503,200,403][reads++],json:snapshot}));
+  await page.goto('/');
+  await expect(page.getByText(/Retrying once/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('link',{name:'Projects'}).click();
+  // SvelteKit yields a frame before link navigation. Stay inside the retry delay.
+  await page.clock.runFor(120);
+  const ready=page.getByText('Authenticated read-only API');
+  await expect(ready).toBeVisible();
+  await page.clock.fastForward(31_000);
+  expect(reads).toBe(2);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  await expect(ready).toHaveCount(0);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(ready).toHaveCount(0);
+  expect(reads).toBe(3);
+});
+
+test('a pending read is not duplicated and a late 503 leaves no room for a retry',async({page})=>{
+  await freezeTime(page);
+  let reads=0;
+  const gate=Promise.withResolvers<void>();
+  await page.route(dashboard,async r=>{
+    reads++;
+    await gate.promise;
+    await r.fulfill({status:503});
+  });
+  await page.goto('/');
+  await expect.poll(()=>reads).toBe(1);
+  await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await page.clock.fastForward(25_000);
+  await expect(page.getByText(/Waiting for provider data/)).toBeVisible();
+  gate.resolve();
+  await expect(page.getByRole('alert')).toContainText('The API returned an error');
+  expect(reads).toBe(1);
+});
+
+test('denials, redirects, ambiguous network failures, invalid data and Retry-After never retry',async({page})=>{
+  await freezeTime(page);
+  let reads=0,logins=0;
+  await page.route('**/login',r=>{logins++;return r.fulfill({body:'login'});});
+  await page.route(dashboard,r=>{
+    switch(++reads){
+      case 1:return r.fulfill({json:snapshot});
+      case 2:return r.fulfill({status:401});
+      case 3:return r.fulfill({status:403});
+      case 4:return r.fulfill({status:302,headers:{location:'/login'}});
+      case 5:return r.abort('failed');
+      case 6:return r.fulfill({json:{schema_version:6}});
+      case 7:return r.fulfill({status:503,headers:{'retry-after':'120'}});
+      default:return r.fulfill({status:429});
+    }
+  });
+  await page.goto('/');
+  const ready=page.getByText('Authenticated read-only API');
+  await expect(ready).toBeVisible();
+  const messages=['Access denied','Access denied','Check your connection','Check your connection',
+    'Invalid API response','The API returned an error','The API returned an error'];
+  for(const [i,message] of messages.entries()){
+    await page.getByRole('button',{name:'Refresh evidence'}).click();
+    await expect(page.getByRole('alert')).toContainText(message);
+    await expect(ready).toHaveCount(0);
+    await page.clock.fastForward(31_000);
+    expect(reads).toBe(i+2);
+  }
+  expect(logins).toBe(0);
+});
+
 test('private build uses API on all routes without synthetic fallback',async({page})=>{
   await page.route('**/api/v1/dashboard',r=>r.fulfill({json:snapshot}));
   await page.goto('/');
