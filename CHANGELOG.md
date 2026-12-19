@@ -488,6 +488,7 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
 - ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
 - Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+- Access IdPs (2026-12-19, branch `access/github-idp`): operator check now accepts a non-empty subset of {onetimepin, github} existing IdPs and fails closed on other types, missing/duplicate ids and empty `allowed_idps`; owner-email policy check unchanged. Node operator tests 9/9 locally. Runbook gains owner steps for GitHub OAuth + passkey login. No Cloudflare configuration changed; no deploy. The pinned operator revision `8fb20c6` predates this and fails closed once GitHub is ticked.
 
 ## 2026-12-19 — Telemetry sample history and receiver-driven retention (branch `telemetry/history-retention`)
 - Owner decision: sample history 30 days, audit events 90 days, automatic deletion, no cron (all five free cron triggers are in use).
