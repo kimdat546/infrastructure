@@ -2,7 +2,6 @@
 # No credentials, installations, network requests, deployment or Docker operations.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# Independent Docker TSV is frozen; cargo test compares the typed estimator against it.
 command -v cargo >/dev/null || { printf '%s\n' 'RUST_CHECK=NOT_RUN_CARGO_MISSING'; exit 1; }
 command -v rustc >/dev/null
 export CARGO_NET_OFFLINE=true

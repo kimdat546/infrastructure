@@ -55,60 +55,6 @@ fn main() -> ExitCode {
         {
             ExitCode::FAILURE
         }
-    } else if args.len() == 3 && args[0] == "jobs" && args[1] == "review" && args[2] == "--fixture"
-    {
-        print_report(&infra_finops_json::job_review::fixture_report(), false)
-    } else if args.len() == 3
-        && args[0] == "jobs"
-        && args[1] == "receipts"
-        && args[2] == "--fixture"
-    {
-        match infra_finops_json::job_receipts_fixture::report() {
-            Some(report) => print_report(&report, false),
-            None => ExitCode::FAILURE,
-        }
-    } else if args.len() == 3
-        && args[0] == "jobs"
-        && args[1] == "reconcile"
-        && args[2] == "--fixture"
-    {
-        match infra_finops_json::job_receipts_fixture::reconciliation_report() {
-            Some(report) => print_report(&report, false),
-            None => ExitCode::FAILURE,
-        }
-    } else if args.len() == 3
-        && args[0] == "machines"
-        && args[1] == "health"
-        && args[2] == "--fixture"
-    {
-        print_report(&infra_finops_json::private_health_fixture::report(), false)
-    } else if args.len() == 3
-        && args[0] == "releases"
-        && args[1] == "review"
-        && args[2] == "--fixture"
-    {
-        print_report(
-            &infra_finops_json::release_evidence_fixture::report(),
-            false,
-        )
-    } else if args.len() == 3
-        && args[0] == "releases"
-        && args[1] == "postcheck"
-        && args[2] == "--fixture"
-    {
-        print_report(
-            &infra_finops_json::release_postcheck_fixture::report(),
-            false,
-        )
-    } else if args.len() == 3
-        && args[0] == "placement"
-        && args[1] == "review"
-        && args[2] == "--fixture"
-    {
-        print_report(
-            &infra_finops_json::placement_evidence_fixture::report(),
-            false,
-        )
     } else if args.len() == 2 && args[0] == "inventory" && args[1] == "validate" {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         match infra_finops_json::inventory::validate_checkout(&root) {
@@ -177,23 +123,6 @@ fn main() -> ExitCode {
             "infra finops github --fixture    Print a synthetic monthly summary (offline only)"
         );
         println!("infra inventory validate    Validate local inventory and locked policies");
-        println!("infra placement review --fixture    Review synthetic evidence (offline only)");
-        println!(
-            "infra releases postcheck --fixture    Check synthetic release observations (offline only)"
-        );
-        println!(
-            "infra releases review --fixture    Check synthetic release evidence (offline only)"
-        );
-        println!(
-            "infra machines health --fixture    Print synthetic capacity and health (offline only)"
-        );
-        println!("infra jobs reconcile --fixture    Compare two synthetic receipts (offline only)");
-        println!(
-            "infra jobs receipts --fixture    Print synthetic receipt evidence (offline only)"
-        );
-        println!(
-            "infra jobs review --fixture    Print synthetic job review evidence (offline only)"
-        );
         println!(
             "infra finops github|cloudflare|collect --live    Read-only; prior approval required"
         );

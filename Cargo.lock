@@ -298,7 +298,6 @@ dependencies = [
 name = "infra-native"
 version = "0.1.0"
 dependencies = [
- "infra-core",
  "ring",
  "serde_json",
  "sha2",

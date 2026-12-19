@@ -17,23 +17,16 @@ const RELEASE_WORKFLOW_SHA256: &str =
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
 const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
-const FILES: [&str; 9] = [
+const FILES: [&str; 8] = [
     "inventory/cloud.json",
     "inventory/projects.json",
     "inventory/servers.json",
-    "inventory/docker-sandbox.json",
     "policies/costs.json",
     "policies/compute.json",
     "policies/deployment.json",
     "policies/security.json",
     "inventory/connections.json",
 ];
-
-fn number(v: &Value) -> Result<f64, &'static str> {
-    v.as_f64()
-        .filter(|n| n.is_finite() && *n >= 0.0)
-        .ok_or("invalid nonnegative amount")
-}
 
 fn integer(v: &Value) -> Result<u64, &'static str> {
     v.as_u64().ok_or("invalid count")
@@ -43,12 +36,11 @@ fn check(ok: bool, message: &'static str) -> Result<(), &'static str> {
     if ok { Ok(()) } else { Err(message) }
 }
 
-fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
+fn validate(values: &[Value; 8]) -> Result<(), &'static str> {
     let [
         cloud,
         projects,
         servers,
-        docker,
         cost,
         compute,
         deployment,
@@ -91,19 +83,6 @@ fn validate(values: &[Value; 9]) -> Result<(), &'static str> {
         unique.len() == names.len() && unique.len() as u64 == integer(&host["running_containers"])?,
         "container count mismatch",
     )?;
-    let accrued = number(&docker["accrued_compute"])?;
-    check(
-        (number(&docker["settled_balance"])? - accrued - number(&docker["available_to_spend"])?)
-            .abs()
-            < 0.011,
-        "docker balance mismatch",
-    )?;
-    let sum = docker["current_period_compute_by_size"]
-        .as_object()
-        .ok_or("invalid compute breakdown")?
-        .values()
-        .try_fold(0.0, |sum, v| Ok::<_, &'static str>(sum + number(v)?))?;
-    check((sum - accrued).abs() < 0.011, "docker compute mismatch")?;
     check(
         cost["monthly_incremental_cash_budget"].as_f64() == Some(0.0)
             && cost["allow_paid_overage"] == false
@@ -205,12 +184,11 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn fixture() -> [Value; 9] {
+    fn fixture() -> [Value; 8] {
         [
             json!({"github":{"public":1,"private":2,"accessible_repositories":3},"vercel":{"projects":1}}),
             json!({"vercel":[{}]}),
             json!({"servers":[{"id":"thinkpad-e480","container_names":["fixture"],"running_containers":1}]}),
-            json!({"settled_balance":5,"accrued_compute":1,"available_to_spend":4,"current_period_compute_by_size":{"large":1}}),
             json!({"monthly_incremental_cash_budget":0,"allow_paid_overage":false,"usage_unknown_is_zero":false}),
             json!({"docker_sandbox":{"enabled":false}}),
             json!({"enabled":false}),
@@ -225,7 +203,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_missing_counts_duplicate_names_and_balance_errors() {
+    fn rejects_missing_counts_and_duplicate_names() {
         for (index, key, value) in [
             (0, "/github/public", json!(null)),
             (0, "/github/private", json!(3)),
@@ -235,8 +213,6 @@ mod tests {
                 "/servers/0/container_names",
                 json!(["fixture", "fixture"]),
             ),
-            (3, "/available_to_spend", json!(5)),
-            (3, "/current_period_compute_by_size/large", json!(2)),
         ] {
             let mut data = fixture();
             *data[index].pointer_mut(key).unwrap() = value;
@@ -247,11 +223,11 @@ mod tests {
     #[test]
     fn safety_flags_fail_closed() {
         for (index, key) in [
-            (4, "/allow_paid_overage"),
-            (4, "/usage_unknown_is_zero"),
-            (5, "/docker_sandbox/enabled"),
-            (6, "/enabled"),
-            (7, "/public_admin_ports"),
+            (3, "/allow_paid_overage"),
+            (3, "/usage_unknown_is_zero"),
+            (4, "/docker_sandbox/enabled"),
+            (5, "/enabled"),
+            (6, "/public_admin_ports"),
         ] {
             for value in [json!(true), json!(null), json!("false")] {
                 let mut data = fixture();
@@ -260,7 +236,7 @@ mod tests {
             }
         }
         let mut data = fixture();
-        data[4]["monthly_incremental_cash_budget"] = json!(1);
+        data[3]["monthly_incremental_cash_budget"] = json!(1);
         assert!(validate(&data).is_err());
     }
 

@@ -23,6 +23,7 @@
   by this choice. No change to other staging policies or the seven-day trial.
 
 - 2026-12-19 owner automation policy (AGENTS.md › Chính sách tự động): agent tự làm code/test/push/PR/CI/deploy có rollback tự động/job trong hạn mức miễn phí rồi báo sau; chỉ hỏi trước khi tiêu tiền thật/nâng gói/vượt free tier, xóa dữ liệu, mở ra internet, nhập bí mật/kết nối tài khoản mới, merge vào main. Thay thế các 'Separate approval gates'.
+- 2026-12-19 owner cleanup decision: M3–M6 offline fixtures, the Docker R3–R5 simulation (compute/credit/lifecycle, docker_plan/credit, `inventory/docker-sandbox.json`) and the infra_native journal library are removed; Git history (`5975d01`) is the archive. M3–M6 are to be built for real, not revived from fixtures.
 
 ## Agent release signing · 2026-12-18 ICT
 Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.
