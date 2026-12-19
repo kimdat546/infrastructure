@@ -371,7 +371,7 @@ evidence; missing, stale, mismatched or ambiguous evidence blocks. The
 fixture-only CLI prints sanitized decisions and always says execution is
 disabled. This is independent of terminal receipts and does not authorize or
 send jobs, reserve quota, use provider APIs, change the seven-day trial or
-deploy anything. See [the runbook](runbooks/M3_JOB_REVIEW.md). Local diff and
+deploy anything. See [the runbook](https://github.com/kimdat546/infrastructure/blob/5975d01b2d46f9ce35b3493bb46bcb27282d4edc/runbooks/M3_JOB_REVIEW.md). Local diff and
 scope checks ran; Cargo tests, the Rust CLI and formatting remain to be
 verified with the prepared offline toolchain.
 
@@ -385,7 +385,7 @@ failure, and rejected attempts/revisions or false success without taking
 action. Core unit and parity tests passed (41/41 and 3/3, directly with
 rustc); workspace formatting passed. Locked offline Cargo CLI tests could not start because
 the cache lacks `ring`. No dependencies or workflows changed; no API, job,
-deployment or seven-day trial action. See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+deployment or seven-day trial action. See [the receipt runbook](https://github.com/kimdat546/infrastructure/blob/5975d01b2d46f9ce35b3493bb46bcb27282d4edc/runbooks/GITHUB_JOB_EVIDENCE.md).
 
 ### 2026-12-19 · M3 two-snapshot receipt comparison
 
@@ -396,7 +396,7 @@ The new fixture emits only history/current status and detail codes; no
 authority, state writes, API calls or execution. Direct Rust tests passed
 (47 core unit, including 11 receipt, and 3 parity); workspace rustfmt passed.
 The Cargo fixture and process test could not start from the offline cache
-(missing `ring`). See [the receipt runbook](runbooks/GITHUB_JOB_EVIDENCE.md).
+(missing `ring`). See [the receipt runbook](https://github.com/kimdat546/infrastructure/blob/5975d01b2d46f9ce35b3493bb46bcb27282d4edc/runbooks/GITHUB_JOB_EVIDENCE.md).
 
 ### 2026-12-19 · M3 acceptance checklist
 
@@ -419,7 +419,7 @@ identity, actual machine observation or control action. Existing receiver,
 schema, dashboard, policies and seven-day trial are unchanged. Direct Rust
 checks passed (54 core unit, including 7 new, and 3 parity); workspace rustfmt
 passed. The locked offline CLI and its process tests could not start without
-cached `ring`. See the [M4 read-only runbook](runbooks/M4_PRIVATE_READ_ONLY.md).
+cached `ring`. See the [M4 read-only runbook](https://github.com/kimdat546/infrastructure/blob/5975d01b2d46f9ce35b3493bb46bcb27282d4edc/runbooks/M4_PRIVATE_READ_ONLY.md).
 
 ### 2026-12-19 · M4 offline acceptance and M5 release evidence
 
@@ -432,7 +432,7 @@ scope and SHA-256 pins against inert bytes. It confers neither staging nor
 deployment or recovery authority. Direct Rust checks passed (59 core unit,
 including 5 M5, and 3 parity); 6 fixture hashes were independently checked
 and workspace rustfmt passed. Locked offline CLI/process checks could not
-start without cached `ring`. See [M5 release evidence](runbooks/M5_RELEASE_EVIDENCE.md).
+start without cached `ring`. See [M5 release evidence](https://github.com/kimdat546/infrastructure/blob/5975d01b2d46f9ce35b3493bb46bcb27282d4edc/runbooks/M5_RELEASE_EVIDENCE.md).
 
 ### 2026-12-19 · M5 offline post-check and reversion evidence
 
@@ -617,3 +617,15 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Failures during the live runs (recorded, not hidden): (1) on `2eae879` the drill's automatic rollback reported `rollback_failed` (exit 4), because `content/v2?version=` returns the latest upload for every version. The tool stopped as designed and the state was checked by hand (v2 active, healthy). Fixed in `b0ba659`. (2) On `ab5c140`, verify saw workers.dev still enabled right after closing (read lag), and another verify got 404 from an edge during a confirmation round. Fixed in `ab5c140` and `a1e04ae` (bounded re-check, warm-up). There was no production impact. Staging serves only a denial body.
 - Tests: `cargo fmt`, workspace `clippy -D warnings`, `cargo test --workspace`, `infra inventory validate` all passed locally (macOS). No new workflow: inventory allows only `ci.yml` and `agent-release.yml`. The optional `workflow_dispatch` and the `CLOUDFLARE_DEPLOY_TOKEN` (Account › Workers Scripts › Edit only) are [chờ chủ] in the runbook.
 - [chờ chủ]: production release with `--allow-production` (M5 item 3), owner sign-in check after it, optional CI workflow + token, and whether to delete the staging Worker (deletion = ask).
+
+## 2026-12-19 — M3 post-merge cleanup and M6 placement snapshot (branch `feat/m6-placement`)
+- `policies/jobs.json`: `m3-probe` `allowed_refs` reduced to `["main"]`. Live `infra job dispatch m3-probe --ref main` → run 50477245900 `success`, exit 0, billable 0 ms.
+- M6: read-only collection (D1 aggregates, SSH ThinkPad/azdigi, `dst` timeout, wrangler lists, Actions `/timing`) → `reports/m6/2026-12-19-placement.md` (aggregates only; provisional, ~55 min window).
+- New `infra placement query|report` (offline Rust classifier, 6 tests). ROADMAP M6: first snapshot item ticked; representative window and the three approval gates stay open.
+- No deploy, no writes to D1, no changes on any host.
+
+## 2026-12-19 — Documentation sync through PR #23
+
+- Reconciled [milestone acceptance](ROADMAP.md), [current evidence](PROJECT_STATE.md), handoff and runbooks with main at `9c3ee35`. Linked retired runbooks to their historical copies.
+- Distinguished the recorded staging drill from owner-reported production use. Signed-in reads, ThinkPad update and production retention remain unverified.
+- Offline inventory validation passed. Documentation only, no deployment or provider changes.

@@ -1,6 +1,8 @@
 # Worker releases: `infra release` (M5)
 
-The manual dashboard deploys (see [PRIVATE_DASHBOARD.md](PRIVATE_DASHBOARD.md#current-deployment)) followed the same steps every time. The release tool now runs those steps the same way each time. The steps are: pin the commit, build reproducibly, record the SHA-256 of each module, check the account, Worker, runtime and bindings, upload a version that inherits every binding, deploy it at 100%, then run real post-checks. If the post-checks fail, the tool rolls back automatically to the previous version, which it verified at plan time.
+**2026-12-19** · The owner reports production use of `infra release`. The [dashboard record](PRIVATE_DASHBOARD.md#current-deployment) identifies version `6266af44`. Git does not establish which production version the tool released.
+
+The tool runs these steps in order. Pin the commit, build reproducibly, record the SHA-256 of each module, check the account, Worker, runtime and bindings, upload a version that inherits every binding, deploy it at 100%, then run real post-checks. If the post-checks fail, the tool rolls back automatically to the previous version, which it verified at plan time.
 
 - Code: [`crates/infra-finops-json/src/release.rs`](../crates/infra-finops-json/src/release.rs) holds the decisions and the unit tests. [`release_native.rs`](../crates/infra-finops-json/src/release_native.rs) handles curl, git, the build and the evidence files.
 - Targets: [`deploy/release/targets.json`](../deploy/release/targets.json). The account is pinned by SHA-256 only. Bindings are listed by name and type only.
@@ -50,7 +52,7 @@ Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before 
 | `dashboard` | production | `infra-dashboard` | `https://infra.hypercoding.dev`: 302 to the Access login on 7 paths, plus a bogus `CF_Authorization` cookie, a bogus `Cf-Access-Jwt-Assertion` header and a POST | required D1 `MACHINES`, secret `AUDIENCE` `ISSUER` `OWNER` `STORAGE`; optional D1 `HISTORY`, secret `CF_READ_TOKEN` `GH_READ_TOKEN` |
 | `telemetry` | production | `infra-telemetry` | `https://telemetry.hypercoding.dev`: health `GET /v1/stable/thinkpad-e480` returns 200 or 204 with no-store; `/` and `GET /v1/samples` return 403; a malformed sample POST returns 400 | required D1 `MACHINES`; optional secret `VPS_KEY` `THINKPAD_KEY` `MAC_KEY` `THINKPAD_RELEASE` |
 
-The production binding lists come from the runbooks (owner snapshot, 2026-12-19). They were **not** re-read by this tool, because the production Workers were off-limits in this session. The first `plan` on a production target fails closed on any difference. Fix the list in a reviewed commit rather than editing it during a release.
+Production bindings were documented in the runbooks on 2026-12-19. Each production plan checks them against the target and fails closed on differences. Review any changes in Git before release.
 
 ### Why staging uses denial probes
 
@@ -62,11 +64,10 @@ The dashboard Worker rejects every origin other than `https://infra.hypercoding.
 
 ## Staging evidence
 
-The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps were: plan, release, drill with automatic rollback, verify, manual rollback, verify. All passed, and workers.dev was verified closed afterwards. See [PROJECT_STATE.md](../PROJECT_STATE.md#m5-release-tool--staging-run-live--2026-12-19-observed-via-api-agent-run). Staging-only behaviour: after enabling workers.dev the tool waits for 3 consecutive non-404 answers (warm-up, at most about 2 minutes). Then it runs the checks. It closes the window on every path, re-sending the close and re-reading up to 5 times.
+The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps were: plan, release, drill with automatic rollback, verify, manual rollback, verify. All passed, and workers.dev was verified closed afterwards. See [PROJECT_STATE.md](../PROJECT_STATE.md#releases). Staging-only behaviour: after enabling workers.dev the tool waits for 3 consecutive non-404 answers (warm-up, at most about 2 minutes). Then it runs the checks. It closes the window on every path, re-sending the close and re-reading up to 5 times.
 
 ## Pending owner steps [chờ chủ]
 
-- **Production release with this tool.** M5 item 3 requires separate authority for the exact target, artifacts, post-checks, stop criteria and recovery. Run `plan`/`apply --allow-production` only after the owner approves that specific release. The first production plan also verifies the production binding lists.
 - **Authenticated owner read** after a production release. The agent has no Access session and must never ask for a cookie or code. The owner opens the dashboard once.
 - **Optional GitHub Actions workflow** (`workflow_dispatch`, owner only). This needs all of the following:
   1. The owner creates the repository secret `CLOUDFLARE_DEPLOY_TOKEN`: a Cloudflare **account API token** scoped to the single infra account, with exactly **Account › Workers Scripts › Edit**. No zone, DNS, Access, D1, R2 or user permissions. Optionally add an IP filter and a TTL. The tool needs nothing else: it reads deployments, versions, content and the workers.dev subdomain, and writes versions, deployments and the script's subdomain flag, all under Workers Scripts.

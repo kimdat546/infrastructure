@@ -2,7 +2,7 @@
 
 Rust-first infrastructure management for personal development, build/test/deploy, inventory and FinOps, with a SvelteKit/TypeScript dashboard. Target USD 0 incremental cash spend; unknown never means zero.
 
-Live (owner-reported/historical, see [PROJECT_STATE.md](PROJECT_STATE.md)): [infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private dashboard from [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) behind Cloudflare Access; the telemetry receiver and D1 are live; the ThinkPad agent/updater are prepared. The MCP Worker source (`apps/mcp`) is ready offline but not deployed.
+[Current evidence](PROJECT_STATE.md) (2026-12-19) covers the [private dashboard](https://infra.hypercoding.dev) behind Access, deployed PWA and live provider reads, and signed telemetry from Mac and ThinkPad to D1. Signed-in refresh and ThinkPad automatic update remain unverified.
 
 ## Start here
 - [SESSION_HANDOFF.md](SESSION_HANDOFF.md) — exact resume point.
@@ -20,7 +20,7 @@ Live (owner-reported/historical, see [PROJECT_STATE.md](PROJECT_STATE.md)): [inf
 - `crates/infra-edge`, `crates/infra-mcp-edge`: Wasm for the dashboard and MCP Workers; `crates/infra-api`: native API; `crates/infra-native`: ThinkPad `infra-agent` and `infra-updater`.
 - `apps/`: dashboard (SvelteKit), edge/telemetry/MCP Workers (TypeScript).
 
-The M3–M6 offline fixtures were removed on 2026-12-19; those milestones are to be built for real (see ROADMAP.md).
+See [bounded jobs](runbooks/M3_JOBS.md), [Worker releases](runbooks/RELEASE.md) and the [provisional placement report](reports/m6/2026-12-19-placement.md). MCP multi-client rollout and Docker execution remain paused.
 
 ## Validation
 CI (`.github/workflows/ci.yml`, secret-free) runs Rust fmt/clippy/test, `infra inventory validate`, the Wasm build, dashboard checks and `scripts/validate_edge.sh`. Locally: `bash scripts/validate_rust_offline.sh` and `bash scripts/validate_edge.sh`. No remote shell, secret vault or automatic deployment.

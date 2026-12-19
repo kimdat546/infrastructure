@@ -3,6 +3,8 @@
 
 > **2026-12-19 · Automation policy.** Every "Separate … approval" list below (M2–M6 and linked runbooks) is superseded by [AGENTS.md › Chính sách tự động](AGENTS.md#chính-sách-tự-động-owner-2026-12-19): the agent proceeds and logs, asking first only for real spend/plan upgrade/over-free-tier use, data deletion, internet exposure, new secrets/accounts, or merges to `main`. The lists remain as technical checklists. `billing-read-once.yml` was removed from the tree (evidence of run 50371587506 stays in git history); `ci.yml` runs secret-free PR checks.
 
+[Phases](#original-phases-not-strict-sequential-dependencies) · [Milestones](#delivery-order-owners-current-product-direction) · [Open work](#chưa-làm)
+
 ## Mission
 Personal Infrastructure Control Center for the owner and AI coding agents: discover and monitor existing resources; choose safe, cost-effective compute; build, test, deploy, verify and recover projects; preserve technical context across sessions. Target USD 0 incremental cash spend, never infer actual zero from missing data. Reuse available tools first. Rust-first and TypeScript are required architecture, not substitutes for a working product.
 
@@ -12,48 +14,34 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 ## Original phases (not strict sequential dependencies)
 | ID | Outcome | Current evidence | Completion gate |
 |---|---|---|---|
-| P1 | Foundation | Implemented; repository temporarily public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
-| P2 | FinOps & inventory | Partial, single-run sync, Workers history and daily thresholds | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
-| P3 | Compute | Partial; bounded standard GitHub CI proven, other execution locked | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
-| P4 | Private machines/network | Ingress live, host recovery tested offline | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
-| P5 | Dashboard/observability | 8/8 private routes deployed behind Access with dated counts | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
-| P6 | Deployment | Dashboard published manually, general automation pending | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
-| P7 | Optimization | Policy design only | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
+| P1 | Foundation | Tested offline by inventory validation. Repository public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
+| P2 | FinOps & inventory | Live verified for local Cloudflare probe. Worker tokens and GitHub Billing unverified | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
+| P3 | Compute | Live verified for main-only M3 probe and deadline cancellation | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
+| P4 | Private machines/network | Live verified for Mac and ThinkPad telemetry v2. VPS pending | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
+| P5 | Dashboard/observability | Live verified for PWA and option A deployment. Signed-in refresh pending | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
+| P6 | Deployment | Live verified for staging rollback. Production tool use owner-reported | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
+| P7 | Optimization | Live verified for provisional M6 snapshot. Restore drill planned | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
 
 ## ThinkPad delivery priority
 
-Agent audit and automatic updates precede permanent installation. [Pilot acceptance](runbooks/THINKPAD_PILOT.md) requires a local sample, live intake, owner-only audit, one signed delivery and verified recovery on ThinkPad before considering VPS. Multi-AI management remains deferred.
+Mac and ThinkPad are reporting. Verify [ThinkPad update and recovery](runbooks/THINKPAD_PILOT.md) before expanding to VPS. Multi-AI management remains deferred.
 
 ## Delivery order (owner's current product direction)
-| Milestone | Deliverable | Exit evidence |
-|---|---|---|
-| M1 | Read-only dashboard and migration foundation | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
-| M2 | Private authenticated MVP | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
-| M3 | Development orchestration | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
-| M4 | Private machines/network | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
-| M5 | Deployment automation | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
-| M6 | Resource optimization | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
+| Milestone | Deliverable | Status | Exit evidence |
+|---|---|---|---|
+| M1 | Read-only dashboard and migration foundation | Accepted offline | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
+| M2 | Private authenticated MVP | Live verified for deployment and denial tests | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
+| M3 | Development orchestration | Live verified for main-only probe | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement; no general-purpose remote shell. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
+| M4 | Private machines/network | Live verified for both senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
+| M5 | Deployment automation | Live verified on staging, production use owner-reported | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
+| M6 | Resource optimization | Tested offline classifier and live verified snapshot | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
 
-M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested. M2 private authenticated read-only MVP is now the immediate focus; owner login confirmed, with provider refresh and FinOps work in progress. Preserve immutable history and fixtures, and keep source guard enabled. See the [historical Rust migration runbook at `5975d01`](https://github.com/kimdat546/infrastructure/blob/5975d01/runbooks/RUST_MIGRATION.md). MCP development/runtime changes and Docker execution remain paused; offline migration/retirement planning may proceed without reviving them. No new broad tooling project merely to remove a language.
+M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked legacy JS/Python; [CI 50151632442](https://github.com/kimdat546/infrastructure/actions/runs/50151632442) on daf782a3e9427074f72477bfcf976a9b7e7ef4c2. Eight synthetic UI routes tested.
 
 ## M2 acceptance checklist
 
-**2026-12-19 ICT · Offline evidence recorded; M2 is not yet accepted live.**
-The [PR #3 source](https://github.com/kimdat546/infrastructure/pull/3) at
-[1aa7c5f](https://github.com/kimdat546/infrastructure/commit/1aa7c5f75225188536d7e08c9a403ba3db741ed2)
-is the owner-accepted offline evidence baseline, not a production-ready Billing
-candidate. The owner reported Mac `validate_edge.sh` exit 0 after the defensive
-review (signed native origin and browser denial, private Playwright 5/5, eight
-default Worker routes, Rust-to-FinOps browser smoke and sync **tests** 15/15);
-runner checks and Rust formatting passed. The release entry still has no
-runtime source for GitHub monthly billing. No live Billing evidence follows.
-
-**Owner decision, 2026-12-19 ICT:** remove the separate Private staging gate
-for M2 only. The owner accepts a direct release to the existing owner-only
-dashboard after preflight and explicit approval, with immediate checks and a
-verified rollback ready. This does not change the staging policy for other
-releases or authorize a Billing read, Billing activation, or deployment.
-
+- [x] **Production deployment.** [Dashboard](runbooks/PRIVATE_DASHBOARD.md#current-deployment) version `6266af44` includes PWA, telemetry v2 reads and option A. Cloudflare and GitHub reads use `CF_READ_TOKEN` and `GH_READ_TOKEN` with a one-hour cache. Anonymous and forged requests redirected to Access.
+- [ ] **Owner verification.** Confirm a fresh snapshot, actual history coverage, no-store responses and private machine views after sign-in. Earlier login and local OAuth tests do not verify the deployed credentials.
 - [x] **Versioned contract and Rust-to-browser data path, offline.** The
   [browser smoke](https://github.com/kimdat546/infrastructure/blob/04e9e727cc3d30d125dfafa04abe11d01af88178/apps/edge/finops-browser.ts)
   takes the actual Rust CLI's synthetic monthly projection through a separate
@@ -77,13 +65,7 @@ releases or authorize a Billing read, Billing activation, or deployment.
   has not been established; wait for the owner to resolve the credential
   before reconsidering any separately approved read. Billing stays Unknown;
   do not substitute synthetic data, estimate a bill, or claim quota verified.
-- [ ] **Direct private release acceptance and recovery.** Pin and verify the
-  exact candidate and three release modules; resolve dependency/security and
-  compatibility findings and establish the known-good inventory-only Worker
-  version before approval. After an approved release, verify owner-only Access,
-  no-store, legacy v6 compatibility and evidence clearing on denial. Roll back
-  on failure. An inventory-only release does not close the real Billing gate.
-  Follow the [direct release handoff](https://github.com/kimdat546/infrastructure/blob/1299c4bf3368dbb12d47526db81ac728de37d5d2/SESSION_HANDOFF.md#m2-direct-private-release-plan-not-executed).
+- [ ] **Recovery.** Verify compatible bindings, API v6, denial and evidence clearing after recovery. Follow the [release procedure](runbooks/PRIVATE_DASHBOARD.md#deployment-acceptance-and-recovery).
 
 ### M2 technical checklist (formerly separate approval gates)
 
@@ -99,24 +81,11 @@ releases or authorize a Billing read, Billing activation, or deployment.
    spend. Preserve one summary GET, 10 seconds, 1 MiB, no retries, and
    sanitized status only. There is no authorization to activate a runtime
    Billing source, merge to the default branch or deploy.
-2. **Direct private deployment and recovery.** Obtain explicit approval for
-   the immutable candidate, artifact digests, existing private target,
-   permitted runtime source (if any), expected cost, checks and stop/rollback
-   triggers. A local smoke or successful Billing read is not approval.
-   Preserve owner-only Access, inventory v6 and the existing data stores.
-   On failed access, no-store, v6, evidence clearing or target/binding checks,
-   restore the verified inventory-only Worker Version ID and repeat checks.
-   No changes to DNS, Access, D1, other services or scheduled jobs; retain the
-   approved Wasm digest while the separate trial may still be active.
 
-This checklist does not authorize touching the existing seven-day trial:
-no rerun, receipt check for this work, backfill, extension or replacement.
+The seven-day trial has been retired. Do not rerun or backfill it.
 
 ## M3 acceptance checklist
-
-**Fixtures removed 2026-12-19; to be built for real.** The offline job review / receipts / reconciliation fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
-
-**2026-12-19 minimal real implementation** ([runbook](runbooks/M3_JOBS.md), [evidence](PROJECT_STATE.md#m3-jobs--minimal-real-dispatcher--2026-12-19-observed-via-api), PR #20): `infra job` dispatched the reviewed `m3-probe` live (runs 50472252976, 50472503405 and 50472696156 succeeded; 50472288987 was cancelled at its deadline). Only the first item below is ticked. The other two have parts met (noted after each) but remain open.
+[Main-only dispatch](runbooks/M3_JOBS.md) succeeded in run 50477245900 (#23). Earlier run 50472288987 demonstrated deadline cancellation (#20).
 
 - [x] **Real identity, provenance and authorization.** Independently verify
   the owner, account, repository, allowed ref, exact source commit and
@@ -149,51 +118,28 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 
 ## M4 acceptance checklist
 
-**Fixtures removed 2026-12-19; to be built for real.** The offline private health fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
-
-- [ ] **Non-disruptive live evidence.** Obtain approval for one exact
-  owner-approved machine, existing read-only evidence source, fields, recipient,
-  time and cost bound. Demonstrate provenance, scope, freshness, safe denial
-  and expiry without accessing other machines or contacting Dify or AdGuard.
-- [ ] **Production acceptance and recovery.** After reviewed pilot evidence,
-  separately approve the exact immutable candidate and rollout/rollback.
-  Verify least privilege, security, evidence retention and controlled
-  withdrawal first. No production release follows from a passing pilot.
+- [x] [D1 migration 0002](runbooks/MACHINE_TELEMETRY.md#current-deployment) applied and `infra-telemetry` deployed. Invalid signature rejected.
+- [x] Mac LaunchAgent and ThinkPad systemd timer sent signed schema 2 samples to `machine_status` and `machine_metrics`.
+- [x] [Retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) implemented and tested offline for 30-day sample and 90-day audit windows.
+- [ ] Verify pruning on aged production data and owner-only Machines and Activity views.
+- [ ] Confirm [ThinkPad](runbooks/THINKPAD_PILOT.md) automatic activation of signed `agent-1`, recovery and controlled withdrawal.
+- [ ] VPS agents remain uninstalled. Resolve low RAM on `azdigi` and SSH timeout on `dst` before reassessing scope and capacity. Protect Dify and AdGuard.
 
 ## M5 acceptance checklist
 
-**Progress 2026-12-19 (real tool, staging run):** `infra release` ([runbooks/RELEASE.md](runbooks/RELEASE.md)), evidence in [PROJECT_STATE.md](PROJECT_STATE.md#m5-release-tool--staging-run-live--2026-12-19-observed-via-api-agent-run). The parts that ran for real are ticked below; the items above stay open until every part holds.
+[Release tool](runbooks/RELEASE.md) · [Evidence](PROJECT_STATE.md#releases)
+
 - [x] Pinned commit, reproducible build, per-module SHA-256, account by hash, expected runtime and bindings, version upload with inherited bindings, 100% deploy (staging `infra-dashboard-staging`, tool commit `a1e04ae`).
 - [x] Real post-checks on staging: active version, live digests per version, non-owner denial with no protected data, `private, no-store`; workers.dev opened only while probing and verified closed.
 - [x] Automatic recovery drill on staging: broken candidate v9 superseded, verified previous v8 restored and retested; manual rollback v8 → v1 retested.
-- [ ] Authenticated owner read and Access 302 on a real target (production-only; owner session needed) [chờ chủ].
-- [ ] Production release/recovery with `--allow-production` under separate owner authority [chờ chủ].
-
-**Fixtures removed 2026-12-19; to be built for real.** The offline release evidence / post-check fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
-
-- [ ] **Independently approved staging and actual post-checks.** Pin the
-  immutable candidate source, approved artifact digests, account/target and
-  expected platform version. Review permissions, isolation, retention,
-  expected zero incremental cash cost and bounds before approval. Verify
-  real health, authenticated owner read, non-owner denial without protected
-  data and private no-store behavior on the approved staging target.
-- [ ] **Independently approved recovery and evidence.** Pin an independently
-  verified known-good platform version and its artifacts/scope; a Git SHA is
-  not the version to restore. After separately approving a bounded staging
-  recovery exercise, prove which exact candidate was superseded and retest
-  health, authorized access, denial and no-store for the restored version.
-  Require backup and restoration evidence for stateful changes. Missing or
-  uncertain proof blocks acceptance; do not guess or retry automatically.
-- [ ] **Separate production and recovery authority.** After staging and
-  recovery are accepted, approve the exact production target, immutable
-  artifacts, post-checks, stop criteria, budget and explicitly bounded
-  recovery actions. A fixture match, successful staging check or recovery
-  drill is not authorization to release or roll back production.
+- [x] Production use of `infra release` confirmed by owner. Exact run and production recovery unverified in Git.
+- [ ] Verify authenticated owner read after release. Recheck Access redirects against the same release.
 
 ## M6 acceptance checklist
+**2026-12-19 progress (real, read-only):** [placement report](reports/m6/2026-12-19-placement.md) from live D1 `machine_metrics` (Mac + ThinkPad, ~55 min / 12–13 samples each), SSH read of ThinkPad and `azdigi` (`dst` unreachable), Cloudflare `wrangler` lists and GitHub Actions run timing (40 runs, 0 billable ms). Offline classifier `infra placement query|report` (Rust, unit tests) added. Recommendations are provisional until at least one full day of samples exists.
 
-**Fixtures removed 2026-12-19; to be built for real.** The offline placement fixture code, CLI subcommand and runbook were removed by owner decision; they remain in Git history at `5975d01`. No offline evidence for this milestone is current. The open items below are the acceptance target for a real implementation, run under the owner automation policy in AGENTS.md (*Chính sách tự động*): routine work proceeds and is reported; data deletion, internet exposure, new secrets/account connections, merges to `main` and any spend stay always-ask.
-
+- [x] **First real observation snapshot and offline classifier.** Aggregate-only report in Git; `infra placement report` turns `machine_metrics` aggregates into per-node pressure and a target per workload class (CI/heavy build → GitHub Actions while public; always-on light → ThinkPad when pressure low and ≥ 2 GB free; Mac interactive only).
+- [ ] **Representative window.** ≥ 288 samples (1 day) per node, preferably 7 days; re-run the report. Missing: Workers request/D1 write analytics, R2 usage, `dst` access, VPS costs, macOS PSI/temperature (not available on macOS).
 - [ ] **Separate, bounded read-only evidence approval.** Pin the exact
   workload/revision, target, data sources, authorized recipient, observation
   window, limits and expected zero incremental cash. Establish actual
@@ -219,18 +165,8 @@ no rerun, receipt check for this work, backfill, extension or replacement.
 [DESIGN.md](DESIGN.md) governs Retro Tactile, warm surfaces/amber controls, compact data tables, keyboard palette, responsive and theme. Overview, Compute, Machines, Projects, Network, FinOps, Activity, Policies. Each route needs meaningful read-only state, evidence provenance, explicit unknown/blocked states, keyboard/focus and mobile handling; unsafe actions absent or disabled. Live status never implied by synthetic data.
 
 ## Reporting and change control
-Use categorical evidence (planned / implemented offline / tested / live verified / accepted), not guessed percentage as release gate. Prior 37% project and 65% Rust estimates are informal, not measured. No production cutover or policy weakening merely because tests pass. Record exact source SHA, CI links, blocked gates and next task. Keep older roadmap history at [pre-consolidation snapshot](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/ROADMAP.md).
+Use categorical evidence (planned / implemented offline / tested / live verified / accepted), not guessed percentage as release gate. No production cutover or policy weakening merely because tests pass. Record exact source SHA, CI links, blocked gates and next task. Keep older roadmap history at [pre-consolidation snapshot](https://github.com/kimdat546/infrastructure/blob/b458f2b61a0e6c3c4bf62c3572b3726b04ab2854/ROADMAP.md).
 
-## M2 dashboard and M4 monitoring checkpoint on 2026-12-18
+## Chưa làm
 
-[infra.hypercoding.dev](https://infra.hypercoding.dev) runs the private dashboard from [b796167](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) at 100% traffic. The existing Rust Wasm v6 API is byte-identical. The TypeScript bridge serves four additional owner-only GET paths. All three downloaded module hashes matched and all 16 anonymous HTTPS checks redirected to Access. The email form returned 200. Owner sign-in was confirmed on the original release. Authenticated tests for this revision used local signed fixtures.
-
-[Machines](https://infra.hypercoding.dev/machines/) previews local agent JSON in memory. The Rust binary supports bounded CPU, memory, disk, network and uptime samples. The static Linux x86-64 package ran in an isolated Linux environment. macOS parsing has fixture coverage only. A disposable Rust signature passed through the separate receiver to local D1. No device was connected or installed. Dedicated ingress and D1 are live with no device keys or release offer. See [machine telemetry](runbooks/MACHINE_TELEMETRY.md).
-
-[Activity](https://infra.hypercoding.dev/activity/) shows up to 20 agent events including issues and eight separate provider observations. Only successful provider writes appear in the latter. [FinOps](https://infra.hypercoding.dev/finops/) adds a fixed snapshot of D1 row counts and R2 operations across seven full UTC days. The private STORAGE binding is separate from the trial and must be refreshed independently. No monetary values or quota balances are inferred. Keep private observations outside Git.
-
-The approved external trial is limited to seven daily slots, pinned to [8fb20c6](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570). After release the pinned operator validated the live Rust module and provider aggregates in read-only mode. The first-write status recorded at that earlier checkpoint is historical; the M2 acceptance checklist does not require rechecking or changing that trial.
-
-Use the M2 approval gates above for billing. Before any separately authorized remote enrollment, confirm approved private access to a pilot host, validate counters there and review separate ingress and key provisioning. Keep Docker and MCP execution paused. No paid resources or general job dispatch. Target USD 0 incremental spend.
-
-See the [release runbook](runbooks/PRIVATE_DASHBOARD.md).
+See [open work](PROJECT_STATE.md#chưa-làm) for Telegram, P7 backup and restore, Vercel and Docker costs, paused MCP and Docker work, and repository visibility.

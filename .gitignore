@@ -20,3 +20,6 @@ __pycache__/
 
 # Local agent scratch, M3 job journal and M5 release evidence (never committed)
 /.local/
+
+# wrangler local cache (account id/name)
+.wrangler/
