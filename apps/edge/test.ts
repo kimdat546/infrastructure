@@ -104,7 +104,7 @@ try {
   }
   response='ok';
   for (const bad of [issue({email:'wrong@example.test'}),issue({aud:['b'.repeat(64)]}),issue({iss:'https://other.test'}),
-    issue({exp:now-1}),issue({nbf:now+120}),issue({exp:now+604801}),issue({type:'org'}),issue({common_name:'service'}),
+    issue({exp:now-1}),issue({nbf:now+120}),issue({exp:now+2_628_001}),issue({type:'org'}),issue({common_name:'service'}),
     issue({},{alg:'none'}),issue({},{kid:'other'}),issue({},{jku:'https://other.test'}),token+','+token,token.slice(0,-2)+(token.endsWith('AA')?'BA':'AA')]) {
     assert.equal((await send('/',bad)).status,401);
   }
@@ -115,6 +115,10 @@ try {
   assert.equal(session.status,200);
   assert.equal((await session.json()).read_only,true);
   assert.equal((await send('/api/v1/session',issue({exp:now+604800}))).status,200,'7-day Access session accepted');
+  const longRead=issue({exp:now+2_628_000});
+  assert.equal((await send('/',longRead)).status,200,'730h Dashboard shell accepted');
+  assert.equal((await send('/api/v1/session',longRead)).status,200,'730h session accepted');
+  assert.equal((await send('/api/v1/session','')).status,401,'a prior read is never a grant');
   const cache=(await mf.getCaches()).default;
   // Seed the Cache API record the Worker would have stored after a successful refresh.
   const seed=(record:unknown)=>cache.put(cacheKeys.data,new MfResponse(JSON.stringify(record),
@@ -146,7 +150,7 @@ try {
   await over(hour-3600+300,[501,201,1000,2001,4001,301,30,-50,2,3,70]);
   const none={load1_x100:null,swap_used:null,swap_total:null,psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,
     psi_io_bp:null,temp_dc_max:null,mem_pressure_max:null,thermal_max:null,cpu_limit_min:null};
-  assert.deepEqual(await (await send('/api/v1/machine-history')).json(),[
+  assert.deepEqual(await (await send('/api/v1/machine-history',longRead)).json(),[
     {node:'thinkpad-e480',hour:hour-7200,samples:1,cpu_bp:100,memory_used:10,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4,...none},
     {node:'vps',hour:hour-3600,samples:2,cpu_bp:1501,memory_used:151,memory_total:1000,root_used:150,root_total:200,rx_bps:10,tx_bps:4,
       load1_x100:401,swap_used:151,swap_total:1000,psi_cpu_bp:1501,psi_memory_bp:3001,psi_memory_full_bp:201,psi_io_bp:20,
@@ -165,7 +169,7 @@ try {
     network_bps:[19738,20265],uptime_s:52766,load_x100:[316,355,359],swap_bytes:[0,0],psi_bp:null,temp_dc:null,
     mem_pressure:'warn',thermal:'serious',cpu_limit_pct:null};
   await machines.prepare('INSERT INTO machine_status VALUES(?,?,?)').bind('mac',mac.observed,JSON.stringify(mac)).run();
-  assert.deepEqual(await (await send('/api/v1/machines')).json(),[mac,sample]);
+  assert.deepEqual(await (await send('/api/v1/machines',longRead)).json(),[mac,sample]);
   await machines.prepare('UPDATE machine_status SET payload=? WHERE node=?').bind(JSON.stringify({...mac,thermal:'hot'}),'mac').run();
   assert.equal((await send('/api/v1/machines')).status,503,'malformed stored schema 2 fails closed');
   await machines.prepare("DELETE FROM machine_status WHERE node='mac'").run();
@@ -195,7 +199,7 @@ try {
   assert.equal('reference' in report,false);
   const six={accept:'application/vnd.infra.inventory.v6+json'};
   assert.equal((await send('/api/v1/dashboard','',six)).status,401);
-  const compare=await (await send('/api/v1/dashboard',token,six)).json();
+  const compare=await (await send('/api/v1/dashboard',longRead,six)).json();
   assert.equal(compare.schema_version,6);
   // The deployable entry point has no test injection, even with exact opt-in.
   const absent=await send('/api/v1/dashboard',token,{...six,'x-infra-view':'finops-v1'});

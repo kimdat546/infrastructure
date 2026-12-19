@@ -115,14 +115,31 @@ test('signed owner receives only the negotiated read-only summary and original v
   } finally {h.restore();}
 });
 
-test('a 7-day Access session still caps the billing view lease at 15 minutes',async()=>{
+test('both week and 730h Access sessions cap the billing view lease at 15 minutes',async()=>{
   const h=harness();
   try {
-    const response=await h.send(route,issue({exp:sec+604_800}));
-    assert.equal(response.status,200);
-    assert.equal((await response.clone().json()).github_billing_view.expires_at_unix,sec+900);
-    const consumed=await privateView(true,new AbortController().signal,decode,async()=>response,()=>now);
-    assert.equal(consumed.billing.state,'ready');
+    for(const lifetime of [604_800,2_628_000]){
+      const response=await h.send(route,issue({exp:sec+lifetime}));
+      assert.equal(response.status,200);
+      assert.equal((await response.clone().json()).github_billing_view.expires_at_unix,sec+900);
+      const consumed=await privateView(true,new AbortController().signal,decode,async()=>response,()=>now);
+      assert.equal(consumed.billing.state,'ready');
+    }
+  } finally {h.restore();}
+});
+
+test('a long read grant is not reused after Access stops supplying an assertion',async()=>{
+  const h=harness(false);
+  try {
+    const grant=issue({exp:sec+2_628_000});
+    assert.equal((await h.send(route,grant)).status,200);
+    const denied=await h.send(route,'');
+    assert.equal(denied.status,401);
+    assert.equal(denied.headers.get('cache-control'),'private, no-store');
+    assert.deepEqual(await denied.json(),{error:'request_denied'});
+    assert.equal((await h.send(route,grant,negotiated,'POST')).status,405);
+    assert.equal(h.reads().inventoryReads,1);
+    assert.equal(h.reads().billingReads,0);
   } finally {h.restore();}
 });
 
@@ -223,16 +240,20 @@ test('an expired lease during asynchronous inventory and a denied inventory neve
 });
 
 
-test('every private read withholds its response when the session expires during the read',async()=>{
+test('each private API withholds its response when a 730h session expires mid-read',async()=>{
+  const exp=sec+1,iat=exp-2_628_000;
   for(const path of ['/api/v1/session','/api/v1/dashboard','/api/v1/audit','/api/v1/machines',
-    '/api/v1/activity','/api/v1/storage']) {
+    '/api/v1/machine-history','/api/v1/activity','/api/v1/storage']) {
+    let reads=0;
     const read=()=>{
+      reads++;
       h.advance(1_000);
       return Response.json({test_only:true},{headers:common});
     };
     const h=harness(false,read,read);
     try {
-      const r=await h.send(path,issue({exp:sec+1}),{accept});
+      const r=await h.send(path,issue({iat,nbf:iat,exp}),{accept});
+      assert.equal(reads,1,'valid until the read completes');
       assert.equal(r.status,401);
       assert.equal(r.headers.get('cache-control'),'private, no-store');
       assert.deepEqual(await r.json(),{error:'request_denied'});

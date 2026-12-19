@@ -653,3 +653,10 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - The UI now allows 30 seconds total, including one delayed retry for early 502/503/504 responses without Retry-After. Denials, redirects, ambiguous fetch failures, invalid data and cancellations do not retry. Navigation clears evidence and cancels pending work.
 - After the fix, Chromium displayed the same synthetic cold load at first attempt (v6 ready in 6,010 ms). Private build and checks passed, as did 32 Node tests, 10 private browser tests and the signed workerd suite with cold and warm cache checks. Playwright used an isolated loopback port because the default was busy. A paused-clock navigation test initially stalled until the test advanced SvelteKit's navigation frame.
 - No production deployment or live cache changes.
+
+## 2026-12-20 — Dashboard Access duration review
+
+- At 00:06 ICT the previous M5 plan passed its anonymous checks. A 00:13 version-specific read confirmed that the live Worker still had the seven-day cap. The owner held the plan. No deploy, rollback, or Access changes.
+- Mono reported **1 month**, inherited by the single Allow policy, with One-time PIN only. The [read limit](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) for review was set to exactly 730 hours.
+- Before the change, six of sixteen local Access and FinOps cases failed against the seven-day limit. After the change 34 Node tests, four Rust authentication tests, inventory validation, strict TypeScript, Svelte checks, private build and the signed workerd/Chromium suites passed locally. Tests used synthetic identities. No production login or revocation was exercised.
+- At 00:38 ICT Mono confirmed by read-only GET that **1 month** sets the application's `session_duration` to `730h` (2,628,000 seconds). An existing session worked. A new 730-hour sign-in remains untested. Production stays on hold.

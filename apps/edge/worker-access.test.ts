@@ -1,5 +1,4 @@
-// Node 24. Access session lifetime (owner decision 2026-12-19: up to 7 days) and
-// the requireFreshAuth step-up helper. Locally signed claims; no network.
+// Node 24. Dashboard Access lifetime and fresh authentication. Offline signed fixtures only.
 import assert from 'node:assert/strict';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {registerHooks} from 'node:module';
@@ -47,31 +46,42 @@ async function status(token:string) {
   } finally {fetch.mock.restore();clock.mock.restore();}
 }
 
-test('named limits: 7-day dashboard session, 5-minute step-up',()=>{
-  assert.equal(MAX_ACCESS_LIFETIME_SECONDS,7*24*60*60);
-  assert.equal(FRESH_AUTH_MAX_AGE_SECONDS,5*60);
+// Keep the expected boundary independent of the implementation.
+const month=2_628_000; // Dashboard Access session_duration verified as 730h on 2026-12-20
+test('Dashboard read lifetime and sensitive-action freshness are separate limits',()=>{
+  assert.equal(MAX_ACCESS_LIFETIME_SECONDS,month);
+  assert.equal(FRESH_AUTH_MAX_AGE_SECONDS,300);
 });
 
-test('an Access assertion living exactly 7 days is accepted; 7 days + 1 s is rejected',async()=>{
-  assert.equal(await status(issue({exp:sec+604_800})),200);
-  assert.equal(await status(issue({exp:sec+604_801})),401);
-  // A session signed in days ago keeps working until its own exp.
-  assert.equal(await status(issue({iat:sec-3*86_400,nbf:sec-3*86_400,exp:sec+4*86_400})),200);
-  assert.equal(await status(issue({iat:sec-3*86_400,nbf:sec-3*86_400,exp:sec+4*86_400+1})),401);
-});
-
-test('other assertion checks are unchanged by the longer lifetime',async()=>{
-  const week=sec+604_800;
-  for (const bad of [issue({exp:week,email:'other@example.test'}),issue({exp:week,aud:['b'.repeat(64)]}),
-    issue({exp:week,iss:'https://other.cloudflareaccess.com'}),issue({exp:week,type:'org'}),
-    issue({exp:week,iat:sec+1}),issue({exp:week,nbf:sec+1}),issue({exp:sec}),issue({iat:sec-800,nbf:sec-800,exp:sec}),
-    issue({exp:week,common_name:'svc'}),tamper(issue({exp:week}))]) {
-    assert.equal(await status(bad),401);
+test('read sessions include the old week boundary and end at exactly 730h',async()=>{
+  for(const lifetime of [900,604_800,604_801,month-1,month]){
+    assert.equal(await status(issue({exp:sec+lifetime})),200);
   }
+  assert.equal(await status(issue({exp:sec+month+1})),401);
+});
+
+test('the cap applies to exp minus iat, even with only one second remaining',async()=>{
+  const exp=sec+1,iat=exp-month;
+  assert.equal(await status(issue({iat,nbf:iat,exp})),200);
+  assert.equal(await status(issue({iat:iat-1,nbf:iat-1,exp})),401);
+  assert.equal(await status(issue({iat:sec-month,nbf:sec-month,exp:sec})),401);
+});
+
+test('a longer session still requires a signed, current, owner-bound application assertion',async()=>{
+  const valid={exp:sec+month};
+  for(const change of [
+    {email:'other-'+env.OWNER},{aud:['b'.repeat(64)]},{aud:[env.AUDIENCE,'other']},
+    {iss:'https://other.cloudflareaccess.com'},{type:'org'},{common_name:'svc'},
+    {sub:''},{sub:undefined},{iat:sec+1},{nbf:sec+1},{exp:sec},{exp:sec-1},
+    {iat:undefined},{nbf:undefined},{exp:undefined}
+  ]){
+    assert.equal(await status(issue({...valid,...change})),401);
+  }
+  assert.equal(await status(tamper(issue(valid))),401);
 });
 
 test('requireFreshAuth accepts iat now-299 and now-300, rejects now-301 with a re-login reason',async()=>{
-  const grant=(iat:number)=>({owner:env.OWNER,issuedAtUnix:iat,expiresAtUnix:sec+604_800});
+  const grant=(iat:number)=>({owner:env.OWNER,issuedAtUnix:iat,expiresAtUnix:iat+month});
   assert.equal(requireFreshAuth(grant(sec-299),now),null);
   assert.equal(requireFreshAuth(grant(sec-300),now),null);
   assert.equal(requireFreshAuth(grant(sec),now),null);

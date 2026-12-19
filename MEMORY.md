@@ -30,3 +30,5 @@
 
 ## Agent release signing · 2026-12-18 ICT
 Owner selected GitHub Actions. ThinkPad one-shot sample and archive checks passed per owner. See [signing setup](runbooks/THINKPAD_PILOT.md#github-actions-signing--supersedes-offline-release-instructions). Manual main-only workflow prepared, local signature interop and rejection tests only. No hosted run, key provisioning, main merge, release, installation or promotion. Next use trusted owner CLI for initial setup. No private keys in chat.
+
+- 2026-12-20 owner decision · Keep the Dashboard application's **1 month** read session and OTP-only login. Preserve 300-second sensitive-action freshness, the 900-second billing lease and independent service limits. The [release checklist](runbooks/PRIVATE_DASHBOARD.md#access-configuration-checklist) requires a verified application duration. A source change does not authorize Access changes or production rollout.
