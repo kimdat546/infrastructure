@@ -488,3 +488,10 @@ SESSION_HANDOFF.md was reduced to current state. The full prior text (M1–M6 de
 - M2 Billing read: one owner-run Actions check (run 50371587506) returned `denied`; live Billing not accepted.
 - ThinkPad pilot (2026-12-18): dedicated D1, telemetry hostname, receiver and dashboard release live from `b796167`; no device keys or installs.
 - Statements in the old handoff that "no lock is generated in this repository", "no new CI workflow" and that every live step needs a separate approval are superseded by this PR.
+
+## 2026-12-19 — Telemetry sample history and receiver-driven retention (branch `telemetry/history-retention`)
+- Owner decision: sample history 30 days, audit events 90 days, automatic deletion, no cron (all five free cron triggers are in use).
+- New `apps/telemetry/history.sql` (`sample_history`) and `retention-meta.sql` (`telemetry_meta`); migrations **not applied** to live D1. Receiver appends one history row per accepted sample in the same D1 batch as the unchanged latest-row upsert; signature, replay window and 60 s spacing unchanged.
+- `apps/telemetry/retention.ts`: after signature verification, `ctx.waitUntil` runs a prune guarded by a conditional `telemetry_meta` upsert (≤ once per hour, no double prune), deleting ≤500 expired rows per table per run.
+- Dashboard Worker: read-only `GET /api/v1/machine-history` (hourly averages, seven days, all nodes); no UI yet (TODO in runbook).
+- Tests: `apps/telemetry/retention-qa.ts` (new, in `validate_edge.sh`) and extended `apps/telemetry/test.ts`, `apps/edge/test.ts`. Runbooks record retention, migration order and a D1 usage estimate (~1,150 writes and ~1,400 reads per machine per day versus 100k/5M free). No deploy, no Cloudflare change.

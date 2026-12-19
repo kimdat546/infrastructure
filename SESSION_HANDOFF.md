@@ -6,6 +6,9 @@
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
+## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`)
+Owner decision: samples 30 d, audit 90 d, auto-delete, no cron (5/5 free cron triggers used). Receiver appends `sample_history` per accepted sample and prunes ≤ hourly via `ctx.waitUntil` (≤500 rows/table/run). Read-only `/api/v1/machine-history` added; no UI yet. `validate_edge.sh` passed on Mac. **Not done:** apply `history.sql` + `retention-meta.sql` to live D1 *before* deploying the receiver (see runbooks/MACHINE_TELEMETRY.md#retention-and-history).
+
 ## Operating policy
 Owner automation policy (2026-12-19) replaces the separate approval gates: the agent proceeds with code, tests, pushes, PRs, CI, deploys with automatic rollback and free-tier jobs, then logs and reports. Ask first only for real spend / plan upgrade / exceeding free tier, data deletion, internet exposure, new secrets or account connections, and merges to `main`. Goal: reuse existing resources, no added cost.
 

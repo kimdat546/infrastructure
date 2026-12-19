@@ -215,7 +215,7 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
             return withinGrant(await withSyntheticBilling(response,auth,readSyntheticBilling),auth);
           return response;
         }
-        if (['/api/v1/audit','/api/v1/machines','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
+        if (['/api/v1/audit','/api/v1/machines','/api/v1/machine-history','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
           return withinGrant(await supplemental(url.pathname,env),auth);
         if (!Object.hasOwn(assets,url.pathname)) return deny(404);
         const [mime,body]=assets[url.pathname];
