@@ -629,3 +629,10 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Reconciled [milestone acceptance](ROADMAP.md), [current evidence](PROJECT_STATE.md), handoff and runbooks with main at `9c3ee35`. Linked retired runbooks to their historical copies.
 - Distinguished the recorded staging drill from owner-reported production use. Signed-in reads, ThinkPad update and production retention remain unverified.
 - Offline inventory validation passed. Documentation only, no deployment or provider changes.
+
+## 2026-12-19 — Single VPS telemetry
+
+- Owner authorized one sender. Added a [first-install kit](deploy/vps/), offline staging checks in the existing edge test suite and a [pause and verification procedure](runbooks/VPS_TRACKING.md).
+- Observed via systemd and Cloudflare API. Installed the locked Rust agent from `d1f0221` after off-host build and digest verification. Registered only the public device identity as `VPS_KEY`. Verified the receiver module, runtime and previous binding metadata stayed unchanged.
+- Passed workspace tests, inventory validation, ShellCheck, staging checks, host unit verification and sandbox sampling and signing. D1 accepted two consecutive timer deliveries about five minutes apart. Other senders continued reporting. Host checks found no service regression during the observation window.
+- An initial ShellCheck pass identified a missing shell declaration in the rendered installer and an ineffective negative test. Both were fixed and retested before staging. No Worker code, updater or network change.

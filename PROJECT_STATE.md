@@ -9,7 +9,7 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 | M1 dashboard | Accepted offline. Eight routes tested and legacy JS retired. | Keep CI and browser checks passing. |
 | M2 private MVP | Live verified for deployment and Access denials. PWA and option A shipped. | Confirm signed-in refresh and resolve GitHub Billing denial. |
 | M3 jobs | Live verified for [main-only probe](runbooks/M3_JOBS.md), including success on [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). Earlier runs demonstrated deadline cancellation. | Public logs and single-host journal limit recovery and confidentiality. |
-| M4 machines | Live verified for signed samples from Mac and ThinkPad. Retention tested offline. | Verify updater, signed-in views, recovery and pruning on real data. |
+| M4 machines | Live verified for signed samples from Mac, ThinkPad and one VPS. Retention tested offline. | Verify updater, signed-in views, recovery and pruning on real data. |
 | M5 releases | Live verified on staging. Owner reports production use. | Verify authenticated production read. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
 
@@ -21,7 +21,9 @@ GitHub and Git show PRs #16–#23 merged through `9c3ee35`. #15 remains open. Li
 
 ## Machine telemetry
 
-[Migration 0002 and receiver](runbooks/MACHINE_TELEMETRY.md#current-deployment) (#19, #21) went live on D1 `infra-machines` and `infra-telemetry`. Receiver version `89ab9b54` includes device bindings. The Mac LaunchAgent and [ThinkPad systemd timer](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) send schema 2 every five minutes. D1 holds latest readings in `machine_status` and history in `machine_metrics`. Neither VPS has an agent. The [placement report](reports/m6/2026-12-19-placement.md) records insufficient RAM on `azdigi` and an SSH timeout on `dst`.
+[Migration 0002 and receiver](runbooks/MACHINE_TELEMETRY.md#current-deployment) (#19, #21) went live on D1 `infra-machines` and `infra-telemetry`. The Mac LaunchAgent and [ThinkPad systemd timer](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) send schema 2 every five minutes. D1 holds latest readings in `machine_status` and history in `machine_metrics`.
+
+**VPS (observed via systemd and Cloudflare API, 2026-12-19).** The [dedicated timer](runbooks/VPS_TRACKING.md) runs the reviewed Rust agent from `d1f0221`. Registration added only `VPS_KEY`. The receiver module digest, runtime and prior binding metadata were unchanged. D1 accepted two consecutive signed schema 2 samples from the timer about five minutes apart. The other senders continued reporting. The owner confirmed a single VPS. Earlier placement evidence predates enrollment.
 
 ## Releases
 

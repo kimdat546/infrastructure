@@ -30,6 +30,7 @@ node apps/mcp/bundle.ts
 node apps/mcp/test.ts
 node apps/edge/build.ts
 cargo build --locked --offline -p infra-native --bin infra-agent
+bash scripts/check_vps_agent.sh
 node apps/telemetry/test.ts
 node apps/telemetry/retention-qa.ts
 node apps/telemetry/migrate-qa.ts

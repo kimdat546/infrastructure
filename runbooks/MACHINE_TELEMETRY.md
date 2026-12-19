@@ -6,7 +6,7 @@ See the [ThinkPad pilot](THINKPAD_PILOT.md) for the separate updater, signed aud
 
 [Machines](https://infra.hypercoding.dev/machines/) accepts a local JSON sample in a signed-in browser session. Import runs in memory. A local file takes precedence over the remote reading for that device until removed. Reload or navigate away to discard it. Local input has no authenticated provenance. After 15 minutes a sample is labeled stale. Missing measurements remain unknown.
 
-**Live status 2026-12-19 (observed):** telemetry v2 is applied and deployed (D1 `infra-machines` tables `machine_status`, `machine_metrics`, `telemetry_meta`, `agent_audit`; receiver `infra-telemetry` from `9c1f762`). Two devices report every five minutes with signed schema 2 samples: `mac` (per-user LaunchAgent on the owner's Mac, [below](#macos-launchagent)) and `thinkpad-e480` (systemd timer and signed updater, [ThinkPad live status](THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed)). Receiver secrets: `MAC_KEY`, `THINKPAD_KEY` (public keys only) and `THINKPAD_RELEASE` (signed public manifest). No `VPS_KEY`; the VPS stays excluded. No ACL, DNS or Access change. Do not point an agent at an unverified hostname. Existing wildcard routes are unrelated.
+**Live status 2026-12-19 (observed):** telemetry v2 is applied and deployed (D1 `infra-machines` tables `machine_status`, `machine_metrics`, `telemetry_meta`, `agent_audit`; receiver `infra-telemetry` from `9c1f762`). Three devices report every five minutes with signed schema 2 samples: `mac` (per-user LaunchAgent on the owner's Mac, [below](#macos-launchagent)) and `thinkpad-e480` (systemd timer and signed updater, [ThinkPad live status](THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed)) and [`vps`](VPS_TRACKING.md) (systemd timer only). The receiver holds public keys in `MAC_KEY`, `THINKPAD_KEY` and `VPS_KEY`. Only the separate ThinkPad update path uses `THINKPAD_RELEASE`. No ACL, DNS or Access change. Do not point an agent at an unverified hostname. Existing wildcard routes are unrelated.
 
 ## Local observation
 
@@ -21,7 +21,8 @@ On a verified Debian host choose its intended label and write a private temporar
 
 ```sh
 umask 077
-target/release/infra-agent sample vps > vps.json
+mkdir -p .local
+(umask 077 && set -C && target/release/infra-agent sample vps > .local/vps.json)
 ```
 
 The other labels are `thinkpad-e480` on Debian and `mac` on macOS. The provided Linux executable is unsuitable for macOS or ARM; build `aarch64-apple-darwin` for the Mac (see [macOS LaunchAgent](#macos-launchagent)). The macOS parsers were run for real on the owner's Apple Silicon Mac on 2026-12-19 (`infra-agent sample mac`, dry run, nothing sent) and are covered by unit tests on output captured there (`crates/infra-native/tests/fixtures/macos`, addresses replaced). Linux pressure and temperature parsers have synthetic fixtures only; check them on the ThinkPad during the ordinary-user check.
@@ -54,7 +55,7 @@ These are host-level readings. Container namespaces may limit visibility. The ag
 
 Run `bash scripts/validate_edge.sh` with the [dashboard prerequisites](PRIVATE_DASHBOARD.md). The tests generate disposable Ed25519 identities and use an isolated Miniflare D1 instance. Linux verifies a real Rust-signed VPS observation and requires readable `/proc`. macOS runs the receiver, denial and replay checks with a signed synthetic VPS observation. The native agent rejects the VPS label on Mac by design. The test prints the native Linux sampling/signing gate as **NOT RUN** on Mac; that run is not Linux sampling evidence. The test process has no production telemetry binding. Launching the dashboard alone does not launch the receiver.
 
-The proposed device identity is a random private seed of 32 bytes represented as 64 hex characters, supplied on stdin. Keep private material on its device. Only `public-key` output may be provisioned at the receiver. Device keys must be distinct. The signature covers the UTF-8 bytes of the literal infra-agent-v1, a newline and the exact serialized body. The receiver validates schema and time, rejects lab, requires the matching public key and accepts only a newer timestamp at least 60 seconds after the previous one. It rejects future drift over 60 seconds and samples older than five minutes. One latest row per node is kept in `machine_status`, and each accepted sample is also appended to `machine_metrics` in the same D1 transaction (see [Retention and history](#retention-and-history)). Signing prevents forged updates, but a captured valid sample might be delivered first during its acceptance window.
+The device identity is a random private seed of 32 bytes represented as 64 hex characters, supplied on stdin. Keep private material on its device. Only `public-key` output may be provisioned at the receiver. Device keys must be distinct. The signature covers the UTF-8 bytes of the literal infra-agent-v1, a newline and the exact serialized body. The receiver validates schema and time, rejects lab, requires the matching public key and accepts only a newer timestamp at least 60 seconds after the previous one. It rejects future drift over 60 seconds and samples older than five minutes. One latest row per node is kept in `machine_status`, and each accepted sample is also appended to `machine_metrics` in the same D1 transaction (see [Retention and history](#retention-and-history)). Signing prevents forged updates, but a captured valid sample might be delivered first during its acceptance window.
 
 ## Retention and history
 
@@ -116,7 +117,7 @@ Steps (done 2026-12-19 by the agent under the owner's "deploy đi", 15:46 ICT; k
 - **Receiver:** version **`4ea1244b-428f-4512-a63e-efff042b0f9a`** (number 2, tag `9c1f762`) was uploaded before the migration with `main_module` `receiver.js`, compat date `2026-07-30` and binding `MACHINES` inherited (the only binding; no device key secrets exist). It was promoted to 100% at 09:32:25 UTC, 12 s after the migration. Live `receiver.js` is 10717 bytes, SHA-256 `8baa2e954c695ea898b2e91a9df55a24c3ba30953c9f4086db5c4ac8ab2de373`, byte-identical to the build. Hostname `telemetry.hypercoding.dev` (custom domain, previews off), workers.dev off.
 - **Dashboard:** version `6266af44` at 09:32:28 UTC, see [dashboard runbook](PRIVATE_DASHBOARD.md#current-deployment).
 - **Live checks:** a malformed POST to `/v1/samples` got 400 and a GET got 403. A well-formed schema 2 `mac` envelope (dry-run body from `infra-agent sample mac`, zero signature) got **403**. That means the live receiver parsed schema 2 and refused it because `MAC_KEY` was not yet set. Afterwards all four tables still had 0 rows. `/api/v1/machines` and `/api/v1/machine-history` returned 302 to Access without a session. The signed-in 200 check is **[chờ chủ]**.
-- **Owner change after the deploy (observed 09:49 UTC):** the secrets `MAC_KEY`, `THINKPAD_KEY` and `THINKPAD_RELEASE` were added to `infra-telemetry` with `wrangler secret` at 09:44–09:46 UTC. That created versions 3–5; **`89ab9b54-c742-486d-a27d-ef970748d9c4` (number 5) is now active**. Its `receiver.js` is byte-identical to `4ea1244b` (`8baa2e95…de373`), with bindings `MACHINES` + the 3 secrets. D1 now holds signed samples: `machine_status` has 2 rows (`mac`, `thinkpad-e480`), `machine_metrics` 4 and `agent_audit` 1. Rollback note: `18ace541` has no key secrets, so rolling back to it also stops device intake. Prefer redeploying the old code as a new version with the keys inherited, unless a full stop is intended.
+- **Device registration (observed on 2026-12-19).** Versions 3–5 added `MAC_KEY`, `THINKPAD_KEY` and `THINKPAD_RELEASE`. See the [earlier deployment record](https://github.com/kimdat546/infrastructure/blob/d1f022193fcfca932bcbf9f0f196dcd587eeba55/runbooks/MACHINE_TELEMETRY.md#current-deployment). [VPS enrollment](VPS_TRACKING.md) added only `VPS_KEY` in version 6. The receiver module stayed byte-identical. Preserve all current bindings during any code rollback. Restoring the original unkeyed version would stop all senders.
 - **Rollback:** receiver `18ace541-0ec3-448b-a568-e810fbcd1f2f` (number 1, 2026-12-18, writes `latest_samples`) and dashboard `f675f850-06e3-4e24-b21b-717cdd38506c`. Deploy both first, then apply `0002-rollback.sql`. Recount Mac audit rows first and obtain owner approval for any data loss.
 
 ## macOS LaunchAgent
@@ -141,12 +142,21 @@ Install steps (done 2026-12-19, kept for reinstall):
 
 Owner decision 2026-12-19: Telegram alerts are **on hold**; nothing is implemented. Design note for later: evaluate in the receiver after a signed sample is stored (no cron; all five free cron triggers are used), with per-node state in `telemetry_meta`-like rows so one alert fires on entering and one on leaving a condition; conditions held for at least 15 minutes (three consecutive samples), e.g. `mem_pressure` ≠ normal, PSI memory some avg300 ≥ 10 %, `thermal` ≥ serious or `cpu_limit_pct` < 100, swap growth, and a stale node (no sample for 20 minutes) — the last one needs a trigger independent of the node itself. The bot token would be a new secret (owner entry) and outbound messages are a new external integration: both need owner approval.
 
-## Remaining authorization and engineering gates
+## Operational safeguards
 
-Neither VPS is enrolled. The [M6 report](../reports/m6/2026-12-19-placement.md) records insufficient RAM on `azdigi` and an SSH timeout on `dst`.
+The [VPS runbook](VPS_TRACKING.md) covers first installation, signing,
+health checks and a reversible pause. The owner confirmed one VPS. The
+[earlier placement report](../reports/m6/2026-12-19-placement.md) predates
+enrollment. Resource constraints still rule out development builds there.
 
-1. Confirm owner-authorized target access, supported architecture and acceptable sampling frequency. Verify CPU, RAM and filesystem counters against native tools. Keep privileges minimal.
-2. Review the separate intake design, hostname ownership, isolation from wildcard DNS, abuse protection, request limits and key rotation. Provision only after approval. The receiver offers only a public stable manifest and no private data reads. Keep the dashboard under its existing owner-only Access policy.
-3. The [isolated schema](../apps/telemetry/schema.sql) and audit tables are already bound separately as MACHINES. The dashboard issues only SELECT. D1 bindings can write, so review every deployment. Never share the provider history database or application databases.
-4. The outbound push mode requires explicit INFRA_TELEMETRY_URL matching the fixed HTTPS endpoint in the source. It uses curl with no user config, no redirects and a timeout. Check a single signed delivery with a test identity before authorizing any service. A 204 is the only successful response. The actual network path, service restrictions, restart behavior and device clock drift remain unverified.
-5. For rollback stop only the dedicated sender, revoke its registered public key, detach the optional dashboard binding and retain the evidence for review. Do not alter Access, existing applications or DNS as a shortcut.
+- Before adding a sender, verify the host, architecture, native counters, time
+  sync, memory pressure, resource limits and owner authorization.
+- Verify the exact intake hostname, custom domain, abuse controls, request
+  limits, key rotation plan and isolation from wildcard routes. Keep the
+  owner-only dashboard behind Access.
+- Keep `MACHINES` isolated from provider history and application databases.
+  Review bindings on each deployment. Dashboard code must use SELECT only.
+- Require the pinned HTTPS endpoint, bounded curl requests and a 204 response.
+  Confirm ingestion in D1 and monitor the clock and host after activation.
+- Stop only the affected sender on regression. Keep evidence and keys.
+  Revocation or data deletion requires a separate owner decision.
