@@ -133,6 +133,17 @@ fn main() -> ExitCode {
             eprintln!("Job dispatch unavailable on this target.");
             ExitCode::FAILURE
         }
+    } else if args.first().is_some_and(|a| a == "placement") {
+        let rest: Option<Vec<String>> = args[1..]
+            .iter()
+            .map(|a| a.to_str().map(String::from))
+            .collect();
+        let (report, code) = infra_finops_json::placement::cli(&rest.unwrap_or_default());
+        let mut out = io::stdout().lock();
+        if serde_json::to_writer_pretty(&mut out, &report).is_err() || writeln!(out).is_err() {
+            return ExitCode::FAILURE;
+        }
+        ExitCode::from(code)
     } else if args.first().is_some_and(|a| a == "release") {
         #[cfg(unix)]
         {
@@ -170,6 +181,7 @@ fn main() -> ExitCode {
             "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
         );
         println!("{}", infra_finops_json::jobs::USAGE);
+        println!("{}", infra_finops_json::placement::USAGE);
         println!(
             "infra release plan|apply|verify|rollback    M5 Worker release tool (runbooks/RELEASE.md)"
         );

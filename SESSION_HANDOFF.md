@@ -32,7 +32,8 @@ Owner automation policy (2026-12-19) replaces the separate approval gates: the a
 |---|---|---|
 | M1 dashboard | Accepted; legacy JS retired; dashboard live | — |
 | M2 private MVP | Offline accepted | Real Billing read blocked on owner credential remediation (secret entry → ask owner). |
-| M3–M6 | Fixtures removed 2026-12-19 (last at `5975d01`); to be built for real | See open items in ROADMAP.md. |
+| M3 jobs | Dispatcher on `main`; `allowed_refs` = `main` only; run 50477245900 success, 0 billable ms | Private logs not met (public repo). |
+| M6 placement | First real snapshot (provisional, ~55 min): [report](reports/m6/2026-12-19-placement.md); `infra placement report` | Re-run after ≥ 1 day of samples; branch `feat/m6-placement` → PR (owner merges). |
 
 ## M2 · live Billing check blocked (2026-12-19 ICT)
 Owner-triggered [run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied` for `2026-12` (exit 2; scope, SKU count, zero-net null). 401 and 403 both map to `denied`; cause unverified. Monthly Billing stays Unknown. A new read needs the owner to fix the credential (secret entry = ask first). No retry from the agent.

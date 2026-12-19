@@ -91,8 +91,9 @@ file on the default branch, or one already triggered by another event. Before
 merge, `m3-probe.yml` was registered with one temporary echo-only `push` run on
 the PR branch (commit `400ab31`, run 50472185323, `permissions: {}`), and the
 reviewed file was restored in the next commit (`74947ce`). After merge to
-`main`, dispatch with `--ref main` (already in `allowed_refs`); the PR branch
-entry can then be removed from `allowed_refs`.
+`main`, dispatch with `--ref main`. The PR branch entry was removed from
+`allowed_refs` after merge (2026-12-19); only `main` is allowed, verified by
+run 50477245900 (success, 0 billable ms).
 
 ## Limits (not yet M3-complete)
 

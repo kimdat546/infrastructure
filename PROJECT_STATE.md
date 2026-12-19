@@ -103,6 +103,17 @@ Branch `mc/native-8394364548075382-1797672734900` ([PR #20](https://github.com/k
 - Quota/cost: the repository is `public` (preflight via API), the runner is standard `ubuntu-24.04`, and GitHub `/timing` reported `billable.UBUNTU.total_ms = 0` for every run (registration + 4 dispatches). Incremental cash: USD 0.
 - Tests (macOS): `cargo fmt --check`, workspace `clippy -D warnings`, `cargo test --workspace` (22 new job tests with simulated GitHub plus 1 inventory pin test: success, failure, deadline cancel, unconfirmed cancel, ambiguous timeout/502/429, reconcile, abandon, 422 rejected, missing/duplicate run, provenance mismatch, denials, lock, no token in journal/requests/argv) and `inventory validate` passed. Failures: none.
 - Not met: private logs (public repo); journal is single-host only; artifacts are not used. See [ROADMAP › M3](ROADMAP.md#m3-acceptance-checklist).
+- **Post-merge (main), 2026-12-19:** `policies/jobs.json` `allowed_refs` is now `["main"]` only (PR branch entry removed). Live run 5 on `main` `9e9670d`: cid `m3-a9bbd729afb20d3d`, [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900), `sleep_seconds=5`, `--timeout-minutes 5`, dispatched 10:38:37Z → `success` 10:38:51Z, CLI exit 0, `jobs_verified: true`, `event: workflow_dispatch`, `head_branch: main`, `observed_billable_ms: 0`, repository `public`. Incremental cash: USD 0.
+
+## M6 placement · first real snapshot · 2026-12-19 (observed, read-only)
+[Report](reports/m6/2026-12-19-placement.md), aggregates only. Window: D1 `machine_metrics` 09:45–10:40 UTC (12–13 samples per node), so recommendations are **provisional**.
+- Mac (M4, 10 cores, 24 GiB): CPU avg 14 %, peak RAM used 75 %, no swap, memory pressure/thermal normal, min free disk ~36 GB → pressure **medium**.
+- ThinkPad E480 (8 threads, 7.7 GiB): CPU avg 1.8 %, peak RAM 47 % (≥ 4.09 GiB free), swap 0, PSI ≈ 0, max 48 °C, ~199 GB free; Dify (15 containers) + AdGuard running → pressure **low**.
+- VPS `azdigi`: 4 vCPU, 3.8 GiB, 1.4 GiB available, swap 1.2 GiB used, disk 63 %, 26 containers → do not add load. VPS `dst`: SSH timeout → unknown.
+- Cloudflare: 8 D1 DBs ~30.2 MB total; `infra-dashboard`/`infra-telemetry`/`infra-mcp-dev` deployments listed; cron 5/5 used (runbook, not re-read). Workers/D1/R2 usage analytics not read (no analytics token).
+- GitHub Actions: 40 runs 08:06–10:38 UTC (CI 33 runs, 49 wall-min, max 2.0 min), all `billable_ms` 0; repo public.
+- Recommendations: builds/tests → GitHub Actions; always-on light services and scheduled tasks (systemd timer) → ThinkPad (≤ 1.5 GiB extra); edge APIs → Workers/D1 Free; Mac interactive only; nothing new on `azdigi`.
+- New offline tool `infra placement query|report` (`crates/infra-finops-json/src/placement.rs`, 6 unit tests). The live report above came from it on real D1 aggregates.
 
 ## M5 release tool · staging run live · 2026-12-19 (observed via API, agent run)
 

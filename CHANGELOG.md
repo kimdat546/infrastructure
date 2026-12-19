@@ -617,3 +617,9 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - Failures during the live runs (recorded, not hidden): (1) on `2eae879` the drill's automatic rollback reported `rollback_failed` (exit 4), because `content/v2?version=` returns the latest upload for every version. The tool stopped as designed and the state was checked by hand (v2 active, healthy). Fixed in `b0ba659`. (2) On `ab5c140`, verify saw workers.dev still enabled right after closing (read lag), and another verify got 404 from an edge during a confirmation round. Fixed in `ab5c140` and `a1e04ae` (bounded re-check, warm-up). There was no production impact. Staging serves only a denial body.
 - Tests: `cargo fmt`, workspace `clippy -D warnings`, `cargo test --workspace`, `infra inventory validate` all passed locally (macOS). No new workflow: inventory allows only `ci.yml` and `agent-release.yml`. The optional `workflow_dispatch` and the `CLOUDFLARE_DEPLOY_TOKEN` (Account › Workers Scripts › Edit only) are [chờ chủ] in the runbook.
 - [chờ chủ]: production release with `--allow-production` (M5 item 3), owner sign-in check after it, optional CI workflow + token, and whether to delete the staging Worker (deletion = ask).
+
+## 2026-12-19 — M3 post-merge cleanup and M6 placement snapshot (branch `feat/m6-placement`)
+- `policies/jobs.json`: `m3-probe` `allowed_refs` reduced to `["main"]`. Live `infra job dispatch m3-probe --ref main` → run 50477245900 `success`, exit 0, billable 0 ms.
+- M6: read-only collection (D1 aggregates, SSH ThinkPad/azdigi, `dst` timeout, wrangler lists, Actions `/timing`) → `reports/m6/2026-12-19-placement.md` (aggregates only; provisional, ~55 min window).
+- New `infra placement query|report` (offline Rust classifier, 6 tests). ROADMAP M6: first snapshot item ticked; representative window and the three approval gates stay open.
+- No deploy, no writes to D1, no changes on any host.

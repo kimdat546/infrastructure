@@ -6,7 +6,7 @@
       "repo": "kimdat546/infrastructure",
       "workflow": ".github/workflows/m3-probe.yml",
       "workflow_sha256": "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee",
-      "allowed_refs": ["main", "mc/native-8394364548075382-1797672734900"],
+      "allowed_refs": ["main"],
       "correlation_input": "correlation_id",
       "inputs": {
         "sleep_seconds": { "kind": "uint", "max": 240 }
