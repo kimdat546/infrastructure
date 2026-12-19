@@ -1,7 +1,23 @@
 //! Native verification of owner-bound RS256 tokens. No issuance, discovery from claims,
 //! credential logging, or deployment. The platform must supply trusted configuration.
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+#[cfg(not(target_arch = "wasm32"))]
 use ring::signature::{RSA_PKCS1_2048_8192_SHA256, RsaPublicKeyComponents};
+
+/// RS256 (PKCS#1 v1.5, SHA-256, e=65537) verification of `signed` with the
+/// selected modulus. Native uses ring; a Workers adapter supplies the result of
+/// Web Crypto verification over the same bytes and key.
+pub type RsaVerify<'f> = &'f dyn Fn(&[u8], &[u8], &[u8]) -> bool;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn ring_rs256(modulus: &[u8], signed: &[u8], sig: &[u8]) -> bool {
+    RsaPublicKeyComponents {
+        n: modulus,
+        e: &[1u8, 0, 1][..],
+    }
+    .verify(&RSA_PKCS1_2048_8192_SHA256, signed, sig)
+    .is_ok()
+}
 use serde_json::Value;
 
 const MAX_SAFE: u64 = 9_007_199_254_740_991;
@@ -20,18 +36,51 @@ pub struct Config<'a> {
     pub audience: &'a str,
     pub owner: &'a str,
     pub jwks: &'a Value,
+    /// Access mode only: Cloudflare Access service-token Client IDs (the signed
+    /// `common_name` claim) that the owner delegated read access to. Empty denies
+    /// every service token. Never a client secret; Access consumes secrets at the edge.
+    pub service_tokens: &'a [&'a str],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClientKind {
+    /// RFC 9068 access token issued to an OAuth client (`client_id` claim).
+    OAuth,
+    /// Interactive owner session asserted by Cloudflare Access.
+    AccessUser,
+    /// Headless agent authenticated by an allowlisted Access service token.
+    AccessService,
+}
+impl ClientKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OAuth => "oauth",
+            Self::AccessUser => "access_user",
+            Self::AccessService => "access_service",
+        }
+    }
 }
 
 /// Constructible only after signature and claim verification in this module.
 pub struct VerifiedIdentity<'a> {
     owner: &'a str,
+    client_id: String,
+    kind: ClientKind,
 }
 impl<'a> VerifiedIdentity<'a> {
+    /// Every verified caller acts read-only on behalf of the configured owner.
     pub fn read_identity(&self) -> crate::mcp_policy::Identity<'a> {
         crate::mcp_policy::Identity {
             subject: self.owner,
             scopes: &["infra:read"],
         }
+    }
+    /// Signed, bounded client identifier used for audit and rate limiting.
+    pub fn client_id(&self) -> &str {
+        &self.client_id
+    }
+    pub fn kind(&self) -> ClientKind {
+        self.kind
     }
 }
 
@@ -72,6 +121,13 @@ fn safe(s: &str) -> bool {
 }
 fn safe_value(v: &Value) -> bool {
     v.as_str().is_some_and(safe)
+}
+/// Conservative identifier charset for audit keys and allowlists.
+pub fn client_identifier(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 128
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-._:@".contains(&b))
 }
 fn has_any(v: &Value, keys: &[&str]) -> bool {
     keys.iter().any(|k| v.get(k).is_some())
@@ -148,6 +204,9 @@ fn object(s: &str) -> Option<Value> {
 pub(crate) fn config_valid(c: &Config<'_>, now: u64) -> bool {
     safe(c.owner)
         && now <= MAX_SAFE
+        && c.service_tokens.len() <= 32
+        && c.service_tokens.iter().all(|t| client_identifier(t))
+        && (c.mode == Mode::Access || c.service_tokens.is_empty())
         && match c.mode {
             Mode::OAuth => https(c.issuer) && https(c.audience),
             Mode::Access => {
@@ -162,10 +221,22 @@ pub(crate) fn config_valid(c: &Config<'_>, now: u64) -> bool {
 }
 /// Verify the exact signed bytes; no alternate algorithms, remote JWT keys, or
 /// implicit trust in Access headers. Only the verified owner/read scope escapes.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn verify<'a>(
     authorization: Option<&str>,
     c: &Config<'a>,
     now: u64,
+) -> Result<VerifiedIdentity<'a>, Deny> {
+    verify_with(authorization, c, now, &ring_rs256)
+}
+
+/// Same checks as [`verify`] with an injected RS256 primitive. Every header,
+/// key, claim and time rule stays in this function.
+pub fn verify_with<'a>(
+    authorization: Option<&str>,
+    c: &Config<'a>,
+    now: u64,
+    rs256: RsaVerify<'_>,
 ) -> Result<VerifiedIdentity<'a>, Deny> {
     if !config_valid(c, now) {
         return Err(Deny::Configuration);
@@ -239,12 +310,10 @@ pub fn verify<'a>(
     }
     let sig = decode(s).ok_or(Deny::Parse)?;
     let signed = token.get(..h.len() + 1 + p.len()).ok_or(Deny::Parse)?;
-    RsaPublicKeyComponents {
-        n: modulus.as_slice(),
-        e: &[1u8, 0, 1][..],
+    if !rs256(&modulus, signed.as_bytes(), &sig) {
+        return Err(Deny::Signature);
     }
-    .verify(&RSA_PKCS1_2048_8192_SHA256, signed.as_bytes(), &sig)
-    .map_err(|_| Deny::Signature)?;
+    let service = c.mode == Mode::Access && claim.get("common_name").is_some();
     let identity_ok = claim["iss"] == c.issuer
         && match c.mode {
             Mode::OAuth => {
@@ -257,13 +326,21 @@ pub fn verify<'a>(
                         .is_some_and(|s| s.len() <= 1024 && s.split(' ').any(|s| s == "infra:read"))
             }
             Mode::Access => {
-                claim["aud"]
+                let audience_ok = claim["aud"]
                     .as_array()
                     .is_some_and(|a| a.len() == 1 && a[0] == c.audience)
-                    && claim["type"] == "app"
-                    && claim["email"] == c.owner
-                    && safe_value(&claim["sub"])
-                    && claim.get("common_name").is_none()
+                    && claim["type"] == "app";
+                if service {
+                    // Service-token assertion: no user identity, exact allowlisted Client ID.
+                    audience_ok
+                        && claim.get("email").is_none()
+                        && claim["sub"].as_str().is_some_and(|s| s.len() <= 2048)
+                        && claim["common_name"].as_str().is_some_and(|cn| {
+                            client_identifier(cn) && c.service_tokens.contains(&cn)
+                        })
+                } else {
+                    audience_ok && claim["email"] == c.owner && safe_value(&claim["sub"])
+                }
             }
         };
     if !identity_ok {
@@ -280,7 +357,23 @@ pub fn verify<'a>(
     if iat > now || exp <= now || exp <= iat || exp - iat > 900 || !nbf_ok {
         return Err(Deny::Time);
     }
-    Ok(VerifiedIdentity { owner: c.owner })
+    let (client_id, kind) = match c.mode {
+        Mode::OAuth => (claim["client_id"].as_str(), ClientKind::OAuth),
+        Mode::Access if service => (claim["common_name"].as_str(), ClientKind::AccessService),
+        Mode::Access => (
+            claim["client_id"].as_str().or(Some("access-user")),
+            ClientKind::AccessUser,
+        ),
+    };
+    let client_id = client_id
+        .filter(|id| client_identifier(id))
+        .ok_or(Deny::Identity)?
+        .to_owned();
+    Ok(VerifiedIdentity {
+        owner: c.owner,
+        client_id,
+        kind,
+    })
 }
 
 /// Screen the whole incoming set before replacing a working key snapshot.
@@ -398,6 +491,7 @@ mod tests {
                     audience: "https://resource.example/mcp",
                     owner: "fixture-owner",
                     jwks: &jwks,
+                    service_tokens: &[],
                 }
             } else {
                 Config {
@@ -406,6 +500,7 @@ mod tests {
                     audience: &aud,
                     owner: "fixture@example.test",
                     jwks: &jwks,
+                    service_tokens: &[],
                 }
             };
             let result = verify(c["token"].as_str(), &cfg, 100000);
@@ -414,6 +509,79 @@ mod tests {
                 assert_eq!(identity.read_identity().scopes, &["infra:read"]);
             }
         }
+    }
+    #[test]
+    fn service_token_assertions_require_exact_aud_and_allowlist() {
+        let f: Value = serde_json::from_str(include_str!(
+            "../../../fixtures/migration/mcp-service-tokens.json"
+        ))
+        .unwrap();
+        let jwks = json!({"keys":[f["jwk"]]});
+        let aud = "a".repeat(64);
+        let allow: Vec<&str> = f["service_allowlist"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect();
+        let cfg = Config {
+            mode: Mode::Access,
+            issuer: "https://fixture.cloudflareaccess.com",
+            audience: &aud,
+            owner: "fixture@example.test",
+            jwks: &jwks,
+            service_tokens: &allow,
+        };
+        let cases = f["cases"].as_array().unwrap();
+        assert!(cases.len() >= 13);
+        for c in cases {
+            let r = verify(c["token"].as_str(), &cfg, 100000);
+            assert_eq!(r.is_ok(), c["accepted"] == true, "{}", c["name"]);
+            if let Ok(id) = r {
+                let kind = if c["kind"] == "service" {
+                    ClientKind::AccessService
+                } else {
+                    ClientKind::AccessUser
+                };
+                assert_eq!(id.kind(), kind, "{}", c["name"]);
+                let expected = c["client_id"].as_str().unwrap_or("access-user");
+                assert_eq!(id.client_id(), expected, "{}", c["name"]);
+                assert_eq!(id.read_identity().scopes, &["infra:read"]);
+                assert_eq!(id.read_identity().subject, "fixture@example.test");
+            }
+        }
+        // Empty allowlist denies the otherwise valid service assertion.
+        let svc = cases.iter().find(|c| c["name"] == "service_ok").unwrap();
+        let closed = Config {
+            service_tokens: &[],
+            ..cfg
+        };
+        assert!(matches!(
+            verify(svc["token"].as_str(), &closed, 100000),
+            Err(Deny::Identity)
+        ));
+        // Service tokens are an Access-only path; OAuth config with an allowlist is invalid.
+        let oauth = Config {
+            mode: Mode::OAuth,
+            issuer: "https://issuer.example/",
+            audience: "https://resource.example/mcp",
+            owner: "fixture-owner",
+            jwks: &jwks,
+            service_tokens: &allow,
+        };
+        assert!(matches!(
+            verify(svc["token"].as_str(), &oauth, 100000),
+            Err(Deny::Configuration)
+        ));
+        // Allowlist entries must be plain identifiers (no wildcards).
+        let wildcard = Config {
+            service_tokens: &["*"],
+            ..cfg
+        };
+        assert!(matches!(
+            verify(svc["token"].as_str(), &wildcard, 100000),
+            Err(Deny::Configuration)
+        ));
     }
     #[test]
     fn independent_signed_token_fixture() {
@@ -428,6 +596,7 @@ mod tests {
             audience: "https://resource.example/mcp",
             owner: "fixture-owner",
             jwks: &jwks,
+            service_tokens: &[],
         };
         let aud = "a".repeat(64);
         let access = Config {
@@ -436,6 +605,7 @@ mod tests {
             audience: &aud,
             owner: "fixture@example.test",
             jwks: &jwks,
+            service_tokens: &[],
         };
         for (cfg, raw) in [
             (

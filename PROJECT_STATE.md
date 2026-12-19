@@ -4,6 +4,9 @@
 ## CI and workflows · 2026-12-19 (observed via gh)
 Secret-free `.github/workflows/ci.yml` runs on PRs and pushes ([PR #4](https://github.com/kimdat546/infrastructure/pull/4)); only `ci.yml` and owner-dispatched `agent-release.yml` are allowed by `inventory validate`. `billing-read-once.yml` was removed from the tree; run 50371587506 evidence stays in git history. Policy: [AGENTS.md › Chính sách tự động](AGENTS.md#chính-sách-tự-động-owner-2026-12-19).
 
+## MCP multi-client · offline candidate · 2026-12-19
+Branch `mcp/multi-client` (PR into `ci/pr-checks`): the Rust MCP core supports generic Streamable HTTP clients. It adds loopback and allowlisted redirect policy, PKCE S256, configured clients (DCR off), Access service-token headless auth with an allowlist, a per-client rate limit and per-request audit. It is **not deployed**. The live `infra-mcp-dev` is unchanged (owner-reported `read_enabled:false`, ChatGPT-only redirect). The Access steps are pending the owner: [runbook](runbooks/MCP_MULTI_CLIENT.md).
+
 ## M2 FinOps · offline accepted; real Billing read blocked
 
 **2026-12-19 ICT, owner-reported.** The Billing read-once patch applied

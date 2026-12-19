@@ -5,6 +5,7 @@
 - [PR #3](https://github.com/kimdat546/infrastructure/pull/3) `review/m2-synthetic-bridge` → `main`: M1–M6 offline evidence; head `1299c4b` before PR #4.
 - [PR #4](https://github.com/kimdat546/infrastructure/pull/4) `ci/pr-checks` → `review/m2-synthetic-bridge`: secret-free CI, billing workflow removal, automation policy, this handoff.
 - `access/github-idp` → `ci/pr-checks`: operator Access check accepts OTP and/or GitHub IdPs; runbook owner steps for GitHub + passkey login. No Cloudflare change. Move the operator pin past `8fb20c6` before the owner ticks GitHub on the app.
+- PR `mcp/multi-client` → `ci/pr-checks`: MCP multi-client support (offline, not deployed). Owner-pending Access steps are in [runbooks/MCP_MULTI_CLIENT.md](runbooks/MCP_MULTI_CLIENT.md).
 - `ops/billing-read-once` is kept unchanged (evidence of run 50371587506); do not delete or push to it.
 
 ## Telemetry history/retention (2026-12-19, branch `telemetry/history-retention` → `ci/pr-checks`, [PR #7](https://github.com/kimdat546/infrastructure/pull/7))
@@ -36,6 +37,7 @@ Owner-triggered [run 50371587506](https://github.com/kimdat546/infrastructure/ac
 - `infra.hypercoding.dev` serves the private dashboard from [`b796167`](https://github.com/kimdat546/infrastructure/commit/b796167b1f632718b09186ca26b09b922737adfe) (2026-12-18).
 - Seven-day external trial pinned at [`8fb20c6`](https://github.com/kimdat546/infrastructure/commit/8fb20c647591d349268a4ca33f4db5db928f4570); current status unchecked.
 - ThinkPad telemetry ingress and D1 live with no device keys; agent signing workflow prepared, never run.
+- MCP: multi-client code and the new `infra-mcp-dev` Worker source (`apps/mcp`, Wasm `infra-mcp-edge`) are ready offline. Deployment, Access loopback/service-token configuration and `read_enabled` all wait on the owner. Docker runtime paused.
 - MCP/Docker runtime paused. Repository is temporarily public: keep private observations and credentials out of Git.
 
 ## Next
