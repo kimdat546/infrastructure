@@ -28,6 +28,7 @@ struct Fake {
     cancel_status: u16,
     cancelled: bool,
     dispatched_cid: Option<String>,
+    login: &'static str,
 }
 
 impl Fake {
@@ -48,6 +49,7 @@ impl Fake {
             cancel_status: 202,
             cancelled: false,
             dispatched_cid: None,
+            login: "kimdat546",
         }
     }
     fn posts(&self) -> Vec<&str> {
@@ -90,6 +92,7 @@ impl Http for Fake {
                 "full_name": "kimdat546/infrastructure", "visibility": self.visibility,
                 "private": self.visibility != "public", "archived": false, "disabled": false,
             })),
+            (Method::Get, "/user") => Self::ok(json!({"login": self.login})),
             (Method::Get, "/git/ref/heads/main") => Self::ok(json!({
                 "ref": "refs/heads/main", "object": {"type": "commit", "sha": HEAD},
             })),
@@ -428,7 +431,10 @@ fn denials_happen_before_any_dispatch() {
     );
     assert!(h.fake.log.is_empty(), "no request at all");
 
-    let checks: [Check; 3] = [
+    let checks: [Check; 4] = [
+        ("token account is not the repository owner", |f| {
+            f.login = "someone-else"
+        }),
         ("workflow digest differs from reviewed digest", |f| {
             f.workflow.push(b'#')
         }),

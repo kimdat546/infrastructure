@@ -89,7 +89,7 @@ impl Token {
 }
 
 fn safe_path(path: &str) -> bool {
-    path.starts_with("/repos/")
+    (path.starts_with("/repos/") || path == "/user")
         && path.len() <= 400
         && !path.contains("..")
         && path
@@ -255,7 +255,7 @@ mod tests {
 
     #[test]
     fn paths_are_constrained_and_responses_decoded() {
-        assert!(curl_args(Method::Get, "/user", None).is_none());
+        assert!(curl_args(Method::Get, "/users/x", None).is_none());
         assert!(curl_args(Method::Get, "/repos/o/r/../../x", None).is_none());
         assert!(curl_args(Method::Get, "/repos/o/r?x=1 2", None).is_none());
         let r = decode(b"{}\nINFRA_JOB_HTTP\n204").unwrap();

@@ -101,6 +101,16 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         if repo["archived"] != false || repo["disabled"] != false {
             return Err(JobError::Preflight("repository archived or disabled"));
         }
+        // Account: the credential must belong to the repository owner.
+        let owner = job.repo.split('/').next().unwrap_or_default();
+        let user = self
+            .get_json("/user")
+            .map_err(|_| JobError::Preflight("token account unreadable"))?;
+        if user["login"].as_str() != Some(owner) {
+            return Err(JobError::Preflight(
+                "token account is not the repository owner",
+            ));
+        }
         let git_ref = self
             .get_json(&format!("/repos/{}/git/ref/heads/{}", job.repo, ref_name))
             .map_err(|_| JobError::Preflight("ref not found"))?;
@@ -168,6 +178,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         let quota = json!({
             "checked_at": self.stamp(),
             "repository_visibility": visibility,
+            "credential_login": owner,
             "runner": "GitHub-hosted standard runner pinned by reviewed workflow digest",
             "basis": "GitHub Actions is free for standard GitHub-hosted runners in public repositories",
             "paid_overage_possible": false,
