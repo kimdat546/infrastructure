@@ -65,33 +65,35 @@ impl KeyStore {
             {
                 Self::new(fetch(issuer)?, super::now()?, TTL)
             }
-            Err(std::env::VarError::NotPresent) | Ok("file") => {
-                let path = std::env::var_os("INFRA_ACCESS_JWKS_FILE")?;
-                if !std::fs::symlink_metadata(&path).ok()?.is_file() {
-                    return None;
-                }
-                let mut bytes = Vec::new();
-                std::fs::File::open(path)
-                    .ok()?
-                    .take((LIMIT + 1) as u64)
-                    .read_to_end(&mut bytes)
-                    .ok()?;
-                let keys = mcp_auth::load_access_jwks(issuer, |_| {
-                    Some(JwksReply {
-                        status: 200,
-                        redirected: false,
-                        body: bytes,
-                    })
-                })?;
-                let expires = std::env::var("INFRA_ACCESS_JWKS_EXPIRES_UNIX")
-                    .ok()?
-                    .parse::<u64>()
-                    .ok()?;
-                let now = super::now()?;
-                Self::new(keys, now, expires.checked_sub(now)?)
-            }
+            Err(std::env::VarError::NotPresent) | Ok("file") => Self::load_file(issuer),
             _ => None,
         }
+    }
+
+    pub fn load_file(issuer: &str) -> Option<Self> {
+        let path = std::env::var_os("INFRA_ACCESS_JWKS_FILE")?;
+        if !std::fs::symlink_metadata(&path).ok()?.is_file() {
+            return None;
+        }
+        let mut bytes = Vec::new();
+        std::fs::File::open(path)
+            .ok()?
+            .take((LIMIT + 1) as u64)
+            .read_to_end(&mut bytes)
+            .ok()?;
+        let keys = mcp_auth::load_access_jwks(issuer, |_| {
+            Some(JwksReply {
+                status: 200,
+                redirected: false,
+                body: bytes,
+            })
+        })?;
+        let expires = std::env::var("INFRA_ACCESS_JWKS_EXPIRES_UNIX")
+            .ok()?
+            .parse::<u64>()
+            .ok()?;
+        let now = super::now()?;
+        Self::new(keys, now, expires.checked_sub(now)?)
     }
 
     pub fn start(self: &Arc<Self>, issuer: String) -> Option<()> {

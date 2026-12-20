@@ -9,6 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use infra_finops_json::mcp_auth::{self, Config, Mode};
+use infra_finops_json::project_summary::{self, Catalog};
 use serde_json::{Value, json};
 use static_assets::StaticAssets;
 use std::{
@@ -25,6 +26,7 @@ struct Settings {
     owner: String,
     keys: Arc<KeyStore>,
     assets: StaticAssets,
+    project_catalog: Option<Catalog>,
 }
 
 fn now() -> Option<u64> {
@@ -83,9 +85,10 @@ fn handle(s: &Settings, req: &Request, clock: u64) -> Response {
         jwks: &jwks,
         service_tokens: &[],
     };
-    if mcp_auth::verify(single(headers, "cf-access-jwt-assertion"), &cfg, clock).is_err() {
+    let Ok(identity) = mcp_auth::verify(single(headers, "cf-access-jwt-assertion"), &cfg, clock)
+    else {
         return error(StatusCode::UNAUTHORIZED, "unauthorized");
-    }
+    };
     if req.method() != axum::http::Method::GET {
         return error(StatusCode::METHOD_NOT_ALLOWED, "read_only");
     }
@@ -101,6 +104,18 @@ fn handle(s: &Settings, req: &Request, clock: u64) -> Response {
             json!({"schema_version":1,"authenticated":true,"role":"owner","read_only":true}),
         ),
         "/api/v1/dashboard" => response(StatusCode::OK, snapshot()),
+        path if path.starts_with("/api/v1/projects/") => {
+            let project = path
+                .strip_prefix("/api/v1/projects/")
+                .and_then(|rest| rest.strip_suffix("/summary"))
+                .unwrap_or_default();
+            let view =
+                project_summary::read(Some(&identity), &s.owner, s.project_catalog, project, clock);
+            match view {
+                Ok(view) => response(StatusCode::OK, view),
+                Err(_) => error(StatusCode::FORBIDDEN, "forbidden"),
+            }
+        }
         path => s
             .assets
             .get(path)
@@ -113,7 +128,7 @@ async fn route(State(s): State<Arc<Settings>>, req: Request) -> Response {
         None => error(StatusCode::SERVICE_UNAVAILABLE, "verification_unavailable"),
     }
 }
-fn load() -> Option<Settings> {
+fn access_settings() -> Option<(String, String, String)> {
     let issuer = std::env::var("INFRA_ACCESS_ISSUER").ok()?;
     let audience = std::env::var("INFRA_ACCESS_AUDIENCE").ok()?;
     let owner = std::env::var("INFRA_ACCESS_OWNER_EMAIL").ok()?;
@@ -128,6 +143,11 @@ fn load() -> Option<Settings> {
     {
         return None;
     }
+    Some((issuer, audience, owner))
+}
+
+fn load() -> Option<Settings> {
+    let (issuer, audience, owner) = access_settings()?;
     let keys = Arc::new(KeyStore::load(&issuer)?);
     let assets = match std::env::var_os("INFRA_PRIVATE_ASSETS_DIR") {
         Some(path) => StaticAssets::load(std::path::Path::new(&path))?,
@@ -140,11 +160,48 @@ fn load() -> Option<Settings> {
         owner,
         keys,
         assets,
+        project_catalog: Some(Catalog::Repository),
     })
 }
+// Origin-side CLI: preconfigured trust, file-only verification, no socket or
+// refresh. Only stdin is the client request, never an environment from a client.
+fn project_stdio() -> Option<Value> {
+    use std::io::Read;
+    if std::env::var("INFRA_ACCESS_JWKS_MODE").as_deref() != Ok("file") {
+        return None;
+    }
+    let (issuer, audience, owner) = access_settings()?;
+    let keys = KeyStore::load_file(&issuer)?;
+    let mut packet = Vec::new();
+    std::io::stdin()
+        .lock()
+        .take(20_481)
+        .read_to_end(&mut packet)
+        .ok()?;
+    let clock = now()?;
+    let jwks = keys.current(clock)?;
+    let cfg = Config {
+        mode: Mode::Access,
+        issuer: &issuer,
+        audience: &audience,
+        owner: &owner,
+        jwks: &jwks,
+        service_tokens: &[],
+    };
+    project_summary::cli_request(&cfg, Some(Catalog::Repository), clock, &packet).ok()
+}
 fn main() -> std::process::ExitCode {
-    if std::env::args().skip(1).collect::<Vec<_>>() != ["--local-read-only"] {
-        eprintln!("Usage: infra-api --local-read-only");
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.len() == 1 && args[0] == "--project-summary-stdio" {
+        if let Some(summary) = project_stdio() {
+            println!("{summary}");
+            return std::process::ExitCode::SUCCESS;
+        }
+        println!(r#"{{"error":"forbidden"}}"#);
+        return std::process::ExitCode::from(2);
+    }
+    if args.len() != 1 || args[0] != "--local-read-only" {
+        eprintln!("Usage: infra-api --local-read-only | --project-summary-stdio");
         return std::process::ExitCode::FAILURE;
     }
     let Some(settings) = load() else {
@@ -187,6 +244,7 @@ mod tests {
                 owner: "fixture@example.test".into(),
                 keys: Arc::new(KeyStore::new(json!({"keys":[f["jwk"]]}), 100000, 100).unwrap()),
                 assets: StaticAssets::default(),
+                project_catalog: Some(Catalog::Fixture),
             },
             f["access"].as_str().unwrap().into(),
         )
@@ -201,6 +259,42 @@ mod tests {
         }
         b.body(axum::body::Body::empty()).unwrap()
     }
+    #[test]
+    fn project_summary_uses_the_origin_gate_and_matches_cli() {
+        const PATH: &str = "/api/v1/projects/minevo-web/summary";
+        let (mut s, token) = fixture();
+        let get = || req("GET", PATH, Some(&token));
+        let r = handle(&s, &get(), 100_000);
+        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(r.headers()["cache-control"], "no-store");
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let bytes = rt
+            .block_on(axum::body::to_bytes(r.into_body(), 4096))
+            .unwrap();
+        let v: Value = serde_json::from_slice(&bytes).unwrap();
+        let expected = project_summary::fixture_cli(project_summary::PROJECT).unwrap();
+        assert_eq!(v, expected);
+        let auth = Some(token.as_str());
+        let other = "/api/v1/projects/ngoc-blog/summary";
+        let spoof = "/api/v1/projects/minevo-web/summary?owner=true";
+        for (method, path, assertion, status) in [
+            ("POST", PATH, auth, 405),
+            ("GET", PATH, None, 401),
+            ("GET", PATH, Some("not-a-signed-assertion"), 401),
+            ("GET", other, auth, 403),
+            ("GET", spoof, auth, 400),
+        ] {
+            let r = handle(&s, &req(method, path, assertion), 100_000);
+            assert_eq!(r.status(), status);
+        }
+        s.project_catalog = None;
+        assert_eq!(handle(&s, &get(), 100_000).status(), 403);
+        s.owner = "different@example.test".into();
+        assert_eq!(handle(&s, &get(), 100_000).status(), 401);
+    }
+
     #[test]
     fn signed_owner_only_and_no_mutation() {
         let (s, t) = fixture();

@@ -133,6 +133,17 @@ fn main() -> ExitCode {
             eprintln!("Job dispatch unavailable on this target.");
             ExitCode::FAILURE
         }
+    } else if args.first().is_some_and(|a| a == "project") {
+        #[cfg(not(target_arch = "wasm32"))]
+        if args.len() == 4
+            && args[1] == "summary"
+            && args[3] == "--fixture"
+            && let Some(project) = args[2].to_str()
+            && let Ok(view) = infra_finops_json::project_summary::fixture_cli(project)
+        {
+            return print_report(&view, false);
+        }
+        print_report(&serde_json::json!({"error":"forbidden"}), true)
     } else if args.first().is_some_and(|a| a == "placement") {
         let rest: Option<Vec<String>> = args[1..]
             .iter()
@@ -180,8 +191,11 @@ fn main() -> ExitCode {
         println!(
             "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
         );
+        #[cfg(unix)]
         println!("{}", infra_finops_json::jobs::USAGE);
         println!("{}", infra_finops_json::placement::USAGE);
+        #[cfg(not(target_arch = "wasm32"))]
+        println!("infra project summary minevo-web --fixture    Replay a project inventory view");
         println!(
             "infra release plan|apply|verify|rollback    M5 Worker release tool (runbooks/RELEASE.md)"
         );

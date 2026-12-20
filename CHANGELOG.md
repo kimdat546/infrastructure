@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-25: separate Unix job help from the Wasm build and add an owner-scoped project inventory view across read-only interfaces with offline regression tests; no deployment or new permission.
+
 - INFRA-24: bind the existing Mac infra-core/FinOps request, slot and receipt to one reviewed project/recipe; preserve old wire history and CLI arguments.
 
 - INFRA-22: add an offline, non-authorizing assessment for one known light workload; preserve existing placement commands and policies.

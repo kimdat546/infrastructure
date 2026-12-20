@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-25:** One scoped Rust view of a dated public inventory row is wired to native CLI/API and an in-process MCP profile. Fixture replay, historical inventory and live health are distinct. No live acceptance or change to deployed Access/MCP.
+
 **INFRA-24:** The Mac CLI now distinguishes project-bound receipts from historical unbound results, including old parity passes on the same pin. This is an offline code change, not evidence that a new job ran.
 
 **INFRA-22:** The [one-project CLI assessment](runbooks/SHARED_PLATFORM.md#infra-22-one-project-assessment-offline) is implemented for synthetic replay and unattested-input diagnostics. No verified real-source binding, execution or deployment.

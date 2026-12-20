@@ -6,7 +6,7 @@ Infrastructure serves more than one project. zptah/Mono owns AI task coordinatio
 |---|---|---|
 | Inventory and allocation | Three enrolled machines report normalized telemetry; the Rust placement CLI summarizes aggregates. One project-scoped synthetic assessment is implemented below; neither CLI reserves a host. | Use one project and workload class, measured capacity after reserves, a full evidence window, protected services and a cost bound. Return a reasoned hold on missing evidence. Require exclusive bounded admission separately. |
 | Build and test | CI checks this repository; the local Mac executor binds one infrastructure/FinOps recipe to the existing slot and private receipts (see [M3 Mac](M3_MAC.md#infra-24-project-bound-receipts)). The old hosted job workflow is paused. | Validate mixed-history, wrong-binding, cancellation and replay fixtures on the designated Mac. No additional project, executor, admission path or execution authority follows from this one recipe. |
-| CLI, API and MCP | CLI commands exist for inventory, FinOps, placement, jobs and release. The native API and read-only MCP are not general adapters for mutation. Access protects the private dashboard. | First expose the same project-scoped read models, source age and unknown states to authorized CLI/API/MCP clients. Test owner/nonowner and cross-project isolation. A future mutation API would require separate authority, review and idempotency; no new endpoint is enabled here. |
+| CLI, API and MCP | [INFRA-25](#infra-25-project-read-view) adds one owner-only historical project view, shared by three Rust adapters. No runtime deployment, private receipt or mutation. | Independently replay signed fixture parity and denial, then review trusted client integration separately. The MCP runtime remains on its existing baseline; it does not register this view. |
 | Release and rollback | The Worker release path, staging evidence, bounded production checks and a known-good platform version are documented in [RELEASE](RELEASE.md) and [PRIVATE_DASHBOARD](PRIVATE_DASHBOARD.md). | Introduce a reviewed target per project: exact input commit, immutable artifact/version and prior version. Compare scope, stage, health and Access denial before rollout. If postchecks fail use only the recorded target-specific recovery plan; keep immutable evidence. Never substitute a Git revision for a platform rollback version. |
 | Backup and alerts | Telemetry and operational records are not backups; no portfolio-wide restore guarantee or alert subscription exists. | For each stateful service define owner, retention, restore-point/time limits, isolated restore destination and a tested proof. Alert on stale intake, missed backup/restore and exhausted capacity using public-safe categories; no notifications or recurring job until approved. |
 | Cost | Policy targets USD 0 incremental cash; a missing Billing response or delayed credit report is not zero. | For the entire bounded duration verify existing capacity, eligible credit/allowance and a conservative worst case before admission; record decision source/time. Hold on unknown coverage, no upgrade/account rotation. Do not infer total bills from standard public CI compute. |
@@ -31,3 +31,58 @@ Check on a machine with the locked dependencies and Python 3 (SQLite):
 cargo test --locked --offline -p infra-finops-json --test placement_query
 cargo run --locked --offline -q -p infra-finops-json --bin infra -- placement assess minevo-web static-asset-audit --fixture
 ```
+
+## INFRA-25: project read view
+
+One contract, `project_summary::ProjectSummary`, describes the last recorded build state,
+framework and Node line for **minevo-web only**. The real source is the *compiled public*
+`inventory/projects.json` snapshot, not a current provider read. The report includes source kind
+and file, the inventory's UTC date, age in whole UTC calendar days, and a seven-day display
+freshness limit (7 is fresh; 8 is stale). These are observation dates, not build timestamps.
+Stale values remain explicitly historical. A missing/duplicate project row, missing/bad/future
+date or malformed catalog yields unknown with null values. Unsupported field values become
+null with partial/unknown field state. Even a fresh READY build never proves current service health.
+No private receipt, other project, candidate notes, account, hostname or token is projected.
+No invoice or placement is inferred.
+
+- **Fixture CLI**: `infra project summary minevo-web --fixture`. Replays a public *synthetic*
+  signed owner assertion and just the checked-in test catalog at its fixed clock. Source is
+  `synthetic_fixture`; there is no flag to promote fixture authority to repository access.
+- **Origin-side CLI**, for an operator-controlled stdio process: `infra-api --project-summary-stdio`.
+  The request is one bounded JSON object on stdin with exactly `project` and `assertion`.
+  The caller supplies no config; the origin uses its existing trusted issuer/audience/owner,
+  file-only public key snapshot and expiry. It opens no listener, performs no key refresh,
+  accepts no API target or data path, emits only the view or a generic denial and exits.
+  Do not put credentials on a command line or in logs. This is not an authorization boundary
+  against someone controlling the origin binary, startup environment or verification file.
+  Never delegate that bootstrap to a client or register a wrapper with caller-provided env.
+  With no trusted origin configuration, no real CLI read is available.
+- **Native API**: `GET /api/v1/projects/minevo-web/summary` on the *existing* native origin.
+  Same Host/Origin, verified owner Access session, method, input and no-store checks as
+  its other private routes. A client query/body cannot choose a binding, clock or source.
+  No deployed Worker route, dashboard surface or Access grant is added.
+- **MCP**: `get_project_summary` takes only `{"project":"minevo-web"}`. Listing/calling it
+  requires an explicit in-process project profile and a verified interactive owner with
+  read authority. OAuth/service identities are not new project grantees. Disabled MCP stays
+  disabled; existing profiles keep their old list. No change to the deployed profile, env,
+  client registration, scopes, rates or audit sink. The MCP tool result's text is the same
+  JSON object as the CLI/API, not an execution receipt.
+
+All three adapters perform their permission and exact-project check **before** loading the
+catalog. Requests cannot grant permission, select a data file, fall back to another project,
+reserve a slot or launch a job. A denied lookup cannot reveal whether a project exists.
+The stdio command and API use the same trust boundary: if a caller controls both the local
+verifier and its data, the output is a local replay, never proof from a deployed origin.
+
+Offline verification (no listener, production account or MCP runtime needed):
+```sh
+cargo test --locked --offline -p infra-finops-json project_summary
+cargo test --locked --offline -p infra-finops-json --test project_summary_cli
+cargo test --locked --offline -p infra-finops-json project_tool_requires
+cargo test --locked --offline -p infra-api project_summary
+cargo test --locked --offline -p infra-api --test project_stdio
+cargo run --locked --offline -q -p infra-finops-json --bin infra -- project summary minevo-web --fixture
+bash scripts/validate_rust_offline.sh
+```
+The separate help fix keeps the Unix-only job module out of the Wasm binary help;
+the native commands and the existing cross-target validation gate are unchanged.
