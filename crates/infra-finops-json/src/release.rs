@@ -468,7 +468,9 @@ pub fn run_checks(
     Ok(())
 }
 
-/// Probe base URL; for staging this enables workers.dev (previews off).
+pub(crate) const WINDOW_INCIDENT: &str = "probe_window_unconfirmed";
+pub(crate) const CLOSE_UNCONFIRMED: &str = "cannot confirm workers.dev and previews both disabled";
+
 /// Probe base URL. For staging this enables workers.dev (previews off) and
 /// waits until it answers consistently: right after enabling, some edges
 /// still return 404 (observed 2026-12-19). Any failure closes the window again.
@@ -481,13 +483,16 @@ fn open_window(
     match (&target.base_url, target.workers_dev) {
         (Some(u), WorkersDev::Disabled) => Ok(u.clone()),
         (None, WorkersDev::DuringProbes) => {
-            api.set_workers_dev(&target.script, true)?;
-            log.push(json!({"step":"workers_dev","enabled":true}));
+            // A failed response is not proof that the enable write was rejected.
             let opened = api
-                .workers_dev_base(&target.script)
+                .set_workers_dev(&target.script, true)
+                .and_then(|()| {
+                    log.push(json!({"step":"workers_dev","enabled":true}));
+                    api.workers_dev_base(&target.script)
+                })
                 .and_then(|base| warm_up(probe, &base, target, log).map(|()| base));
             if opened.is_err() {
-                let _ = close_window(api, probe, target, log);
+                close_window(api, probe, target, log)?;
             }
             opened
         }
@@ -535,22 +540,24 @@ fn close_window(
     if target.workers_dev != WorkersDev::DuringProbes {
         return Ok(());
     }
-    let mut state = (true, true);
     for attempt in 1..=CLOSE_ATTEMPTS {
-        api.set_workers_dev(&target.script, false)?;
-        state = api.workers_dev(&target.script)?;
-        if state == (false, false) {
+        // The write may have succeeded even when its response is lost. Only
+        // the independent read of BOTH flags confirms closure.
+        let sent = api.set_workers_dev(&target.script, false);
+        let observed = api.workers_dev(&target.script);
+        if observed == Ok((false, false)) {
             log.push(
                 json!({"step":"workers_dev","enabled":false,"previews":false,"attempt":attempt}),
             );
             return Ok(());
         }
-        probe.sleep(3);
+        log.push(json!({"step":"close_unconfirmed","attempt":attempt,"write_ack":sent.is_ok(),
+            "observed":observed.ok()}));
+        if attempt < CLOSE_ATTEMPTS {
+            probe.sleep(3);
+        }
     }
-    log.push(
-        json!({"step":"workers_dev","enabled":state.0,"previews":state.1,"attempt":CLOSE_ATTEMPTS}),
-    );
-    Err("workers.dev still enabled after probes".into())
+    Err(CLOSE_UNCONFIRMED.into())
 }
 
 const CLOSE_ATTEMPTS: u32 = 5;
@@ -626,7 +633,18 @@ pub struct Inputs<'a> {
     pub staging: Option<(&'a Target, &'a Value)>,
 }
 
-fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
+// No account access or probing is needed to know that this lane is closed.
+pub(crate) fn rollout_lane(command: &str, target: &Target) -> Result<(), String> {
+    if matches!(command, "plan" | "apply")
+        && target.kind == Kind::Production
+        && (target.name != "dashboard" || target.script != "infra-dashboard")
+    {
+        return Err("hold: no approved staging lane for this production target".into());
+    }
+    Ok(())
+}
+
+fn preflight(command: &str, i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
     if i.target.kind == Kind::Production && !i.allow_production {
         return Err(
             "production target requires separate owner authorization (--allow-production)".into(),
@@ -635,7 +653,12 @@ fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
     if !account_hash_ok(i.target, i.account_id) {
         return Err("account does not match the target".into());
     }
-    if i.commit.len() != 40 || !i.commit.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+    if i.commit.len() != 40
+        || !i
+            .commit
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
         return Err("commit must be a full 40-hex SHA".into());
     }
     match i.drill {
@@ -643,6 +666,7 @@ fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
         Some(DRILL_BROKEN) if i.target.drill_allowed => {}
         Some(_) => return Err("drill not allowed for this target".into()),
     }
+    rollout_lane(command, i.target)?;
     check_artifacts(i.target, i.modules)?;
     if !api.account_matches()? {
         return Err("credential cannot read the expected account".into());
@@ -706,7 +730,7 @@ fn pinned_version(api: &mut dyn Api, target: &Target, id: &str) -> Result<Versio
     Ok(version)
 }
 
-fn scope(t: &Target) -> Value {
+pub(crate) fn scope(t: &Target) -> Value {
     json!({
         "project": PROJECT, "target": t.name, "worker": t.script, "stage": t.kind,
         "account_sha256": t.account_sha256, "policy_sha256": sha256_hex(json!(t).to_string().as_bytes())
@@ -728,7 +752,9 @@ pub(crate) fn validate_record(t: &Target, doc: &Value, schema: &str) -> Result<(
     let mut copy = doc.clone();
     let sum = copy.as_object_mut().and_then(|o| o.remove("record_sha256"));
     if commit.len() != 40
-        || !commit.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        || !commit
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
         || sum != Some(json!(sha256_hex(copy.to_string().as_bytes())))
     {
         return Err("invalid release record or source revision".into());
@@ -761,6 +787,9 @@ fn staging_gate(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Res
                 return Err("staging release does not cover this candidate".into());
             }
             let checked = verify(stage, i.account_id, proof, api, probe)?;
+            if checked["outcome"] == WINDOW_INCIDENT {
+                return Err(CLOSE_UNCONFIRMED.into());
+            }
             if checked["ok"] != true {
                 return Err("current staging checks did not pass".into());
             }
@@ -773,7 +802,7 @@ fn staging_gate(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Res
 /// Read-only plan. Verifies the current version (the rollback target) is
 /// healthy before anything changes.
 pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<Value, String> {
-    preflight(i, api)?;
+    preflight("plan", i, api)?;
     let t = i.target;
     let mut log = vec![];
     let previous = if api.script_exists(&t.script)? {
@@ -890,7 +919,7 @@ pub fn apply(
     {
         return Err("plan does not match target/commit/drill".into());
     }
-    preflight(i, api)?;
+    preflight("apply", i, api)?;
     let planned = plan_doc["modules"]
         .as_array()
         .ok_or("plan modules missing")?
@@ -935,7 +964,10 @@ pub fn apply(
         log.push(json!({"step":"upload_version","ok":true,"version":id}));
         let uploaded = pinned_version(api, t, &id)?;
         check_runtime(t, &uploaded)?;
-        if uploaded.number <= previous["number"].as_u64().ok_or("invalid previous number")?
+        if uploaded.number
+            <= previous["number"]
+                .as_u64()
+                .ok_or("invalid previous number")?
             || !same_set(&uploaded.bindings, &prev_bindings)
         {
             return Err("uploaded version number or inherited bindings differ".into());
@@ -947,9 +979,11 @@ pub fn apply(
     };
     let candidate = &head.version;
     let mut restored = Value::Null;
+    let mut window_incident = false;
     let base = match open_window(api, probe, t, &mut log) {
         Ok(b) => b,
         Err(e) => {
+            window_incident = e == CLOSE_UNCONFIRMED;
             log.push(json!({"step":"probe_window","ok":false,"error":e}));
             String::new()
         }
@@ -1004,13 +1038,17 @@ pub fn apply(
             }
         };
     }
-    if let Err(e) = close_window(api, probe, t, &mut log) {
+    if !base.is_empty()
+        && let Err(e) = close_window(api, probe, t, &mut log)
+    {
         log.push(json!({"step":"close_window","ok":false,"error":e}));
-        outcome = match outcome {
-            "released" => "released_window_open",
-            "rolled_back" => "rollback_failed",
-            other => other,
-        };
+        window_incident = true;
+    }
+    // Keep the traffic/recovery verdict even if the probe-window incident
+    // takes precedence. A prior close failure is never silently downgraded.
+    let traffic_outcome = outcome;
+    if window_incident {
+        outcome = WINDOW_INCIDENT;
     }
     let doc = json!({
         "schema": EVIDENCE_SCHEMA,
@@ -1028,6 +1066,8 @@ pub fn apply(
         "candidate": candidate,
         "previous": previous,
         "outcome": outcome,
+        "traffic_outcome": traffic_outcome,
+        "window_failure": if window_incident { Some(CLOSE_UNCONFIRMED) } else { None },
         "ok": outcome == "released",
         "failure": failure,
         "log": log,
@@ -1107,7 +1147,8 @@ pub fn verify(
         "staging_sha256": evidence["staging_sha256"],
         "source_sha256": evidence["record_sha256"], "plan_sha256": evidence["plan_sha256"],
         "version": id, "ok": r.is_ok() && closed.is_ok(),
-        "failure": r.err().or(closed.err()), "log": log});
+        "outcome": if closed.is_err() { WINDOW_INCIDENT } else if r.is_ok() { "ok" } else { "failed" },
+        "probe_failure": r.as_ref().err(), "failure": closed.err().or(r.err()), "log": log});
     Ok(record(target, doc))
 }
 
@@ -1180,7 +1221,7 @@ pub fn rollback(
         let r = verify_version(api, probe, &base, target, want, &mut log)
             .and_then(|()| expect_current(api, target, &back));
         let closed = close_window(api, probe, target, &mut log);
-        r.and(closed)
+        closed.and(r)
     });
     let doc = json!({"schema": EVIDENCE_SCHEMA, "command": "rollback", "target": target.name,
         "source_sha256": evidence["record_sha256"], "plan_sha256": evidence["plan_sha256"],
@@ -1189,7 +1230,11 @@ pub fn rollback(
         "staging_sha256": evidence["staging_sha256"],
         "script": target.script, "account_sha256": target.account_sha256,
         "superseded": superseded, "restored": prev_id,
-        "outcome": if checked.is_ok() { "restored" } else { "restore_failed" },
+        "outcome": match &checked {
+            Err(e) if e == CLOSE_UNCONFIRMED => WINDOW_INCIDENT,
+            Ok(()) => "restored",
+            Err(_) => "restore_failed",
+        },
         "modules": modules, "bindings": bindings_json(&bindings),
         "ok": checked.is_ok(), "failure": checked.err(), "log": log});
     Ok(record(target, doc))
@@ -1261,6 +1306,10 @@ mod tests {
         sleeps: u64,
         stale_wd_reads: u32,
         lag_after_close: u32,
+        lose_enable_ack: bool,
+        lose_close_ack: bool,
+        preview_lingers: bool,
+        reject_http: bool,
         unreachable: bool,
     }
 
@@ -1306,7 +1355,10 @@ mod tests {
         fn set_workers_dev(&mut self, _: &str, enabled: bool) -> Result<(), String> {
             let mut w = self.w();
             w.calls.push(format!("wd:{enabled}"));
-            w.wd = (enabled, false);
+            w.wd = (enabled, !enabled && w.preview_lingers);
+            if (enabled && w.lose_enable_ack) || (!enabled && w.lose_close_ack) {
+                return Err("synthetic lost response".into());
+            }
             if !enabled && w.stale_wd_reads == 0 {
                 // Status reads lag the write once per close.
                 w.stale_wd_reads = std::mem::take(&mut w.lag_after_close);
@@ -1380,7 +1432,8 @@ mod tests {
             }
             let id = &w.active[0].0;
             let src = &w.versions.iter().find(|v| &v.0.id == id).unwrap().1[0].1;
-            let body = if String::from_utf8_lossy(src).contains("request_denied") {
+            let denied = String::from_utf8_lossy(src).contains("request_denied");
+            let body = if denied && !w.reject_http {
                 "{\"error\":\"request_denied\"}"
             } else {
                 "{\"error\":\"release_drill_broken\"}"
@@ -1640,7 +1693,14 @@ mod tests {
             assert!(verify(&t, ACCOUNT, &bad, &mut f.clone(), &mut f.clone()).is_err());
             assert!(rollback(&t, ACCOUNT, &bad, false, &mut f.clone(), &mut f.clone()).is_err());
         }
-        let fields = ["schema", "commit", "candidate", "previous", "modules", "plan_sha256"];
+        let fields = [
+            "schema",
+            "commit",
+            "candidate",
+            "previous",
+            "modules",
+            "plan_sha256",
+        ];
         for field in fields {
             let mut bad = ev.clone();
             bad[field] = Value::Null;
@@ -1827,6 +1887,17 @@ mod tests {
         pi.allow_production = true;
         pi.staging = Some((&s, &proof));
         let pp = plan(&pi, &mut api, &mut probe).unwrap();
+        for cmd in ["plan", "apply"] {
+            api.staging.w().lag_after_close = 99;
+            let blocked = match cmd {
+                "plan" => plan(&pi, &mut api, &mut probe),
+                _ => apply(&pi, &pp, &mut api, &mut probe),
+            };
+            assert_eq!(blocked.unwrap_err(), CLOSE_UNCONFIRMED);
+            assert!(api.production.w().calls.is_empty());
+            // Reset the simulated lag between the independent cases.
+            api.staging.w().stale_wd_reads = 0;
+        }
         probe.access_ok = false;
         assert!(apply(&pi, &pp, &mut api, &mut probe).is_err());
         assert_eq!(deploys(&api.production), 0);
@@ -1834,10 +1905,16 @@ mod tests {
         let ev = apply(&pi, &pp, &mut api, &mut probe).unwrap();
         assert_eq!(ev["staging_sha256"], proof["record_sha256"]);
         assert_eq!(ev["ok"], true);
-        assert_eq!(verify(&p, ACCOUNT, &ev, &mut api, &mut probe).unwrap()["ok"], true);
+        assert_eq!(
+            verify(&p, ACCOUNT, &ev, &mut api, &mut probe).unwrap()["ok"],
+            true
+        );
         let rb = rollback(&p, ACCOUNT, &ev, true, &mut api, &mut probe).unwrap();
         assert_eq!(rb["outcome"], "restored");
-        assert_eq!(verify(&p, ACCOUNT, &rb, &mut api, &mut probe).unwrap()["ok"], true);
+        assert_eq!(
+            verify(&p, ACCOUNT, &rb, &mut api, &mut probe).unwrap()["ok"],
+            true
+        );
     }
 
     #[test]
@@ -1894,6 +1971,8 @@ mod tests {
         let ev = run_apply(&f, &inputs(&t, &mods, None), &pl).unwrap();
         assert_eq!(ev["outcome"], "released", "{ev}");
         let mut prod = target(Kind::Production);
+        prod.name = "dashboard".into();
+        prod.script = "infra-dashboard".into();
         prod.bootstrap_allowed = false;
         let mut i = inputs(&prod, &mods, None);
         i.allow_production = true;
@@ -1990,7 +2069,43 @@ mod tests {
         f.w().lag_after_close = 99;
         let v = verify(&t, ACCOUNT, &rb, &mut f.clone(), &mut f.clone()).unwrap();
         assert_eq!(v["ok"], false);
-        assert_eq!(v["failure"], "workers.dev still enabled after probes");
+        assert_eq!(v["failure"], CLOSE_UNCONFIRMED);
+        assert_eq!(v["outcome"], WINDOW_INCIDENT);
+    }
+
+    #[test]
+    fn lost_enable_response_still_closes_and_confirms_even_without_close_ack() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        f.w().lose_enable_ack = true;
+        f.w().lose_close_ack = true;
+        let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
+        assert_eq!(err, "synthetic lost response");
+        assert_eq!(f.w().calls, ["wd:true", "wd:false"]);
+        assert_eq!(f.w().wd, (false, false));
+        f.w().preview_lingers = true;
+        let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
+        assert_eq!(err, CLOSE_UNCONFIRMED);
+        assert_eq!(f.w().wd, (false, true));
+        assert_eq!(deploys(&f), 0);
+    }
+
+    #[test]
+    fn verify_preserves_probe_error_but_escalates_unconfirmed_preview_closure() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let ev = run_apply(&f, &i, &run_plan(&f, &i).unwrap()).unwrap();
+        f.w().reject_http = true;
+        f.w().preview_lingers = true;
+        let v = verify(&t, ACCOUNT, &ev, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["outcome"], WINDOW_INCIDENT);
+        assert_eq!(v["failure"], CLOSE_UNCONFIRMED);
+        assert!(v["probe_failure"].as_str().unwrap().contains("post-check"));
+        assert_eq!(deploys(&f), 1);
     }
 
     #[test]

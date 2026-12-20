@@ -71,6 +71,8 @@ pub struct CloudflareApi {
     work: PathBuf,
     seq: u32,
     publication_attempted: bool,
+    probe_worker: Option<String>,
+    last_deploy_request: Option<String>,
 }
 
 struct Raw {
@@ -89,6 +91,8 @@ impl CloudflareApi {
             work: work.into(),
             seq: 0,
             publication_attempted: false,
+            probe_worker: None,
+            last_deploy_request: None,
         })
     }
 
@@ -324,7 +328,9 @@ fn utc_key(raw: &str) -> Option<(&str, u32)> {
     {
         return None;
     }
-    let nanos = fraction.bytes().fold(0, |n, b| n * 10 + u32::from(b - b'0'));
+    let nanos = fraction
+        .bytes()
+        .fold(0, |n, b| n * 10 + u32::from(b - b'0'));
     Some((second, nanos * 10u32.pow(9 - fraction.len() as u32)))
 }
 
@@ -426,13 +432,18 @@ impl Api for CloudflareApi {
         let r = self.json("GET", &p, &[], "workers.dev status")?;
         Ok((
             r["enabled"].as_bool().ok_or("missing workers.dev status")?,
-            r["previews_enabled"].as_bool().ok_or("missing previews status")?,
+            r["previews_enabled"]
+                .as_bool()
+                .ok_or("missing previews status")?,
         ))
     }
 
     fn set_workers_dev(&mut self, script: &str, enabled: bool) -> Result<(), String> {
         let p = format!("{}/subdomain", script_path(script)?);
         let body = self.json_body(&json!({"enabled": enabled, "previews_enabled": false}))?;
+        if enabled {
+            self.probe_worker = Some(script.into());
+        }
         self.json("POST", &p, &body, "workers.dev update")
             .map(|_| ())
     }
@@ -479,6 +490,7 @@ impl Api for CloudflareApi {
             "annotations": {"workers/message": message},
         }))?;
         self.publication_attempted = true;
+        self.last_deploy_request = Some(version.into());
         let r = self.json("POST", &p, &body, "deployment")?;
         Ok(version_id(r["id"].as_str().ok_or("missing deployment confirmation")?)?.into())
     }
@@ -705,8 +717,14 @@ fn load(root: &Path, path: &str, targets: &[Target]) -> Result<Value, String> {
         .strip_prefix(journal(root))
         .map_err(|_| "record outside journal")?;
     let mut parts = rel.iter();
-    let name = parts.next().and_then(|v| v.to_str()).ok_or("invalid target")?;
-    let file = parts.next().and_then(|v| v.to_str()).ok_or("invalid record")?;
+    let name = parts
+        .next()
+        .and_then(|v| v.to_str())
+        .ok_or("invalid target")?;
+    let file = parts
+        .next()
+        .and_then(|v| v.to_str())
+        .ok_or("invalid record")?;
     if parts.next().is_some() || !targets.iter().any(|t| t.name == name) {
         return Err("unexpected release record location".into());
     }
@@ -779,39 +797,156 @@ infra release rollback --evidence FILE [--allow-production]
 Env: INFRA_CF_ACCOUNT_ID (required), CLOUDFLARE_API_TOKEN (optional; else wrangler login),
 INFRA_WRANGLER (optional wrangler path). Evidence: .local/release/ (gitignored). See runbooks/RELEASE.md.";
 
-/// Entry point for `infra release ...`. Exit 0 ok, 1 refused/error,
-/// 3 post-check failed and rolled back, 4 rollback failed (act now).
+fn outcome(doc: &Value) -> &str {
+    doc["outcome"]
+        .as_str()
+        .unwrap_or(if doc["ok"] == false { "failed" } else { "ok" })
+}
+
+fn exit_status(doc: &Value) -> u8 {
+    match outcome(doc) {
+        "ok" | "released" | "restored" => 0,
+        "rolled_back" => 3,
+        "rollback_failed"
+        | "publication_unconfirmed"
+        | "restore_failed"
+        | "failed_no_rollback_target"
+        | "released_window_open"
+        | release::WINDOW_INCIDENT => 4,
+        _ => 1,
+    }
+}
+
+#[derive(Debug)]
+struct Failure {
+    code: u8,
+    detail: String,
+}
+
+impl From<String> for Failure {
+    fn from(detail: String) -> Self {
+        Self { code: 1, detail }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(detail: &str) -> Self {
+        detail.to_owned().into()
+    }
+}
+
+struct Completion<'a> {
+    target: &'a Target,
+    command: &'a str,
+    commit: Option<&'a str>,
+    source: Option<&'a Value>,
+    publication: bool,
+    probe_worker: Option<&'a str>,
+    last_deploy_request: Option<&'a str>,
+}
+
+impl Completion<'_> {
+    fn finish(
+        &self,
+        result: Result<Value, String>,
+        persist: impl FnOnce(&Value) -> Result<PathBuf, String>,
+    ) -> Result<(PathBuf, Value), Failure> {
+        let source = self.source.unwrap_or(&Value::Null);
+        let commit = self.commit.or_else(|| source["commit"].as_str());
+        let doc = match result {
+            Ok(doc) => doc,
+            Err(e) if e == release::CLOSE_UNCONFIRMED || self.publication => {
+                let status = if e == release::CLOSE_UNCONFIRMED {
+                    release::WINDOW_INCIDENT
+                } else {
+                    "publication_unconfirmed"
+                };
+                // Never an actionable plan or recovery receipt. A plan may
+                // have opened staging before producing any source document.
+                json!({"schema":"infra-release-incident-v1","command":self.command,
+                    "target":self.target.name,"scope":release::scope(self.target),
+                    "window_worker":self.probe_worker,"commit":commit,
+                    "source_sha256":source["record_sha256"],"previous":source["previous"]["version_id"],
+                    "previous_deployment":source["previous"]["deployment"],
+                    "last_deploy_request":self.last_deploy_request,
+                    "outcome":status,"ok":false,
+                    "failure":if e == release::CLOSE_UNCONFIRMED { release::CLOSE_UNCONFIRMED }
+                        else { "publication or subsequent verification unconfirmed" }})
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let path = match persist(&doc) {
+            Ok(path) => path,
+            Err(_) if self.publication || exit_status(&doc) == 4 => {
+                // No raw IO error, token, URLs, bindings, HTTP body, full
+                // evidence or fabricated version. Do not repeat publication.
+                let id = |v: Option<&str>| {
+                    v.and_then(|s| version_id(s).ok())
+                        .unwrap_or("unknown")
+                        .to_owned()
+                };
+                let candidate = id(doc["candidate"].as_str().or(source["candidate"].as_str()));
+                let previous = id(doc["previous"]["version_id"]
+                    .as_str()
+                    .or(source["previous"]["version_id"].as_str()));
+                let prior_head = id(doc["previous"]["deployment"]
+                    .as_str()
+                    .or(source["previous"]["deployment"].as_str()));
+                let last = id(self.last_deploy_request);
+                let commit = commit
+                    .filter(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .unwrap_or("unknown");
+                let window = if outcome(&doc) == release::WINDOW_INCIDENT {
+                    self.probe_worker.unwrap_or("unknown")
+                } else {
+                    "not-reported"
+                };
+                return Err(Failure {
+                    code: 4,
+                    detail: format!(
+                        "evidence NOT saved durably; stop, inspect live state, do not republish; \
+                         {} {} worker={} commit={commit} window={window} candidate={candidate} \
+                         previous={previous} previous_deployment={prior_head} last_deploy_request={last}",
+                        self.command, self.target.name, self.target.script
+                    ),
+                });
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Ok((path, doc))
+    }
+}
+
+/// Entry point for `infra release ...`: unconfirmed closure, publication or
+/// journal durability after a possible change requires human intervention.
 pub fn main(root: &Path, args: &[String]) -> ExitCode {
     match run(root, args) {
         Ok((path, doc)) => {
-            let outcome =
-                doc["outcome"]
-                    .as_str()
-                    .unwrap_or(if doc["ok"] == false { "failed" } else { "ok" });
             println!(
-                "{} {outcome}: evidence {}",
+                "{} {}: evidence {}",
                 doc["command"].as_str().unwrap_or("plan"),
+                outcome(&doc),
                 path.display()
             );
-            match outcome {
-                "rolled_back" => ExitCode::from(3),
-                "rollback_failed"
-                | "publication_unconfirmed"
-                | "restore_failed"
-                | "failed_no_rollback_target"
-                | "released_window_open" => ExitCode::from(4),
-                "failed" => ExitCode::from(1),
-                _ => ExitCode::SUCCESS,
-            }
+            ExitCode::from(exit_status(&doc))
         }
         Err(e) => {
-            eprintln!("infra release refused: {e}");
-            ExitCode::FAILURE
+            let label = if e.code == 4 { "INCIDENT" } else { "refused" };
+            eprintln!("infra release {label}: {}", e.detail);
+            ExitCode::from(e.code)
         }
     }
 }
 
-fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
+fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), Failure> {
+    run_with_token(root, args, Token::discover)
+}
+
+fn run_with_token(
+    root: &Path,
+    args: &[String],
+    discover: impl FnOnce() -> Result<Token, String>,
+) -> Result<(PathBuf, Value), Failure> {
     let (cmd, rest) = args.split_first().ok_or(HELP)?;
     let a = parse_args(rest)?;
     const MANIFEST: &[u8] = include_bytes!("../../../deploy/release/targets.json");
@@ -819,8 +954,6 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
         return Err("checkout release targets differ from this binary".into());
     }
     let targets = release::parse_targets(MANIFEST)?;
-    let account =
-        std::env::var("INFRA_CF_ACCOUNT_ID").map_err(|_| "INFRA_CF_ACCOUNT_ID is required")?;
     directory(&root.join(".local"))?;
     directory(&journal(root))?;
     let lock = std::fs::OpenOptions::new()
@@ -868,6 +1001,9 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
         .iter()
         .find(|t| t.name == target_name)
         .ok_or("unknown target")?;
+    release::rollout_lane(cmd, target)?;
+    let account =
+        std::env::var("INFRA_CF_ACCOUNT_ID").map_err(|_| "INFRA_CF_ACCOUNT_ID is required")?;
     if !release::account_hash_ok(target, &account) {
         return Err("INFRA_CF_ACCOUNT_ID does not match the target".into());
     }
@@ -884,7 +1020,10 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
         ) {
             return Err("unexpected release record role".into());
         }
-        pin(root, doc["commit"].as_str().ok_or("missing source revision")?)?;
+        pin(
+            root,
+            doc["commit"].as_str().ok_or("missing source revision")?,
+        )?;
     }
     let supplied = a
         .staging
@@ -918,7 +1057,7 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
         .mode(0o700)
         .create(&work)
         .map_err(|_| "cannot reserve fresh work directory")?;
-    let mut api = CloudflareApi::new(Token::discover()?, &account, &work)?;
+    let mut api = CloudflareApi::new(discover()?, &account, &work)?;
     let mut probe = CurlProbe::new(&work);
     let result = match cmd.as_str() {
         "plan" | "apply" => {
@@ -970,28 +1109,23 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
             &mut probe,
         ),
     };
-    let doc = match result {
-        Ok(doc) => doc,
-        Err(e) if api.publication_attempted => {
-            // A timeout or bad response is not evidence of zero side effects.
-            // This incident cannot be used as a plan, apply or rollback record.
-            let source = source_doc.as_ref().ok_or("missing release source")?;
-            json!({"schema":"infra-release-incident-v1","target":target.name,"command":cmd,
-                "scope":source["scope"],"commit":source["commit"],"source_sha256":source["record_sha256"],
-                "outcome":"publication_unconfirmed","ok":false,"failure":e})
-        }
-        Err(e) => return Err(e),
-    };
-    let path = save(root, &target.name, cmd, &doc)?;
-    Ok((path, doc))
+    Completion {
+        target,
+        command: cmd,
+        commit: a.commit.as_deref(),
+        source: source_doc.as_ref(),
+        publication: api.publication_attempted,
+        probe_worker: api.probe_worker.as_deref(),
+        last_deploy_request: api.last_deploy_request.as_deref(),
+    }
+    .finish(result, |doc| save(root, &target.name, cmd, doc))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn save_collision_does_not_replace_or_truncate_either_record() {
+    fn fixture_root(tag: &str) -> PathBuf {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let local = repo.join(".local");
         directory(&local).unwrap();
@@ -999,10 +1133,16 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let root = local.join(format!("m5-journal-test-{stamp}-{}", std::process::id()));
+        let root = local.join(format!("m5-{tag}-{stamp}-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         directory(&root.join(".local")).unwrap();
         directory(&journal(&root)).unwrap();
+        root
+    }
+
+    #[test]
+    fn save_collision_does_not_replace_or_truncate_either_record() {
+        let root = fixture_root("journal");
         let doc = json!({"target":"dashboard-staging","synthetic":true});
         let save = || save_at(&root, "dashboard-staging", "apply", &doc, 123).unwrap();
         let first = save();
@@ -1019,6 +1159,137 @@ mod tests {
         let legacy = journal(&root).join("dashboard-staging/123-apply.json");
         assert!(load(&root, legacy.to_str().unwrap(), &targets).is_err());
         assert!(load(&root, "other/example", &targets).is_err());
+    }
+
+    const TARGETS: &[u8] = include_bytes!("../../../deploy/release/targets.json");
+    const PIN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    fn target(name: &str) -> Target {
+        release::parse_targets(TARGETS)
+            .unwrap()
+            .into_iter()
+            .find(|t| t.name == name)
+            .unwrap()
+    }
+
+    #[test]
+    fn telemetry_rollout_holds_before_credentials_build_or_probes() {
+        let root = fixture_root("telemetry");
+        let dir = root.join("deploy/release");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("targets.json"), TARGETS).unwrap();
+        let unrelated = json!({"target":"dashboard-staging","synthetic":true});
+        let proof = save_at(&root, "dashboard-staging", "apply", &unrelated, 7).unwrap();
+        let run = |args: Vec<String>| {
+            let err = run_with_token(&root, &args, || panic!("unexpected token discovery"));
+            assert_eq!(
+                err.unwrap_err().detail,
+                "hold: no approved staging lane for this production target"
+            );
+            assert!(!journal(&root).join("work").exists());
+        };
+        for with_proof in [false, true] {
+            let mut args = vec![
+                "plan".into(),
+                "--target".into(),
+                "telemetry".into(),
+                "--commit".into(),
+                PIN.into(),
+                "--allow-production".into(),
+            ];
+            if with_proof {
+                args.push("--staging-evidence".into());
+                args.push(proof.to_str().unwrap().into());
+            }
+            run(args);
+            let staged = with_proof.then_some(&unrelated);
+            let input = json!({"target":"telemetry","staging":staged,"commit":PIN});
+            let path = save_at(&root, "telemetry", "plan", &input, 7).unwrap();
+            run(vec![
+                "apply".into(),
+                "--plan".into(),
+                path.to_str().unwrap().into(),
+                "--allow-production".into(),
+            ]);
+        }
+        // This static prohibition is not imposed on target-bound recovery.
+        for cmd in ["verify", "rollback"] {
+            assert!(release::rollout_lane(cmd, &target("telemetry")).is_ok());
+        }
+    }
+
+    #[test]
+    fn cli_completion_persists_exit_four_for_nested_plan_window_without_source() {
+        let t = target("dashboard");
+        let c = Completion {
+            target: &t,
+            command: "plan",
+            commit: Some(PIN),
+            source: None,
+            publication: false,
+            probe_worker: Some("infra-dashboard-staging"),
+            last_deploy_request: None,
+        };
+        let result = Err(release::CLOSE_UNCONFIRMED.into());
+        let (_, doc) = c
+            .finish(result, |doc| {
+                assert_eq!(doc["schema"], "infra-release-incident-v1");
+                assert!(doc["source_sha256"].is_null());
+                assert_eq!(doc["target"], "dashboard");
+                assert_eq!(doc["window_worker"], "infra-dashboard-staging");
+                assert_eq!(doc["commit"], PIN);
+                Ok("synthetic".into())
+            })
+            .unwrap();
+        assert_eq!(exit_status(&doc), 4);
+        assert_eq!(exit_status(&json!({"ok":false})), 1);
+        let not_saved = c
+            .finish(Err(release::CLOSE_UNCONFIRMED.into()), |_| Err("io".into()))
+            .unwrap_err();
+        assert_eq!(not_saved.code, 4);
+        assert!(not_saved.detail.contains("evidence NOT saved durably"));
+        assert!(not_saved.detail.contains("window=infra-dashboard-staging"));
+    }
+
+    #[test]
+    fn journal_io_failure_after_possible_publication_is_an_unsaved_incident() {
+        let t = target("dashboard");
+        let prev = "a675f850-06e3-4e24-b21b-717cdd38506c";
+        let next = "f675f850-06e3-4e24-b21b-717cdd38506c";
+        let src = json!({"commit":PIN,"previous":{"version_id":prev}});
+        let c = Completion {
+            target: &t,
+            command: "apply",
+            commit: None,
+            source: Some(&src),
+            publication: true,
+            probe_worker: None,
+            last_deploy_request: Some(next),
+        };
+        let released = json!({"outcome":"released","candidate":next});
+        for result in [Ok(released), Err("synthetic lost response".into())] {
+            for phase in ["create", "write", "file sync", "directory sync"] {
+                let err = c
+                    .finish(result.clone(), |_| {
+                        Err(std::io::Error::other(format!("private {phase}")).to_string())
+                    })
+                    .unwrap_err();
+                assert_eq!(err.code, 4);
+                for text in ["evidence NOT saved", "do not republish", PIN, prev, next] {
+                    assert!(err.detail.contains(text));
+                }
+                assert!(!err.detail.contains("private"));
+                assert!(!err.detail.contains("synthetic lost response"));
+            }
+        }
+        let untouched = Completion {
+            publication: false,
+            ..c
+        };
+        let err = untouched
+            .finish(Err("ordinary hold".into()), |_| panic!("unexpected save"))
+            .unwrap_err();
+        assert_eq!(err.code, 1);
     }
 
     #[test]

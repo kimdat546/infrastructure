@@ -36,6 +36,34 @@ to deploy, verify or restore. Do not upgrade or rehash one by hand. Start a
 fresh plan using current evidence; do not substitute a recorded prior version
 from another Worker or a source SHA.
 
+### Unconfirmed closure or evidence: stop on exit 4
+
+An attempted staging enable is ambiguous until a disable has been attempted
+and an independent status read reports **both** workers.dev and previews off.
+A lost enable/disable acknowledgement is not a status read. Bounded close
+attempts still run after warm-up or HTTP errors. A failure to confirm closure
+takes priority over a simultaneous probe error. This applies to direct verify
+and nested dashboard production plan/apply: a staging incident blocks production
+before upload. A plan can save a private incident even without a source receipt.
+It is not a plan or permission to run a release. No existing open endpoint is
+taken over on entry; failure of the at-rest preflight still refuses the operation.
+
+If traffic could have changed but evidence creation, writing or either sync
+failed, exit 4 reports that evidence was **not durably saved**. Keep the
+command, requested target, source commit, possible candidate, last requested
+platform version and recorded previous identity shown locally. Unknown is not
+a version. An unconfirmed window identifies the Worker to inspect (for a
+production dashboard plan this may be **staging**, not production). Stop all
+publishers. Have the owner inspect the actual deployment/version and confirm
+both window flags; do not rerun apply, infer traffic from a submitted request,
+or use an incomplete file for rollback. Use only an intact, verified recovery
+record matching that exact active deployment. If none exists, recovery requires
+separate owner review, not a guessed publish. No provider CAS is available.
+
+Telemetry **plan/apply** hold before credential discovery, building or provider
+access, with or without dashboard staging proof. This is not an exception to
+the checks for verify/rollback of a valid, scoped record already held.
+
 Both automatic and manual recovery compare the live **deployment ID and version
 at 100%** with the recorded candidate before writing. This detects a newer version,
 split traffic, and a separate rollout of the same version. The recovery target
@@ -97,7 +125,7 @@ cargo build --locked -p infra-finops-json --bin infra
 ./target/debug/infra release rollback --evidence .local/release/dashboard-staging/<printed-apply-file>
 ```
 
-Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before the upload. 3 = post-check failed and the rollback was verified. 4 = rollback failed, workers.dev did not close, or there was no rollback target. **Exit 4 needs a person now.**
+Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before the upload. 3 = post-check failed and the rollback was verified. 4 = a recovery, publication, probe-window closure or required evidence write is unconfirmed, or there was no rollback target. **Exit 4 needs a person now.**
 
 `rollback` restores only the `previous.version_id` recorded and verified in an apply evidence file. A Git SHA is never used as a version to restore. The tool records which version it superseded.
 

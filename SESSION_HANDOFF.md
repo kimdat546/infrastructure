@@ -1,6 +1,6 @@
 # Infrastructure handoff
 
-**INFRA-26:** [M5 release scope and recovery](runbooks/RELEASE.md#infra-26-release-scope-and-recovery-journal-v2-offline-change). Offline patch on `783368de`; QA on the locked Rust toolchain is pending. Legacy plans cannot authorize writes. No real release, secret, account or private evidence was accessed.
+**INFRA-26:** [M5 release scope and recovery](runbooks/RELEASE.md#infra-26-release-scope-and-recovery-journal-v2-offline-change). Patch 01 on `783368de`: owner Mac QA reported 227/227 tests, Clippy and Wasm passed; formatting and incident-path corrections follow in patch 02 on `4c9785b3`. Patch 02's Rust toolchain QA is pending. Legacy plans cannot authorize writes. No real release, secret, account or private evidence was accessed.
 
 **INFRA-25:** [Project read view](runbooks/SHARED_PLATFORM.md#infra-25-project-read-view) on main `7edadd2f`. Verify the signed fixture, project denial and Wasm gate on a machine with the locked toolchain. No real session, deployment, new grant or MCP activation.
 
