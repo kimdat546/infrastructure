@@ -20,7 +20,8 @@ impl Clock {
     fn from_epoch(seconds: u64, millis: u32) -> Result<Self, Error> {
         let mut days = seconds / 86400;
         let mut year = 1970_u16;
-        let leap = |y: u16| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+        let leap =
+            |y: u16| y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
         loop {
             let length = if leap(year) { 366 } else { 365 };
             if days < length {

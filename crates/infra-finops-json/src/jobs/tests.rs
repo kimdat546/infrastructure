@@ -3,6 +3,7 @@ use super::engine::{Clock, Engine, JobError};
 use super::journal::tests::TempDir;
 use super::journal::{self, Journal, State};
 use super::policy::{self, Job};
+use super::preflight::{HISTORICAL, OWNER, REPO as REPO_ID, WORKFLOW as WF_ID};
 use super::transport::{Http, Method, NetError, Response};
 use super::{exit_code, new_cid};
 use base64::Engine as _;
@@ -22,7 +23,16 @@ struct Fake {
     workflow: Vec<u8>,
     foreign_active: bool,
     dispatch: Result<u16, NetError>,
-    copies: usize,
+    private_logs: bool,
+    task: String,
+    edit: fn(&str, &mut Value),
+    edit_run: fn(&mut Value),
+    unavailable: &'static str,
+    reads: usize,
+    interrupt_save: Option<std::path::PathBuf>,
+    history: Vec<Value>,
+    result: &'static str,
+    drift_after: usize,
     run_head: String,
     statuses: VecDeque<(&'static str, Option<&'static str>)>,
     cancel_status: u16,
@@ -38,8 +48,17 @@ impl Fake {
             visibility: "public",
             workflow: WORKFLOW.to_vec(),
             foreign_active: false,
-            dispatch: Ok(204),
-            copies: 1,
+            dispatch: Ok(200),
+            private_logs: true, // simulated protected log sink, unavailable on GitHub public
+            task: "probe".into(),
+            edit: |_, _| {},
+            edit_run: |_| {},
+            unavailable: "never",
+            reads: 0,
+            interrupt_save: None,
+            history: vec![],
+            result: "success",
+            drift_after: usize::MAX,
             run_head: HEAD.into(),
             statuses: VecDeque::from([
                 ("queued", None),
@@ -68,9 +87,11 @@ impl Fake {
     fn run(&self) -> Value {
         json!({
             "id": 77, "run_attempt": 1, "event": "workflow_dispatch",
+            "workflow_id":WF_ID,"actor":{"id":OWNER},"triggering_actor":{"id":OWNER},
+            "repository":{"id":REPO_ID},"head_repository":{"id":REPO_ID},
             "head_sha": self.run_head, "head_branch": "main",
             "path": ".github/workflows/m3-probe.yml",
-            "display_title": format!("m3-probe {}", self.dispatched_cid.clone().unwrap_or_default()),
+            "display_title": format!("m3-{} {}", self.task,self.dispatched_cid.clone().unwrap_or_default()),
             "html_url": "https://github.com/kimdat546/infrastructure/actions/runs/77",
             "status": "queued", "conclusion": null,
         })
@@ -78,6 +99,10 @@ impl Fake {
 }
 
 impl Http for Fake {
+    fn private_bounded_logs(&self) -> bool {
+        self.private_logs
+    }
+
     fn send(
         &mut self,
         method: Method,
@@ -87,54 +112,80 @@ impl Http for Fake {
         let body_text = body.map(|b| String::from_utf8(b.to_vec()).unwrap());
         self.log.push((method, path.into(), body_text.clone()));
         let rest = path.strip_prefix(REPO).unwrap_or(path);
-        match (method, rest) {
-            (Method::Get, "") => Self::ok(json!({
-                "full_name": "kimdat546/infrastructure", "visibility": self.visibility,
-                "private": self.visibility != "public", "archived": false, "disabled": false,
-            })),
-            (Method::Get, "/user") => Self::ok(json!({"login": self.login})),
-            (Method::Get, "/git/ref/heads/main") => Self::ok(json!({
-                "ref": "refs/heads/main", "object": {"type": "commit", "sha": HEAD},
-            })),
-            (Method::Get, p) if p.starts_with("/contents/.github/workflows/m3-probe.yml?ref=") => {
-                Self::ok(json!({
-                    "encoding": "base64",
-                    "content": base64::engine::general_purpose::STANDARD.encode(&self.workflow),
-                }))
+        if rest == self.unavailable {
+            return Err(NetError::Timeout);
+        }
+        let mut data = match (method, rest) {
+            (Method::Get, "") => json!({
+                "id":REPO_ID,"full_name":"kimdat546/infrastructure","owner":{"id":OWNER},
+                "visibility":self.visibility,"private":self.visibility!="public",
+                "archived":false,"disabled":false,"default_branch":"main","permissions":{"push":true}
+            }),
+            (Method::Get, "/user") => json!({"login":self.login,"id":OWNER}),
+            (Method::Get, "/rate_limit") => {
+                json!({"resources":{"core":{"remaining":4900,"limit":5000,"reset":1_797_671_000}}})
             }
-            (Method::Get, "/actions/workflows/m3-probe.yml") => Self::ok(json!({
-                "path": ".github/workflows/m3-probe.yml", "state": "active",
-            })),
-            (Method::Get, "/actions/workflows/m3-probe.yml/runs?per_page=50") => {
-                let runs = if self.foreign_active {
-                    vec![json!({"status": "in_progress", "display_title": "m3-probe someone-else"})]
-                } else {
-                    vec![json!({"status": "completed", "display_title": "m3-probe old"})]
+            (Method::Get, "/git/ref/heads/main") => {
+                json!({"ref":"refs/heads/main","object":{"type":"commit","sha":HEAD}})
+            }
+            (Method::Get, p) if p.starts_with("/contents/") => {
+                let file = p
+                    .strip_prefix("/contents/")
+                    .unwrap()
+                    .strip_suffix(&format!("?ref={HEAD}"))
+                    .unwrap();
+                let bytes = match file {
+                    ".github/workflows/ci.yml" => {
+                        include_bytes!("../../../../.github/workflows/ci.yml").as_slice()
+                    }
+                    "policies/jobs.json" => POLICY,
+                    "policies/costs.json" => {
+                        include_bytes!("../../../../policies/costs.json").as_slice()
+                    }
+                    _ => &self.workflow,
                 };
-                Self::ok(json!({"workflow_runs": runs}))
+                json!({"encoding":"base64","path":file,"type":"file","content":base64::engine::general_purpose::STANDARD.encode(bytes)})
             }
-            (
-                Method::Get,
-                "/actions/workflows/m3-probe.yml/runs?event=workflow_dispatch&per_page=50",
-            ) => {
-                let mut runs = vec![json!({"display_title": "m3-probe m3-ffffffffffffffff"})];
-                if self.dispatched_cid.is_some() {
-                    runs.extend(std::iter::repeat_n(self.run(), self.copies));
+            (Method::Get, "/actions/workflows/m3-probe.yml") => {
+                json!({"id":WF_ID,"path":".github/workflows/m3-probe.yml","state":"active"})
+            }
+            (Method::Get, p) if p.starts_with("/actions/workflows/ci.yml/runs?") => json!({
+                "total_count":1,"workflow_runs":[{"id":99,"run_attempt":1,"repository":{"id":REPO_ID},"path":".github/workflows/ci.yml","workflow_id":460112882,"head_branch":"main","event":"push","head_sha":HEAD,"status":"completed","conclusion":"success"}]
+            }),
+            (Method::Get, p)
+                if p.starts_with("/actions/workflows/m3-probe.yml/runs?per_page=25&page=") =>
+            {
+                let page = p.rsplit('=').next().unwrap().parse::<usize>().unwrap();
+                let mut runs = self.history.clone();
+                if self.foreign_active {
+                    let mut run = self.run();
+                    run["status"] = "in_progress".into();
+                    runs.push(run);
                 }
-                Self::ok(json!({"workflow_runs": runs}))
+                json!({"total_count":runs.len(),"workflow_runs":runs.iter().skip((page-1)*25).take(25).collect::<Vec<_>>()})
             }
             (Method::Post, "/actions/workflows/m3-probe.yml/dispatches") => {
-                let v: Value = serde_json::from_str(body_text.as_deref().unwrap()).unwrap();
-                let status = self.dispatch?;
-                if !(300..500).contains(&status) {
-                    self.dispatched_cid =
-                        v["inputs"]["correlation_id"].as_str().map(str::to_string);
+                let v: Value = serde_json::from_slice(body.unwrap()).unwrap();
+                self.task = v["inputs"]["task"].as_str().unwrap().into();
+                self.dispatched_cid = v["inputs"]["correlation_id"].as_str().map(String::from);
+                if let Some(tmp) = &self.interrupt_save {
+                    std::fs::write(tmp, b"partial").unwrap();
                 }
-                Ok(Response {
+                let status = self.dispatch?;
+                let mut result = json!({"workflow_run_id":77});
+                (self.edit)(rest, &mut result);
+                return Ok(Response {
                     status,
-                    body: vec![],
-                })
+                    body: serde_json::to_vec(&result).unwrap(),
+                });
             }
+            (Method::Get, "/actions/runs/99/attempts/1/jobs?per_page=4") => json!({
+                "total_count":3,
+                "jobs":(["rust","dashboard","edge"].map(|name| json!({
+                    "name":name,"status":"completed","conclusion":"success","head_sha":HEAD,
+                    "head_branch":"main","labels":["ubuntu-24.04"],"run_attempt":1,"run_id":99
+                })))
+            }),
             (Method::Get, "/actions/runs/77") => {
                 let (status, conclusion) = if self.cancelled {
                     ("completed", Some("cancelled"))
@@ -143,31 +194,42 @@ impl Http for Fake {
                 } else {
                     self.statuses[0]
                 };
+                self.reads += 1;
                 let mut run = self.run();
+                if self.reads > self.drift_after {
+                    run["run_attempt"] = 2.into();
+                }
                 run["status"] = status.into();
                 run["conclusion"] = conclusion.into();
-                Self::ok(run)
+                if let Some(c) = conclusion {
+                    self.result = c;
+                }
+                (self.edit_run)(&mut run);
+                run
             }
             (Method::Post, "/actions/runs/77/cancel") => {
-                if self.cancel_status == 202 {
-                    self.cancelled = true;
-                }
-                Ok(Response {
+                self.cancelled = self.cancel_status == 202;
+                return Ok(Response {
                     status: self.cancel_status,
                     body: vec![],
-                })
+                });
             }
-            (Method::Get, "/actions/runs/77/jobs?per_page=50") => {
-                Self::ok(json!({"jobs": [{"name": "probe"}]}))
+            (Method::Get, "/actions/runs/77/attempts/1/jobs?per_page=2") => json!({
+                "total_count":1,"jobs":[{"id":82,"name":self.task,"run_id":77,"status":"completed",
+                "head_sha":HEAD,"head_branch":"main","run_attempt":1,"labels":["ubuntu-24.04"],"conclusion":self.result,
+                "steps":[{"name":"Validate request","status":"completed","conclusion":"success"},
+                {"name":if self.task=="probe"{"Bounded probe"}else{"Test reviewed infra-core"},"status":"completed","conclusion":"success"}]}]
+            }),
+            (Method::Get, "/actions/runs/77/artifacts?per_page=1") => {
+                json!({"total_count":0,"artifacts":[]})
             }
             (Method::Get, "/actions/runs/77/timing") => {
-                Self::ok(json!({"billable": {"UBUNTU": {"total_ms": 0, "jobs": 1}}}))
+                json!({"billable":{"UBUNTU":{"total_ms":0,"jobs":1,"job_runs":[{"job_id":82,"duration_ms":0}]}}})
             }
-            _ => Ok(Response {
-                status: 404,
-                body: vec![],
-            }),
-        }
+            _ => panic!("unexpected request: {method:?} {path}"),
+        };
+        (self.edit)(rest, &mut data);
+        Self::ok(data)
     }
 }
 
@@ -183,8 +245,19 @@ impl Clock for FakeClock {
     }
 }
 
+// Only the simulated API exercises a future enabled lifecycle.
+fn simulated_job(name: &str) -> Job {
+    let mut job = policy::load(POLICY, name).unwrap();
+    job.execution_enabled = true;
+    job
+}
+
+fn core_job() -> Job {
+    simulated_job("m3-core-test")
+}
+
 fn job() -> Job {
-    policy::load(POLICY, "m3-probe").unwrap()
+    simulated_job("m3-probe")
 }
 
 struct Harness {
@@ -197,7 +270,7 @@ struct Harness {
 impl Harness {
     fn new(tag: &str) -> Self {
         let dir = TempDir::new(tag);
-        let journal = Journal::open(&dir.0).unwrap();
+        let journal = Journal::init(&dir.0).unwrap();
         Self {
             _dir: dir,
             journal,
@@ -210,7 +283,6 @@ impl Harness {
             http: &mut self.fake,
             clock: &mut self.clock,
             journal: &self.journal,
-            poll_seconds: 10,
         }
     }
     fn dispatch(
@@ -221,6 +293,27 @@ impl Harness {
         let job = job();
         self.engine()
             .dispatch(&job, "main", inputs, Some(5), cid, true)
+    }
+}
+
+#[test]
+fn paused_policy_refuses_both_tasks_even_with_private_logs() {
+    for name in ["m3-probe", "m3-core-test"] {
+        let task = policy::load(POLICY, name).unwrap();
+        let mut h = Harness::new("paused");
+        assert_eq!(
+            h.engine().dispatch(&task, "main", &[], None, CID, true),
+            Err(JobError::Denied("workflow execution paused"))
+        );
+        assert!(h.fake.log.is_empty());
+        assert!(h.journal.list().unwrap().is_empty());
+        assert!(
+            task.check_request("main", &[("execution_enabled".into(), "true".into())])
+                .is_err()
+        );
+        let mut policy: Value = serde_json::from_slice(POLICY).unwrap();
+        policy["jobs"][name]["execution_enabled"] = true.into();
+        assert!(policy::load(&serde_json::to_vec(&policy).unwrap(), name).is_err());
     }
 }
 
@@ -265,12 +358,14 @@ fn success_is_watched_to_conclusion_and_journaled() {
     .unwrap();
     assert_eq!(
         body,
-        json!({"ref": "main", "inputs": {"correlation_id": CID, "sleep_seconds": "0"}})
+        json!({"ref": "main", "inputs": {"correlation_id": CID, "sleep_seconds": "0","expected_sha":HEAD,"task":"probe"}})
     );
     assert_eq!(h.journal.load(CID).unwrap(), rec);
     // A finished record no longer blocks the next dispatch.
     h.fake = Fake::new();
-    assert!(h.dispatch(&[], "m3-00112233445566bb").is_ok());
+    let next = h.dispatch(&[], "m3-00112233445566bb").unwrap();
+    // Reusing a receipt is invalid even for the next intentional dispatch.
+    assert_eq!(next.state, State::Unresolved);
 }
 
 #[test]
@@ -307,6 +402,138 @@ fn deadline_cancels_only_our_run() {
 }
 
 #[test]
+fn deadline_race_preserves_timeout_when_run_finishes_before_cancel() {
+    let mut h = Harness::new("deadline-race");
+    let task = core_job();
+    let pending = h
+        .engine()
+        .dispatch(&task, "main", &[], Some(1), CID, false)
+        .unwrap();
+    h.clock.0 = pending.deadline_unix;
+    // The first poll finds a live run at the deadline. The pre-cancel
+    // identity check returns a terminal run, before any cancel POST.
+    h.fake.statuses = VecDeque::from([("in_progress", None), ("completed", Some("success"))]);
+    let done = h.engine().status(&task, CID, true).unwrap();
+    assert_eq!(done.state, State::Completed);
+    assert_eq!(done.conclusion.as_deref(), Some("success"));
+    assert_eq!(done.jobs_verified, Some(true));
+    assert!(!done.cancel_requested);
+    assert_eq!(h.fake.posts().len(), 1);
+    assert_eq!(exit_code(&done), 4);
+    assert!(done.timed_out);
+    assert_eq!(h.journal.load(CID).unwrap(), done);
+}
+
+#[test]
+fn deadline_survives_failed_account_or_attempt_check_and_restart() {
+    for mode in ["account", "attempt"] {
+        let mut h = Harness::new("deadline-restart");
+        let pending = h
+            .engine()
+            .dispatch(&job(), "main", &[], None, CID, false)
+            .unwrap();
+        h.clock.0 = pending.deadline_unix + 1;
+        if mode == "account" {
+            h.fake.unavailable = "/user";
+        } else {
+            h.fake.drift_after = 1;
+        }
+        let stopped = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!(stopped.state, State::Unresolved);
+        assert!(!stopped.cancel_requested);
+        h.journal = Journal::open(&h._dir.0).unwrap();
+        assert!(h.journal.load(CID).unwrap().timed_out);
+        assert!(matches!(
+            h.dispatch(&[], "m3-0000000000000000"),
+            Err(JobError::Busy(_))
+        ));
+        h.fake.unavailable = "never";
+        h.fake.drift_after = usize::MAX;
+        h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+        let done = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!(done.state, State::Completed);
+        assert_eq!(exit_code(&done), 4);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn deadline_is_durable_before_the_next_api_request() {
+    let mut h = Harness::new("deadline-crash");
+    let pending = h
+        .engine()
+        .dispatch(&job(), "main", &[], None, CID, false)
+        .unwrap();
+    h.clock.0 = pending.deadline_unix;
+    h.fake.edit = |path, _| {
+        if path == "/user" {
+            panic!("simulate interruption before account response");
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        h.engine().status(&job(), CID, true)
+    }));
+    assert!(result.is_err());
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    let persisted = h.journal.load(CID).unwrap();
+    assert!(persisted.timed_out && !persisted.cancel_requested);
+    assert_eq!(exit_code(&persisted), 4);
+    h.fake.edit = |_, _| {};
+    h.clock.0 -= 10;
+    h.fake.statuses = VecDeque::from([("in_progress", None)]);
+    let done = h.engine().status(&job(), CID, true).unwrap();
+    assert!(done.timed_out && done.cancel_requested);
+    assert_eq!(done.conclusion.as_deref(), Some("cancelled"));
+    assert_eq!(exit_code(&done), 4);
+    assert_eq!(h.fake.posts().len(), 2);
+    assert!(h.fake.posts()[1].ends_with("/77/cancel"));
+}
+
+#[test]
+fn deadline_single_poll_records_timeout_without_cancelling() {
+    let mut h = Harness::new("deadline-single");
+    let pending = h
+        .engine()
+        .dispatch(&job(), "main", &[], None, CID, false)
+        .unwrap();
+    h.fake.statuses = VecDeque::from([("in_progress", None)]);
+    h.clock.0 = pending.deadline_unix - 1;
+    let before = h.engine().status(&job(), CID, false).unwrap();
+    assert!(!before.timed_out);
+    // Status itself hasn't changed, so the deadline alone must cause a save.
+    h.clock.0 = pending.deadline_unix;
+    let active = h.engine().status(&job(), CID, false).unwrap();
+    assert!(active.timed_out && !active.cancel_requested);
+    assert!(h.journal.load(CID).unwrap().timed_out);
+    h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+    assert_eq!(
+        exit_code(&h.engine().status(&job(), CID, false).unwrap()),
+        4
+    );
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn provider_timeout_survives_interrupted_evidence_read() {
+    let mut h = Harness::new("provider-timeout");
+    h.fake.statuses = VecDeque::from([("completed", Some("timed_out"))]);
+    h.fake.edit = |path, _| {
+        if path.starts_with("/actions/runs/77/attempts/1/jobs?") {
+            panic!("interrupted terminal verification");
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.dispatch(&[], CID)));
+    assert!(result.is_err());
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    assert!(h.journal.load(CID).unwrap().timed_out);
+    h.fake.edit = |_, _| {};
+    let done = h.engine().status(&job(), CID, true).unwrap();
+    assert_eq!(done.state, State::Completed);
+    assert_eq!(exit_code(&done), 4);
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
 fn unconfirmed_cancel_keeps_record_active() {
     let mut h = Harness::new("stuck");
     h.fake.statuses = VecDeque::from([("in_progress", None)]);
@@ -338,29 +565,28 @@ fn ambiguous_dispatch_is_unresolved_and_blocks_redispatch() {
 }
 
 #[test]
-fn unresolved_is_reconciled_by_correlation_id_without_dispatch() {
-    let mut h = Harness::new("reconcile");
-    h.fake.dispatch = Ok(502);
-    h.dispatch(&[], CID).unwrap();
-    let job = job();
-    let rec = h.engine().status(&job, CID, true).unwrap();
-    assert_eq!((rec.state, rec.run_id), (State::Completed, Some(77)));
-    assert_eq!(h.fake.posts().len(), 1);
-}
-
-#[test]
-fn abandon_requires_no_matching_run() {
-    let mut h = Harness::new("abandon");
-    h.fake.dispatch = Err(NetError::Network);
-    h.dispatch(&[], CID).unwrap();
-    let job = job();
-    h.fake.dispatched_cid = Some(CID.into());
-    // GitHub did create the run: abandon is refused.
-    assert!(h.engine().abandon(&job, CID).is_err());
-    h.fake.dispatched_cid = None;
-    let rec = h.engine().abandon(&job, CID).unwrap();
-    assert_eq!(rec.state, State::Abandoned);
-    assert!(h.dispatch(&[], "m3-00112233445566bb").is_ok());
+fn lost_response_never_adopts_or_cancels_by_name_after_restart() {
+    for status in [204, 502, 408] {
+        let mut h = Harness::new("receipt-lost");
+        h.fake.dispatch = Ok(status);
+        h.dispatch(&[], CID).unwrap();
+        h.journal = Journal::open(&h._dir.0).unwrap();
+        let rec = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!((rec.state, rec.run_id), (State::Unresolved, None));
+        assert!(h.engine().cancel(&job(), CID).is_err());
+        assert!(matches!(
+            h.engine()
+                .dispatch(&core_job(), "main", &[], None, "m3-00112233445566bb", true),
+            Err(JobError::Busy(_))
+        ));
+        assert_eq!(h.fake.posts().len(), 1);
+        assert!(
+            !h.fake
+                .log
+                .iter()
+                .any(|(_, p, _)| p.contains("event=workflow_dispatch"))
+        );
+    }
 }
 
 #[test]
@@ -373,31 +599,30 @@ fn definitive_refusal_is_rejected_terminal() {
 }
 
 #[test]
-fn missing_or_duplicate_runs_are_unresolved() {
-    let mut h = Harness::new("missing");
-    h.fake.copies = 0;
-    let rec = h.dispatch(&[], CID).unwrap();
-    assert_eq!(rec.state, State::Unresolved);
-    let mut h = Harness::new("dupe");
-    h.fake.copies = 2;
-    let rec = h.dispatch(&[], CID).unwrap();
-    assert_eq!(rec.state, State::Unresolved);
-    assert_eq!(h.fake.posts().len(), 1);
-}
-
-#[test]
-fn provenance_mismatch_cancels_own_run() {
-    let mut h = Harness::new("provenance");
-    h.fake.run_head = "f".repeat(40);
-    h.fake.statuses = VecDeque::from([("in_progress", None)]);
-    let rec = h.dispatch(&[], CID).unwrap();
-    assert!(rec.cancel_requested);
-    assert_eq!(rec.conclusion.as_deref(), Some("cancelled"));
-    assert!(
-        rec.events
-            .iter()
-            .any(|e| e.detail.contains("provenance mismatch"))
-    );
+fn invalid_receipt_is_not_a_run() {
+    for edit in [
+        (|p: &str, v: &mut Value| {
+            if p.ends_with("/dispatches") {
+                *v = Value::Null
+            }
+        }) as fn(&str, &mut Value),
+        |p, v| {
+            if p.ends_with("/dispatches") {
+                v["workflow_run_id"] = 0.into()
+            }
+        },
+        |p, v| {
+            if p.ends_with("/dispatches") {
+                v["workflow_run_id"] = HISTORICAL[0].into()
+            }
+        },
+    ] {
+        let mut h = Harness::new("missing");
+        h.fake.edit = edit;
+        let rec = h.dispatch(&[], CID).unwrap();
+        assert_eq!((rec.state, rec.run_id), (State::Unresolved, None));
+        assert_eq!(h.fake.posts().len(), 1);
+    }
 }
 
 #[test]
@@ -431,7 +656,11 @@ fn denials_happen_before_any_dispatch() {
     );
     assert!(h.fake.log.is_empty(), "no request at all");
 
-    let checks: [Check; 4] = [
+    let checks: [Check; 5] = [
+        (
+            "public Actions logs violate the private log requirement",
+            |f| f.private_logs = false,
+        ),
         ("token account is not the repository owner", |f| {
             f.login = "someone-else"
         }),
@@ -460,7 +689,7 @@ fn denials_happen_before_any_dispatch() {
 #[test]
 fn concurrent_lock_holder_blocks_dispatch() {
     let mut h = Harness::new("lock");
-    let _held = h.journal.lock("other-process").unwrap();
+    let _held = h.journal.lock().unwrap();
     assert_eq!(
         h.dispatch(&[], CID).err(),
         Some(JobError::Journal(journal::Error::LockHeld))
@@ -481,4 +710,504 @@ fn journal_and_requests_never_contain_credentials() {
             )
         );
     }
+}
+
+#[test]
+fn reviewed_core_task_has_no_caller_inputs_and_resumes_from_receipt() {
+    let mut h = Harness::new("core");
+    for key in [
+        "sleep_seconds",
+        "cmd",
+        "task",
+        "expected_sha",
+        "correlation_id",
+    ] {
+        assert!(
+            h.engine()
+                .dispatch(
+                    &core_job(),
+                    "main",
+                    &[(key.into(), "1".into())],
+                    None,
+                    CID,
+                    false
+                )
+                .is_err()
+        );
+    }
+    assert!(h.fake.log.is_empty());
+    let pending = h
+        .engine()
+        .dispatch(&core_job(), "main", &[], None, CID, false)
+        .unwrap();
+    assert_eq!(exit_code(&pending), 3);
+    assert_eq!(pending.quota["incremental_cash_microusd"], 0);
+    assert_eq!(pending.quota["monthly_allowance_remaining"], Value::Null);
+    assert_eq!(pending.quota["reserved_runner_minutes"], 5);
+    let post = h.fake.log.last().unwrap();
+    assert_eq!(
+        serde_json::from_str::<Value>(post.2.as_ref().unwrap()).unwrap(),
+        json!({"ref":"main","inputs":{"expected_sha":HEAD,"task":"core-test","correlation_id":CID}})
+    );
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    assert!(h.engine().cancel(&job(), CID).is_err());
+    let done = h.engine().status(&core_job(), CID, true).unwrap();
+    assert_eq!(
+        (exit_code(&done), done.job_id, done.run_attempt),
+        (0, Some(82), Some(1))
+    );
+    assert!(done.artifacts_verified);
+    assert_eq!(h.engine().status(&core_job(), CID, true).unwrap(), done);
+    assert!(h.engine().cancel(&core_job(), CID).is_err());
+    assert_eq!(h.fake.posts().len(), 1);
+    assert!(h.dispatch(&[], CID).is_err());
+}
+
+#[test]
+fn interrupted_post_leaves_intent_and_no_rearm_after_reopen() {
+    let mut h = Harness::new("interrupted");
+    h.fake.edit = |p, _| {
+        if p.ends_with("/dispatches") {
+            panic!("simulate interrupted submit")
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.dispatch(&[], CID)));
+    assert!(result.is_err());
+    h.journal = Journal::open(&h._dir.0).unwrap();
+    assert_eq!(h.journal.load(CID).unwrap().state, State::Intent);
+    assert_eq!(
+        h.engine().status(&job(), CID, true).unwrap().state,
+        State::Unresolved
+    );
+    assert!(matches!(
+        h.dispatch(&[], "m3-0000000000000000"),
+        Err(JobError::Busy(_))
+    ));
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn missing_record_directory_or_ledger_cannot_reset_ownership() {
+    for part in ["record", "directory", "ledger"] {
+        let mut h = Harness::new("loss");
+        h.fake.dispatch = Err(NetError::Timeout);
+        h.dispatch(&[], CID).unwrap();
+        let root = &h._dir.0;
+        let missing = match part {
+            "record" => root.join(format!("{CID}.json")),
+            "directory" => root.clone(),
+            _ => root.with_file_name("m3-reservations"),
+        };
+        std::fs::rename(missing, root.with_file_name("saved")).unwrap();
+        assert!(Journal::init(root).is_err());
+        assert!(h.dispatch(&[], "m3-0000000000000000").is_err());
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn stale_insufficient_or_unverified_evidence_blocks_before_reservation() {
+    type Edit = fn(&str, &mut Value);
+    let cases: [Edit; 9] = [
+        |p, v| {
+            if p.starts_with("/actions/runs/99/attempts/1/jobs?") {
+                v["jobs"][0]["conclusion"] = "skipped".into()
+            }
+        },
+        |p, v| {
+            if p == "/rate_limit" {
+                *v = Value::Null
+            }
+        },
+        |p, v| {
+            if p == "/rate_limit" {
+                v["resources"]["core"]["remaining"] = 127.into()
+            }
+        },
+        |p, v| {
+            if p == "/rate_limit" {
+                v["resources"]["core"]["reset"] = 1.into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/workflows/ci.yml/runs") {
+                v["workflow_runs"][0]["head_sha"] = "f".repeat(40).into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/workflows/ci.yml/runs") {
+                v["workflow_runs"][0]["conclusion"] = "failure".into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/workflows/m3-probe.yml/runs") {
+                v["total_count"] = 1.into()
+            }
+        },
+        |p, v| {
+            if p.is_empty() {
+                v["id"] = 1.into()
+            }
+        },
+        |p, v| {
+            if p == "/user" {
+                v["id"] = 1.into()
+            }
+        },
+    ];
+    for edit in cases {
+        let mut h = Harness::new("quota");
+        h.fake.edit = edit;
+        assert!(matches!(h.dispatch(&[], CID), Err(JobError::Preflight(_))));
+        assert!(h.fake.posts().is_empty());
+        assert!(h.journal.list().unwrap().is_empty());
+    }
+    let mut h = Harness::new("stale");
+    let proof = h.engine().preflight(&job(), &[]).unwrap();
+    assert!(proof.admit(h.clock.now() + 61).is_err());
+    assert!(proof.admit(h.clock.now() - 1).is_err());
+}
+
+#[test]
+fn checks_later_pages_unknown_receipts_and_reruns() {
+    let mut h = Harness::new("pages");
+    let mut records = vec![];
+    for id in 100..125 {
+        let mut row = h.fake.run();
+        row["id"] = id.into();
+        row["status"] = "completed".into();
+        row["conclusion"] = "success".into();
+        h.fake.history.push(row);
+        let mut rec = journal::tests::sample(CID);
+        rec.run_id = Some(id);
+        rec.commit_sha = HEAD.into();
+        rec.conclusion = Some("success".into());
+        rec.state = State::Completed;
+        records.push(rec);
+    }
+    h.fake.foreign_active = true;
+    assert!(matches!(
+        h.engine().preflight(&job(), &records),
+        Err(JobError::Preflight(
+            "another run of this workflow is active"
+        ))
+    ));
+    assert!(h.fake.log.iter().any(|(_, p, _)| p.ends_with("&page=2")));
+    h.fake.foreign_active = false;
+    h.fake.history[0]["run_attempt"] = 2.into();
+    assert!(h.engine().preflight(&job(), &records).is_err());
+    h.fake.history[0]["run_attempt"] = 1.into();
+    assert!(h.engine().preflight(&job(), &records).is_ok());
+    assert!(h.dispatch(&[], CID).is_err());
+    assert!(h.fake.posts().is_empty());
+}
+
+#[test]
+fn explicit_cancel_and_late_completion_never_cancel_another_run() {
+    let mut h = Harness::new("manual");
+    h.engine()
+        .dispatch(&core_job(), "main", &[], None, CID, false)
+        .unwrap();
+    let rec = h.engine().cancel(&core_job(), CID).unwrap();
+    assert!(rec.cancel_requested && !rec.timed_out);
+    assert_eq!(
+        (exit_code(&rec), rec.conclusion.as_deref()),
+        (1, Some("cancelled"))
+    );
+    assert!(h.fake.posts()[1].ends_with("/77/cancel"));
+    assert_eq!(h.fake.posts().len(), 2);
+    let mut h = Harness::new("late");
+    h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+    h.engine()
+        .dispatch(&job(), "main", &[], None, CID, false)
+        .unwrap();
+    assert_eq!(exit_code(&h.engine().cancel(&job(), CID).unwrap()), 0);
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn mismatches_never_authorize_cancel_or_success() {
+    type Edit = fn(&mut Value);
+    let cases: [Edit; 12] = [
+        |v| v["actor"]["id"] = 1.into(),
+        |v| v["triggering_actor"]["id"] = 1.into(),
+        |v| v["workflow_id"] = 1.into(),
+        |v| v["repository"]["id"] = 1.into(),
+        |v| v["id"] = 78.into(),
+        |v| v["head_sha"] = "b".repeat(40).into(),
+        |v| v["run_attempt"] = 2.into(),
+        |v| v["event"] = "push".into(),
+        |v| v["path"] = "other.yml".into(),
+        |v| v["head_branch"] = "dev".into(),
+        |v| v["display_title"] = format!("extra m3-probe {CID}").into(),
+        |v| v["head_repository"]["id"] = 1.into(),
+    ];
+    for edit in cases {
+        let mut h = Harness::new("foreign");
+        h.engine()
+            .dispatch(&job(), "main", &[], None, CID, false)
+            .unwrap();
+        h.fake.edit_run = edit;
+        let rec = h.engine().cancel(&job(), CID).unwrap();
+        assert_eq!((rec.state, rec.run_id), (State::Unresolved, Some(77)));
+        assert!(!rec.cancel_requested);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+    let mut h = Harness::new("rerun");
+    h.fake.drift_after = 3;
+    assert_eq!(h.dispatch(&[], CID).unwrap().state, State::Unresolved);
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn timeout_and_ambiguous_cancel_are_sticky_across_restart() {
+    for status in [409, 500] {
+        let mut h = Harness::new("ambiguous-cancel");
+        h.fake.statuses = VecDeque::from([("in_progress", None)]);
+        h.fake.cancel_status = status;
+        let r = h.dispatch(&[], CID).unwrap();
+        assert_eq!(r.state, State::Running);
+        assert_eq!(h.clock.now(), r.deadline_unix + 180);
+        h.journal = Journal::open(&h._dir.0).unwrap();
+        let deadline = h.engine().cancel(&job(), CID).unwrap().cancel_deadline_unix;
+        assert_eq!(deadline, r.cancel_deadline_unix);
+        h.fake.statuses = VecDeque::from([("completed", Some("success"))]);
+        let late = h.engine().status(&job(), CID, true).unwrap();
+        assert_eq!(late.state, State::Completed);
+        assert_eq!(exit_code(&late), 4);
+        assert_eq!(h.fake.posts().len(), 2);
+    }
+}
+
+#[test]
+fn missing_evidence_recovers_only_on_fresh_verified_reads() {
+    for path in [
+        "/actions/runs/77",
+        "/actions/runs/77/attempts/1/jobs?per_page=2",
+        "/actions/runs/77/artifacts?per_page=1",
+        "/actions/runs/77/timing",
+    ] {
+        let mut h = Harness::new("recover");
+        h.fake.unavailable = path;
+        let rec = h.dispatch(&[], CID).unwrap();
+        assert_eq!(rec.state, State::Unresolved);
+        assert_ne!(exit_code(&rec), 0);
+        assert!(matches!(
+            h.dispatch(&[], "m3-0000000000000000"),
+            Err(JobError::Busy(_))
+        ));
+        h.journal = Journal::open(&h._dir.0).unwrap();
+        h.fake.unavailable = "never";
+        assert_eq!(exit_code(&h.engine().status(&job(), CID, true).unwrap()), 0);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn skipped_workflow_or_job_is_never_a_success_receipt() {
+    for task in [job(), core_job()] {
+        for scope in ["workflow", "job"] {
+            let mut h = Harness::new("skipped");
+            if scope == "workflow" {
+                h.fake.statuses = VecDeque::from([("completed", Some("skipped"))]);
+            } else {
+                // An aggregate success can hide a skipped job with no runner.
+                h.fake.edit = |path, body| {
+                    if path.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                        body["jobs"][0]["conclusion"] = "skipped".into();
+                        body["jobs"][0]["labels"] = json!([]);
+                        body["jobs"][0]["steps"] = json!([]);
+                    }
+                };
+            }
+            let rec = h
+                .engine()
+                .dispatch(&task, "main", &[], None, CID, true)
+                .unwrap();
+            assert_eq!(rec.state, State::Unresolved);
+            assert_eq!(rec.jobs_verified, Some(false));
+            assert!(rec.detail.as_deref().unwrap().contains("skipped"));
+            assert_eq!(exit_code(&rec), 3);
+            assert_eq!(h.journal.load(CID).unwrap(), rec);
+            assert!(matches!(
+                h.dispatch(&[], "m3-0000000000000000"),
+                Err(JobError::Busy(_))
+            ));
+            assert_eq!(h.fake.posts().len(), 1);
+        }
+    }
+}
+
+#[test]
+fn incomplete_job_artifacts_or_charge_never_report_success() {
+    type Edit = fn(&str, &mut Value);
+    let cases: [Edit; 10] = [
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                *v = json!({"total_count":0, "jobs":[]})
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["steps"][1]["conclusion"] = "skipped".into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["total_count"] = 2.into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["name"] = "deployment".into()
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["steps"] = json!([])
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["labels"] = json!(["self-hosted"])
+            }
+        },
+        |p, v| {
+            if p.starts_with("/actions/runs/77/attempts/1/jobs?") {
+                v["jobs"][0]["conclusion"] = "failure".into()
+            }
+        },
+        |p, v| {
+            if p.contains("/artifacts?") {
+                v["total_count"] = 1.into()
+            }
+        },
+        |p, v| {
+            if p.ends_with("/timing") {
+                v["billable"] = json!({})
+            }
+        },
+        |p, v| {
+            if p.ends_with("/timing") {
+                v["billable"]["UBUNTU"]["total_ms"] = 5.into();
+                v["billable"]["UBUNTU"]["job_runs"][0]["duration_ms"] = 5.into()
+            }
+        },
+    ];
+    for edit in cases {
+        let mut h = Harness::new("evidence");
+        h.fake.edit = edit;
+        let rec = h.dispatch(&[], CID).unwrap();
+        assert_eq!(rec.state, State::Unresolved);
+        assert_eq!(exit_code(&rec), 3);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn arbitrary_provider_values_stay_out_of_the_journal() {
+    let mut h = Harness::new("redact");
+    h.fake.edit_run = |v| {
+        v["html_url"] = "PRIVATE-MARKER".into();
+        v["status"] = "PRIVATE-MARKER".into();
+        v["conclusion"] = "PRIVATE-MARKER".into();
+        v["updated_at"] = "PRIVATE-MARKER".into();
+    };
+    let rec = h.dispatch(&[], CID).unwrap();
+    assert_eq!(rec.state, State::Unresolved);
+    assert!(
+        !serde_json::to_string(&rec)
+            .unwrap()
+            .contains("PRIVATE-MARKER")
+    );
+    assert!(!h.fake.log.iter().any(|(_, p, _)| p.ends_with("/logs")));
+}
+
+#[test]
+fn cancel_revalidates_the_current_account_and_attempt() {
+    for mode in ["different-account", "concurrent-rerun"] {
+        let mut h = Harness::new("cancel-identity");
+        h.engine()
+            .dispatch(&job(), "main", &[], None, CID, false)
+            .unwrap();
+        if mode == "different-account" {
+            h.fake.login = "other";
+        } else {
+            h.fake.drift_after = 1;
+        }
+        let r = h.engine().cancel(&job(), CID).unwrap();
+        assert_eq!(r.state, State::Unresolved);
+        assert!(!r.cancel_requested);
+        assert_eq!(h.fake.posts().len(), 1);
+    }
+}
+
+#[test]
+fn pinned_request_guard_rejects_ref_case_changes_and_unbounded_inputs() {
+    assert_eq!(
+        format!("{:x}", Sha256::digest(WORKFLOW)),
+        crate::inventory::M3_PROBE_WORKFLOW_SHA256
+    );
+    // Only the offline input guard is exercised, with an empty environment.
+    let guard = std::str::from_utf8(WORKFLOW)
+        .unwrap()
+        .split_once("        run: |\n")
+        .unwrap()
+        .1
+        .split_once("      - name: Bounded probe")
+        .unwrap()
+        .0;
+    for (variable, value, expected) in [
+        ("TASK", "core-test", true),
+        ("TASK", "probe", true),
+        ("TASK", "other", false),
+        ("CID", "bad", false),
+        ("GITHUB_REF", "refs/heads/MAIN", false),
+        ("EXPECTED_SHA", "other", false),
+        ("SLEEP_SECONDS", "1", false),
+        ("SLEEP_SECONDS", "241", false),
+        ("SLEEP_SECONDS", "01", false),
+    ] {
+        let status = std::process::Command::new("/bin/bash")
+            .env_clear()
+            .env("CID", CID)
+            .env("TASK", "core-test")
+            .env("GITHUB_REF", "refs/heads/main")
+            .env("SLEEP_SECONDS", "0")
+            .env("EXPECTED_SHA", HEAD)
+            .env("GITHUB_SHA", HEAD)
+            .env(variable, value)
+            .args(["--noprofile", "--norc", "-eo", "pipefail", "-c", guard])
+            .status()
+            .unwrap();
+        assert_eq!(status.success(), expected, "{variable}={value}");
+    }
+}
+
+#[test]
+fn failed_receipt_write_is_reported_as_unconfirmed_and_blocks_replay() {
+    let mut h = Harness::new("io-failure");
+    h.fake.interrupt_save = Some(h._dir.0.join(format!("{CID}.json.tmp")));
+    assert_eq!(
+        h.dispatch(&[], CID).unwrap_err(),
+        JobError::Unconfirmed(CID.into(), "journal_io_error".into())
+    );
+    assert_eq!(h.journal.load(CID).unwrap().state, State::Intent);
+    assert!(h.dispatch(&[], "m3-0000000000000000").is_err());
+    assert_eq!(h.fake.posts().len(), 1);
+}
+
+#[test]
+fn main_must_contain_the_reviewed_cost_and_job_policies() {
+    let mut h = Harness::new("remote-revocation");
+    h.fake.edit = |p, v| {
+        if p.starts_with("/contents/policies/") {
+            v["content"] = "e30=".into()
+        }
+    };
+    assert_eq!(
+        h.dispatch(&[], CID).unwrap_err(),
+        JobError::Preflight("main policies differ from review")
+    );
+    assert!(h.fake.posts().is_empty());
 }

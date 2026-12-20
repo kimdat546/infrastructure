@@ -2,16 +2,22 @@
 
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
-GitHub and Git confirm Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
+GitHub and Git confirm #33 and #34 on `main` at `8fe968b643fb` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
 
 | Area | Status | Next gate |
 |---|---|---|
 | M1 dashboard | Accepted offline. Eight routes tested and legacy JS retired. | Keep CI and browser checks passing. |
 | M2 private MVP | Signed-in Overview v6, Refresh and Activity verified. Access guards all 20 tested paths. | GitHub Billing remains unresolved. |
-| M3 jobs | Live verified for [main-only probe](runbooks/M3_JOBS.md), including success on [run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900). Earlier runs demonstrated deadline cancellation. | Public logs and single-host journal limit recovery and confidentiality. |
+| M3 jobs | [Earlier probe](runbooks/M3_JOBS.md) verified live. Both tasks paused in #35. | Public logs and single-host ownership. Recovery tested offline. |
 | M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, recovery and pruning on real data. |
 | M5 releases | Staging verified. Dashboard production apply and verify passed. | Observe a newly issued session and a natural cold load. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
+
+## M3 development jobs
+
+**2026-12-20 ICT, GitHub REST.** [Main CI 50525773464](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) passed Rust, Dashboard and Edge on `8fe968b643fb48fd056539fb7ba93f48c9205aab`. All six probe runs were terminal on attempt one. [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main, with 0 billable ms and no artifacts. [50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) was cancelled before main-only cutover.
+
+**[PR #35](https://github.com/kimdat546/infrastructure/pull/35), code through `d8d49d7`.** Both GET-only checks against `8fe968b` reported the pause, older main workflow and policy pins, public logs and unavailable journal. REST capacity was sufficient. Monthly allowance and candidate cost at that revision remain unknown. No new M3 job ran. The shared job condition blocks runner allocation in the proposed workflow, including for the old probe. This was checked offline only. The fixed core tests passed locally. Simulated HTTP covered late completion, API failure, lost receipts, restart, cancellation and skipped workflows or jobs. [Open criteria](ROADMAP.md#m3-acceptance-checklist).
 
 ## Dashboard and Billing
 

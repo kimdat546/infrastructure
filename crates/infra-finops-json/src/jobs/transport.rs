@@ -39,6 +39,12 @@ impl NetError {
 }
 
 pub trait Http {
+    /// GitHub exposes setup and completion logs to every repository reader.
+    /// Never infer a private log sink from a payload, caller flag or policy file.
+    fn private_bounded_logs(&self) -> bool {
+        false
+    }
+
     fn send(
         &mut self,
         method: Method,
@@ -89,7 +95,7 @@ impl Token {
 }
 
 fn safe_path(path: &str) -> bool {
-    (path.starts_with("/repos/") || path == "/user")
+    (path.starts_with("/repos/") || path == "/user" || path == "/rate_limit")
         && path.len() <= 400
         && !path.contains("..")
         && path
@@ -100,7 +106,7 @@ fn safe_path(path: &str) -> bool {
 /// Header block written to curl's stdin (`--header @-`).
 pub(crate) fn header_block(token: &Token, with_body: bool) -> String {
     let mut h = format!(
-        "Authorization: Bearer {}\nAccept: application/vnd.github+json\nX-GitHub-Api-Version: 2022-11-28\nUser-Agent: personal-infrastructure-jobs/1\n",
+        "Authorization: Bearer {}\nAccept: application/vnd.github+json\nCache-Control: no-cache\nX-GitHub-Api-Version: 2026-03-10\nUser-Agent: personal-infrastructure-jobs/1\n",
         token.0
     );
     if with_body {

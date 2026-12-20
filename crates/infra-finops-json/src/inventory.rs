@@ -16,12 +16,13 @@ const RELEASE_WORKFLOW_SHA256: &str =
     "cb20f128db875a4f58063f28df57ba0c3c2403ee512ae1155ebddc81e080321b";
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
-const CI_WORKFLOW_SHA256: &str = "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
-// Harmless owner-reviewed M3 probe (workflow_dispatch only, permissions {}).
+pub(crate) const CI_WORKFLOW_SHA256: &str =
+    "e28fb784c6d46d9b11880504fcaa8d304e7bb04db58e2c95323ed77ae4db587b";
+// Paused M3 probe and pinned infra-core unit tests (workflow_dispatch only, permissions {}).
 // Must equal workflow_sha256 in policies/jobs.json; editing either needs both.
 const M3_PROBE_WORKFLOW: &str = "m3-probe.yml";
-const M3_PROBE_WORKFLOW_SHA256: &str =
-    "e4a7566958d59095b578ae8611de02d7e5eaf4a1bbd859731d331f55902015ee";
+pub(crate) const M3_PROBE_WORKFLOW_SHA256: &str =
+    "c24d062c5daac7d76e6f7dd71a2f46d1fe672a89f325116ca198725154ed9099";
 const FILES: [&str; 8] = [
     "inventory/cloud.json",
     "inventory/projects.json",
@@ -415,6 +416,32 @@ mod tests {
     }
 
     #[test]
+    fn m3_both_tasks_are_blocked_before_runner_allocation() {
+        let text = std::str::from_utf8(PROBE_BYTES).unwrap();
+        // Both tasks share the only job. Check its entire condition, so
+        // neither an extra job nor an input-dependent OR can bypass it.
+        let jobs = text.split_once("\njobs:\n").unwrap().1;
+        let keys: Vec<_> = jobs
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.starts_with("    "))
+            .collect();
+        assert_eq!(keys, ["  probe:"]);
+        let (guard, _) = jobs.split_once("\n    name:").unwrap();
+        assert_eq!(
+            guard,
+            "  probe:
+    if: >-
+      false &&
+      github.repository_id == '1500336467' && github.actor_id == '71895607' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.sha == inputs.expected_sha && github.event.repository.visibility == 'public'"
+        );
+        assert_eq!(jobs.matches("\n    if:").count(), 1);
+        assert_eq!(jobs.matches("\n    runs-on:").count(), 1);
+        assert!(text.contains("        options: [probe, core-test]\n"));
+    }
+
+    #[test]
     fn m3_probe_is_pinned_harmless_and_matches_job_policy() {
         assert_eq!(
             format!("{:x}", Sha256::digest(PROBE_BYTES)),
@@ -425,7 +452,30 @@ mod tests {
             policy["jobs"]["m3-probe"]["workflow_sha256"],
             M3_PROBE_WORKFLOW_SHA256
         );
+        assert_eq!(
+            policy["jobs"]["m3-core-test"]["workflow_sha256"],
+            M3_PROBE_WORKFLOW_SHA256
+        );
         let text = std::str::from_utf8(PROBE_BYTES).unwrap();
+        for guard in [
+            "runs-on: ubuntu-24.04",
+            "rustc --edition=2024 --test lib.rs -o core-tests",
+            "timeout 60s env -i ./core-tests --test-threads=1",
+        ] {
+            assert!(text.contains(guard), "{guard}");
+        }
+        for name in ["lib.rs", "discovery.rs", "finops.rs", "finops_report.rs"] {
+            let bytes = fs::read(
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../infra-core/src")
+                    .join(name),
+            )
+            .unwrap();
+            assert!(
+                text.contains(&format!("{:x}  {name}", Sha256::digest(bytes))),
+                "review source pin for {name}"
+            );
+        }
         for banned in [
             "secrets.",
             "pull_request",

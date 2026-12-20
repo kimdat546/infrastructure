@@ -2,7 +2,8 @@
 name = "infra-finops-json"
 version = "0.1.0"
 edition.workspace = true
-rust-version.workspace = true
+# File::try_lock releases the journal writer lock even on process death.
+rust-version = "1.89"
 publish.workspace = true
 
 [dependencies]

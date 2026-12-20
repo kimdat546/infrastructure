@@ -1,107 +1,59 @@
-# M3 · Bounded GitHub Actions jobs (`infra job`)
+# M3 · Bounded development jobs
 
-Minimal real M3 dispatcher (2026-12-19). It dispatches **only** jobs reviewed in
-[`policies/jobs.json`](../policies/jobs.json), watches the run to a terminal
-conclusion, cancels its own run at the deadline and keeps a durable journal so
-an ambiguous outcome is never re-dispatched. It is not a remote shell: there is
-no free-form command, only bounded inputs of a pinned workflow.
+**Both tasks are paused in this revision, including the original `m3-probe`.** The CLI refuses new submissions. The shared workflow job starts its condition with a literal `false &&` before runner allocation. No input can enable either task. This takes effect on main only after owner integration. A manual request can still create a public run entry with a skipped job. Do not dispatch or rerun it.
 
-Code: `crates/infra-finops-json/src/jobs/` (policy, journal, transport,
-engine, CLI). Workflow: [`.github/workflows/m3-probe.yml`](../.github/workflows/m3-probe.yml).
+[ROADMAP](../ROADMAP.md#m3-acceptance-checklist) requires private, sanitized logs with size and retention limits. GitHub exposes [workflow logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) to public repository readers, including runner setup and completion. Suppressing output cannot restrict the audience. The workflow also cannot authenticate a local reservation from a caller-supplied ID. Reopening requires a reviewed change with evidence of both log protection and exclusive reservation enforcement. Keep visibility unchanged.
 
-## Commands
+## Check safely
+
+Use a trusted checkout, Rust 1.89 or newer for the CLI, the locked dependencies and the existing GitHub login. No new account or secret is needed for these checks.
 
 ```sh
 cargo build --locked -p infra-finops-json --bin infra
 B=target/debug/infra
-
-# Dispatch and watch (default). Exit 0 success, 1 failure/rejected,
-# 2 refused before dispatch, 3 unresolved, 4 timed out / cancel unconfirmed.
-$B job dispatch m3-probe --ref main --input sleep_seconds=5 --timeout-minutes 5
-
-$B job list                              # journal summary
-$B job status <cid> [--watch]            # reconcile by correlation id (never dispatches)
-$B job cancel <cid>                      # cancel our own run, bounded wait
-$B job abandon <cid> --confirm-no-run    # close an unresolved record only if no run exists
+"$B" job check m3-core-test --ref main
+"$B" job check m3-probe --ref main
 ```
 
-Common option `--journal DIR` (default `.local/m3-journal`, git-ignored, mode 0700).
+`check` only issues GETs. It reports the main SHA, CI receipt, evidence and blockers, without creating a journal. Expect exit 2 with `workflow_execution_paused` and `public_actions_logs` even after the pins match. Treat an inaccessible endpoint, incomplete inventory, stale evidence or unknown cost as a stop. Check again after owner integration and successful main CI. Do not use a cached check as authorization.
 
-Token: `INFRA_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, else `gh auth token`.
-It is passed only on curl's stdin, never in argv, output or the journal. Needs
-`repo`/`workflow` (classic) or Actions write on this repository (fine-grained).
-No new token was created for M3; the existing `gh` login was used.
+## Scope and cost
 
-## What each dispatch checks (fail-closed)
+[Policy](../policies/jobs.json) and [Rust validation](../crates/infra-finops-json/src/jobs/policy.rs) define exactly two tasks in the [manual workflow](../.github/workflows/m3-probe.yml). Both require `execution_enabled` to be false in this revision. The existing constraints remain in place for main, attempt one, the owner, the expected SHA, a standard GitHub-hosted Ubuntu 24.04 runner, five minutes maximum and `permissions: {}`. They share a concurrency group. There is no command parameter, workspace checkout action, build cache, artifact upload, deployment or dispatcher credential on the runner.
 
-1. **Policy, before any request:** job name in the allowlist; `--ref` exactly
-   in `allowed_refs`; inputs only those declared, within bounds
-   (`sleep_seconds` uint ≤ 240); the correlation input is reserved;
-   timeout ≤ `max_minutes` (8).
-2. **Journal:** take the exclusive lock (`lock` file, `create_new`); refuse
-   while any record for the job is `intent`/`dispatched`/`running`/`unresolved`;
-   corrupt, tampered or unexpected files (including an interrupted `*.tmp`)
-   block everything.
-3. **Preflight (GET only):** repository identity and `visibility: public`
-   (standard GitHub-hosted runners are free for public repositories, so no
-   paid overage is possible; private repositories are refused because their
-   allowance is not verifiable here); branch → commit SHA; workflow file at
-   that commit hashes to `workflow_sha256`; workflow registered and active;
-   **no other run of this workflow is active** (any actor, revision or attempt).
-4. **Intent** is written and fsynced, then exactly one `POST …/dispatches`
-   with `{ref, inputs + correlation_id}`.
-   - 2xx → `dispatched`; 4xx (except 408/429) → `rejected` (terminal, no run).
-   - 5xx, 408, 429, network error or timeout → **`unresolved`, never retried**.
-5. **Discovery:** the run whose `display_title` (`run-name: m3-probe <cid>`)
-   contains the correlation id. Exactly one match is required (0 or ≥2 →
-   `unresolved`). Provenance: `head_sha` = preflight commit, `head_branch` =
-   ref, `event` = `workflow_dispatch`, `path` = workflow, `run_attempt` = 1;
-   a mismatch cancels the (own) run.
-6. **Watch:** poll every 10 s until `completed`; then verify the job set
-   (`expected_jobs` = `probe`) and record GitHub's billable milliseconds
-   (`/actions/runs/{id}/timing`). At the deadline the dispatcher cancels **its
-   own run id** and waits up to 180 s for confirmation; if not confirmed the
-   record stays `running` (active) and blocks new dispatches.
+- **m3-core-test** accepts no caller inputs. It fetches the exact public commit without credentials, extracts four Rust files, checks their pinned SHA-256 values, compiles with `rustc --edition=2024 --test lib.rs -o core-tests` and runs the unit tests with an empty environment, one thread and a 60-second test limit. It covers the core library unit tests only.
+- **m3-probe** accepts an optional decimal `sleep_seconds` from 0 to 240. The CLI supplies the task, SHA and correlation ID for both jobs.
 
-## Recovery
+[Preflight](../crates/infra-finops-json/src/jobs/preflight.rs) runs again under the writer lock before any submission.
 
-- `unresolved` (ambiguous dispatch, run not found, duplicates, interrupted
-  `intent`): run `infra job status <cid>`. It searches by correlation id only;
-  if the run exists it is adopted and followed, otherwise the record stays
-  unresolved. After checking the Actions page yourself, `infra job abandon
-  <cid> --confirm-no-run` closes it (refused if a matching run exists).
-- Stale `lock` after a hard crash (SIGKILL, power loss): it is never stolen
-  automatically. Confirm no `infra job` process is running (`pgrep -fl "infra job"`),
-  then remove `.local/m3-journal/lock` by hand and run `status`.
-- Corrupt record: do not edit; move the journal aside, inspect, and decide.
-  The dispatcher refuses to run while the journal is inconsistent.
+1. Match authenticated owner and repository IDs, push access, public visibility and default branch. Resolve main, verify the workflow and CI digests, the active workflow ID, and the exact job and cost policies at that commit. Require a unique green main push CI with the three expected successful jobs for that SHA.
+2. Read all unfiltered workflow pages, including other refs, up to 1,000 runs. Reject pagination gaps, duplicate IDs, nonterminal runs, reruns and unknown receipts. The six completed first attempts observed at the 2026-12-20 cutover are pinned exceptions. Later runs require a reconciled local receipt.
+3. [GitHub's billing rule](https://docs.github.com/en/billing/concepts/product-billing/github-actions) exempts standard hosted compute on public repositories from the monthly pool. Only the pinned public profile with no paid storage requests qualifies for a zero incremental cash reservation. Monthly allowance and invoice stay unknown. Private, larger or unreviewed workloads cannot use this rule. There is no Billing API call.
+4. Also require at least 128 remaining REST core requests for polling, cancellation and reconciliation, with a valid reset window. This measures API capacity only. Re-read main, reject drift, cap preflight age at 60 seconds and recheck freshness after syncing intent. The full runner cap is reserved even for a shorter client deadline.
+5. Require a verified private log audience. The public transport fails this check. Only the offline tests simulate a protected sink. No CLI flag or policy field can assert it.
 
-## Changing the reviewed job
+## State and recovery
 
-Any edit to `m3-probe.yml` changes its digest: update `workflow_sha256` in
-`policies/jobs.json` **and** `M3_PROBE_WORKFLOW_SHA256` in
-`crates/infra-finops-json/src/inventory.rs` (`inventory validate` and a unit
-test enforce both). New jobs need a new reviewed workflow, an allowlist entry,
-an inventory pin and owner review under AGENTS.md.
+A designated, persistent single-writer checkout is required. Only for first provisioning after confirming no outstanding work, `infra job init` creates a private v3 journal and an independent append-only reservation index. Never initialize to recover lost state. Preserve existing v2 records and inspect them before any cutover. There is no automatic migration, alternate journal flag, replacement of missing files or operator abandon shortcut.
 
-## Registration note
+- The fixed, ignored paths are `.local/m3-journal` (0700) and `.local/m3-reservations` (0600). A kernel lock covers each mutation. A process exit drops that lock while the reservation survives. Each record is checksummed, synced and atomically renamed. The index binds the directory identity and every reserved ID. A missing record, partial write or replaced directory stops mutation. Preserve both paths if a check fails. Do not edit or discard the evidence.
+- The journal holds at most 512 records, 256 KiB per record and 64 events per record. It stores allowlisted metadata, sanitized status and reason codes. No log archives, raw provider bodies or artifacts are collected. Preserve receipts for replay protection. Capacity exhaustion blocks new reservations. Deletion needs owner approval.
+- This protects one trusted host. Independent clones do not share a lock. Losing the journal and index together or restoring an old snapshot cannot establish absence of earlier submissions. Keep dispatch disabled after loss. A distributed writer would require independent durable coordination.
 
-GitHub only accepts `workflow_dispatch` for a workflow it has registered: a
-file on the default branch, or one already triggered by another event. Before
-merge, `m3-probe.yml` was registered with one temporary echo-only `push` run on
-the PR branch (commit `400ab31`, run 50472185323, `permissions: {}`), and the
-reviewed file was restored in the next commit (`74947ce`). After merge to
-`main`, dispatch with `--ref main`. The PR branch entry was removed from
-`allowed_refs` after merge (2026-12-19); only `main` is allowed, verified by
-[run 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) (success, 0 billable ms). See the [remaining acceptance gates](../ROADMAP.md#m3-acceptance-checklist).
+### Lifecycle once every gate passes
 
-## Limits (not yet M3-complete)
+The submission form is `infra job dispatch m3-core-test --ref main --timeout-minutes 5`. It watches by default. With `--no-watch`, the provider timeout still applies but local deadline cancellation needs a foreground watcher. There is no background monitor.
 
-- The repository is public, so Actions logs are public. The probe prints only
-  the correlation id and sleep seconds; no private data may be added to it.
-  Private log audience is **not met** and repository visibility must not be
-  changed to make it pass.
-- The journal is single-host (`.local/`); deleting it loses replay protection
-  for any record still active (preflight still refuses while a run is active).
-- No artifacts are produced; any future artifact needs an approved
-  destination, digest, audience and expiry.
+- Intent and the reservation are durable before the only [dispatch POST](https://docs.github.com/en/rest/actions/workflows?apiVersion=2026-03-10#create-a-workflow-dispatch-event). Only a fresh numeric `workflow_run_id` from HTTP 200 can bind a run. Definitive rejection ends the record. Missing or reused receipts, interrupted intent and ambiguous responses hold the reservation across both tasks. A matching title cannot grant ownership. Without a receipt, stop for independent investigation. Never resend.
+- Use `infra job list`, then `infra job status <cid>` for a single reconciliation or `infra job status <cid> --watch` to resume. Check the saved receipt, repository and head repository, workflow, owner and triggering actor, SHA, branch, event, attempt and exact title on each read. Read failures and mismatches keep the record active. A recovered receipt-bound run can be checked again without dispatch.
+- If a verified run is still active at the deadline, even a single poll persists `timed_out` before another API call. Only a watcher or explicit `cancel` can send a cancellation. A provider timeout is also saved before checking evidence. API errors, a restart or a clock rollback cannot erase the flag.
+- `infra job cancel <cid>` and a watch deadline recheck the credential and attempt before recording cancel intent and sending one scoped cancel. If the run has just finished, verify that result without cancelling. A 202, 409 or lost response still needs terminal confirmation. The 180-second grace deadline persists across restarts. An unconfirmed cancel blocks new work.
+- A terminal run requires one matching attempt job, labels and conclusion, successful validation and task steps on success, no artifacts, and matching job-level Ubuntu timing of 0 billable ms. Re-read the run after collecting evidence. Missing evidence stays unresolved. Nonzero timing stops work for investigation.
+- Read `conclusion` as GitHub's aggregate result. A skipped workflow or a missing or skipped job stays `unresolved` with `jobs_verified=false` and holds the reservation. The same applies to a reported success with a skipped required step. A direct run without a receipt also blocks history verification. Never adopt it by title.
+- Check the per-record `exit` in `job list` or the result of `status`. Only verified success returns 0. Failure or rejection returns 1, refusal 2, pending or unresolved 3. A verified late success with `timed_out=true` returns 4, as does an active run with a recorded timeout or pending cancellation.
+
+## Evidence and maintenance
+
+On 2026-12-20 ICT GitHub showed [main CI 50525773464](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) green at `8fe968b` and six completed probe runs. [Probe 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main at `9e9670d`, attempt one, zero artifacts and 0 billable ms. [Earlier cancellation 50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) was on a pre-merge branch. Neither exercised this revision.
+
+For source changes, review the four file pins, then update the workflow digest in both policy entries and [inventory](../crates/infra-finops-json/src/inventory.rs). Run `cargo test --locked --workspace` and `infra inventory validate`. Tests verify the full job condition and input guard offline. The lifecycle tests simulate an enabled task with protected logs and a fake API. CI does not dispatch M3. After owner integration, recheck the new main SHA and CI. Live success, failure, timeout and recovery on the same reviewed task remain open until the private log and ownership requirements can be met.

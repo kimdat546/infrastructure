@@ -15,7 +15,6 @@ struct PolicyFile {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum InputSpec {
     Uint { max: u64 },
-    Token { max_len: usize },
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -31,30 +30,9 @@ pub struct Job {
     pub inputs: BTreeMap<String, InputSpec>,
     pub expected_jobs: Vec<String>,
     pub require_public_repo: bool,
+    pub execution_enabled: bool,
     pub max_minutes: u64,
-    pub discovery_seconds: u64,
-}
-
-pub(crate) fn safe_segment(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 100
-        && s != "."
-        && s != ".."
-        && s.bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-}
-
-fn input_name(s: &str) -> bool {
-    !s.is_empty()
-        && s.len() <= 40
-        && s.bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-}
-
-pub(crate) fn branch_name(s: &str) -> bool {
-    s.len() <= 200
-        && s.split('/')
-            .all(|seg| safe_segment(seg) && !seg.starts_with('.') && !seg.ends_with(".lock"))
+    pub task: String,
 }
 
 impl Job {
@@ -62,55 +40,26 @@ impl Job {
         self.workflow.rsplit('/').next().unwrap_or_default()
     }
 
-    fn validate(&self) -> Result<(), &'static str> {
-        let mut repo = self.repo.split('/');
-        let ok_repo = matches!((repo.next(), repo.next(), repo.next()),
-            (Some(o), Some(n), None) if safe_segment(o) && safe_segment(n));
-        if !ok_repo {
-            return Err("invalid repository");
-        }
-        let file = self
-            .workflow
-            .strip_prefix(".github/workflows/")
-            .ok_or("workflow outside .github/workflows")?;
-        if !safe_segment(file) || !(file.ends_with(".yml") || file.ends_with(".yaml")) {
-            return Err("invalid workflow file");
-        }
-        if self.workflow_sha256.len() != 64
-            || !self
-                .workflow_sha256
-                .bytes()
-                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        {
-            return Err("invalid workflow digest");
-        }
-        if self.allowed_refs.is_empty() || !self.allowed_refs.iter().all(|r| branch_name(r)) {
-            return Err("invalid allowed refs");
-        }
-        if !input_name(&self.correlation_input)
-            || self.inputs.contains_key(&self.correlation_input)
-            || !self.inputs.keys().all(|k| input_name(k))
-            || self.inputs.len() > 8
-        {
-            return Err("invalid inputs");
-        }
-        for spec in self.inputs.values() {
-            match spec {
-                InputSpec::Uint { max } if *max <= 999_999 => {}
-                InputSpec::Token { max_len } if (1..=64).contains(max_len) => {}
-                _ => return Err("invalid input bound"),
+    // The file describes the tasks. It cannot expand the compiled authority.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        let inputs = match self.name.as_str() {
+            "m3-probe" if self.task == "probe" => {
+                BTreeMap::from([("sleep_seconds".to_string(), InputSpec::Uint { max: 240 })])
             }
-        }
-        if self.expected_jobs.is_empty() || !self.expected_jobs.iter().all(|j| safe_segment(j)) {
-            return Err("invalid expected jobs");
-        }
-        // Quota evidence relies on standard runners being free for public
-        // repositories; private-repository allowance is not verifiable here.
-        if !self.require_public_repo {
-            return Err("private repository quota is not verifiable");
-        }
-        if !(1..=30).contains(&self.max_minutes) || !(10..=600).contains(&self.discovery_seconds) {
-            return Err("invalid time bounds");
+            "m3-core-test" if self.task == "core-test" => BTreeMap::new(),
+            _ => return Err("job not in reviewed list"),
+        };
+        if self.repo != "kimdat546/infrastructure"
+            || self.workflow != ".github/workflows/m3-probe.yml"
+            || self.workflow_sha256 != crate::inventory::M3_PROBE_WORKFLOW_SHA256
+            || self.allowed_refs != ["main"]
+            || self.correlation_input != "correlation_id"
+            || self.inputs != inputs
+            || self.expected_jobs != [self.task.as_str()]
+            || !self.require_public_repo
+            || self.max_minutes != 5
+        {
+            return Err("job differs from reviewed policy");
         }
         Ok(())
     }
@@ -122,6 +71,7 @@ impl Job {
         ref_name: &str,
         inputs: &[(String, String)],
     ) -> Result<BTreeMap<String, String>, &'static str> {
+        self.validate()?;
         if !self.allowed_refs.iter().any(|r| r == ref_name) {
             return Err("ref not allowed for this job");
         }
@@ -134,16 +84,10 @@ impl Job {
             let ok = match spec {
                 InputSpec::Uint { max } => {
                     !value.is_empty()
-                        && value.len() <= 6
+                        && value.len() <= 3
+                        && (value == "0" || !value.starts_with('0'))
                         && value.bytes().all(|b| b.is_ascii_digit())
                         && value.parse::<u64>().is_ok_and(|v| v <= *max)
-                }
-                InputSpec::Token { max_len } => {
-                    !value.is_empty()
-                        && value.len() <= *max_len
-                        && value
-                            .bytes()
-                            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
                 }
             };
             if !ok {
@@ -162,23 +106,19 @@ pub fn load(bytes: &[u8], name: &str) -> Result<Job, &'static str> {
     if bytes.len() > 64 * 1024 {
         return Err("job policy too large");
     }
-    let file: PolicyFile = serde_json::from_slice(bytes).map_err(|_| "invalid job policy")?;
-    if file.version != 1 {
+    let mut file: PolicyFile = serde_json::from_slice(bytes).map_err(|_| "invalid job policy")?;
+    if file.version != 2 || file.jobs.len() != 2 {
         return Err("unsupported job policy version");
     }
-    for (job_name, job) in &file.jobs {
-        if !safe_segment(job_name) {
-            return Err("invalid job name");
+    for (job_name, job) in &mut file.jobs {
+        // Enabling execution requires a reviewed change to the workflow and CLI.
+        if job.execution_enabled {
+            return Err("workflow execution must stay paused");
         }
+        job.name = job_name.clone();
         job.validate()?;
     }
-    let mut job = file
-        .jobs
-        .get(name)
-        .cloned()
-        .ok_or("job not in reviewed list")?;
-    job.name = name.into();
-    Ok(job)
+    file.jobs.remove(name).ok_or("job not in reviewed list")
 }
 
 #[cfg(test)]
@@ -215,7 +155,7 @@ mod tests {
             job.check_request("main", &[pair("script", "rm")]),
             Err("input not allowed")
         );
-        for bad in ["241", "-1", "1e3", "", "12 "] {
+        for bad in ["241", "-1", "1e3", "", "12 ", "01", "0000"] {
             assert_eq!(
                 job.check_request("main", &[pair("sleep_seconds", bad)]),
                 Err("input value outside reviewed bound")
@@ -237,13 +177,19 @@ mod tests {
     #[test]
     fn invalid_policies_are_rejected() {
         let base: serde_json::Value = serde_json::from_slice(POLICY).unwrap();
-        let cases: [(&str, serde_json::Value); 6] = [
+        let cases: [(&str, serde_json::Value); 12] = [
             ("workflow", "../evil.yml".into()),
             ("workflow_sha256", "abc".into()),
             ("require_public_repo", false.into()),
             ("max_minutes", 90.into()),
             ("allowed_refs", serde_json::json!(["../main"])),
             ("extra", true.into()),
+            ("allowed_refs", serde_json::json!(["main", "evil"])),
+            ("workflow_sha256", "b".repeat(64).into()),
+            ("repo", "evil/other".into()),
+            ("task", "sh".into()),
+            ("expected_jobs", serde_json::json!(["anything"])),
+            ("inputs", serde_json::json!({"cmd":{"kind":"uint","max":3}})),
         ];
         for (field, value) in cases {
             let mut policy = base.clone();

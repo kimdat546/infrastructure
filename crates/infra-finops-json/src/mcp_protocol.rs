@@ -597,10 +597,10 @@ mod tests {
             .and_then(Value::as_array_mut)
         {
             for c in content {
-                if let Some(text) = c["text"].as_str() {
-                    if let Ok(parsed) = serde_json::from_str::<Value>(text) {
-                        c["text"] = parsed;
-                    }
+                if let Some(text) = c["text"].as_str()
+                    && let Ok(parsed) = serde_json::from_str::<Value>(text)
+                {
+                    c["text"] = parsed;
                 }
             }
         }
