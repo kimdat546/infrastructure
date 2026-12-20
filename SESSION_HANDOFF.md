@@ -6,9 +6,9 @@
 
 Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
 
-## M3 · GitHub paused, local experiment complete
+## M3 · Sequential local requests, hosted jobs paused
 
-2026-12-20 ICT · [#35](https://github.com/kimdat546/infrastructure/pull/35) merged at `9e24fce`. [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50589975783) passed all three jobs. Both [GitHub checks](runbooks/M3_JOBS.md) matched the pins and blocked. No dispatch. Preserve v2/v3, visibility and Billing settings. The [Mac CLI](runbooks/M3_MAC.md) at `28fe14f` passed six tests once using those main sources. The private receipt survived a new CLI process and blocked replay. Keep the reservation and use `status` only for recovery. Check both CI events on the review branch. Hosted M3 acceptance remains open.
+2026-12-20 ICT · [#36](https://github.com/kimdat546/infrastructure/pull/36) merged at `a33c7d4` with [green main CI](https://github.com/kimdat546/infrastructure/actions/runs/50594357870). The [Mac CLI](runbooks/M3_MAC.md) verified four new local builds at 6/6 each, including two at `7c37aa4`. Concurrent duplicates and replay were refused. Preserve the original receipt, new request directories and ledger. Recover with `status <id>` or `status legacy`. Stop on uncertainty. Verify both CI events on the review head. Future source pin reviews must keep history readable. [GitHub M3](runbooks/M3_JOBS.md) remains paused. Leave v2/v3 and Billing untouched.
 
 ## ThinkPad (M4)
 

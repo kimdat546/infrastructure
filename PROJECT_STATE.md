@@ -2,13 +2,13 @@
 
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
-GitHub and Git confirm #33, #34 and #35 on `main` at `9e24fcef89df` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
+GitHub and Git confirm #33 through #36 on `main` at `a33c7d46f6fe` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
 
 | Area | Status | Next gate |
 |---|---|---|
 | M1 dashboard | Accepted offline. Eight routes tested and legacy JS retired. | Keep CI and browser checks passing. |
 | M2 private MVP | Signed-in Overview v6, Refresh and Activity verified. Access guards all 20 tested paths. | GitHub Billing remains unresolved. |
-| M3 jobs | [GitHub](runbooks/M3_JOBS.md) paused. [Mac test](runbooks/M3_MAC.md) passed once. | Private hosted logs, exclusive reservations and same-job live proof. |
+| M3 jobs | [GitHub](runbooks/M3_JOBS.md) paused. Four new [Mac builds](runbooks/M3_MAC.md) passed. | Private hosted logs, exclusive reservations and same-job live proof. |
 | M4 machines | Signed samples verified from Mac, ThinkPad and one VPS. Owner confirmed 3/3 on Machines. Retention tested offline. | Verify updater, recovery and pruning on real data. |
 | M5 releases | Staging verified. Dashboard production apply and verify passed. | Observe a newly issued session and a natural cold load. |
 | M6 placement | First [live snapshot](reports/m6/2026-12-19-placement.md) and tested offline classifier. | Collect at least 288 samples per node over a full day, preferably seven days of data. Recommendations remain provisional. |
@@ -17,7 +17,7 @@ GitHub and Git confirm #33, #34 and #35 on `main` at `9e24fcef89df` and Dashboar
 
 **2026-12-20 ICT, GitHub REST.** [#35](https://github.com/kimdat546/infrastructure/pull/35) merged at `9e24fcef89df0bb914ebfe2f2ea0f137faa256e6`. [Main push CI 50589975783](https://github.com/kimdat546/infrastructure/actions/runs/50589975783) passed Rust, Dashboard and Edge on attempt one. The GET-only checks for both tasks matched main workflow and policy digests and returned 2 with `workflow_execution_paused`, `public_actions_logs` and `journal_unavailable`. Public standard compute qualified for the zero incremental provider estimate. Monthly Billing remains unknown. No dispatch. All six historical probe runs were terminal on attempt one, most recently [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900).
 
-**2026-12-20 ICT, [Mac experiment](runbooks/M3_MAC.md).** CLI `28fe14f` verified isolation, staged four pinned main blobs and verified 6/6 named results in one local run. Another process read the same receipt. A repeat invocation was blocked. Timeout and cancellation used separate local test processes. Interruption and malformed state used test fixtures. The [GitHub criteria](ROADMAP.md#m3-acceptance-checklist) remain open.
+**2026-12-20 ICT, [Mac requests](runbooks/M3_MAC.md).** [#36](https://github.com/kimdat546/infrastructure/pull/36) merged at `a33c7d46f6fe4c2e3213b2c6f77626edcb93e670`. [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50594357870) passed all three jobs. Four new real requests on the same four verified blobs passed 6/6 each. CLI `7c37aa4` verified the last two, including readback after publication. Separate processes recovered all receipts and rejected duplicate IDs. The original #36 evidence remained unchanged. Timeout, cancellation and supervisor loss used disposable processes. Damaged history used synthetic fixtures. [Hosted criteria](ROADMAP.md#m3-acceptance-checklist) remain open.
 
 ## Dashboard and Billing
 
