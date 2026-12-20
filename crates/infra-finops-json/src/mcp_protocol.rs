@@ -4,6 +4,7 @@
 use crate::mcp_auth::{self, ClientKind, Config, Deny, JwksReply, Mode};
 use crate::mcp_clients::{self, AuthServer};
 use crate::mcp_policy::{self, DiscoveryConfig, DiscoveryFailed};
+use crate::project_summary::{self, Catalog};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -22,6 +23,8 @@ pub enum Profile {
     ReadOnly,
     Baseline,
     Diagnostic,
+    // In-process only. No deployed Worker selects this profile.
+    ProjectSummary(Catalog),
 }
 
 pub struct Settings<'a> {
@@ -232,7 +235,7 @@ fn media(v: &str) -> String {
         .trim()
         .to_ascii_lowercase()
 }
-fn tools(s: &Settings<'_>) -> Value {
+fn tools(s: &Settings<'_>, project_visible: bool) -> Value {
     let mut entries = Vec::new();
     for name in ["get_system_status", "docker_discovery_summary"] {
         let discovery = name == "docker_discovery_summary";
@@ -246,6 +249,14 @@ fn tools(s: &Settings<'_>) -> Value {
         entries.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":{},"additionalProperties":false},
             "annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":discovery&&s.profile==Profile::ReadOnly},
             "securitySchemes":[{"type":"oauth2","scopes":if s.mode==Mode::Access {vec![]}else{vec!["infra:read"]}}]}));
+    }
+    if project_visible {
+        entries.push(json!({
+            "name":"get_project_summary","description":"Read one scoped historical build inventory.",
+            "inputSchema":{"type":"object","properties":{"project":{"type":"string"}},
+                "required":["project"],"additionalProperties":false},
+            "annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}
+        }));
     }
     json!({"tools":entries})
 }
@@ -534,7 +545,9 @@ fn inner(
             if msg.get("params").is_some_and(|p| !empty_object(p)) {
                 invalid_params(id)
             } else {
-                rpc(id, tools(s))
+                let visible = matches!(s.profile, Profile::ProjectSummary(_))
+                    && project_summary::owner_read(&verified, s.owner);
+                rpc(id, tools(s, visible))
             }
         }
         "tools/call" => {
@@ -542,6 +555,29 @@ fn inner(
             let Some(params) = p.as_object() else {
                 return invalid_params(id);
             };
+            if p["name"] == "get_project_summary" {
+                let Profile::ProjectSummary(catalog) = s.profile else {
+                    return invalid_params(id);
+                };
+                let Some(args) = p["arguments"].as_object().filter(|a| a.len() == 1) else {
+                    return invalid_params(id);
+                };
+                let Some(project) = args.get("project").and_then(Value::as_str) else {
+                    return invalid_params(id);
+                };
+                if params.len() != 2 {
+                    return invalid_params(id);
+                }
+                audit.tool = Some("get_project_summary");
+                let result =
+                    project_summary::read(Some(&verified), s.owner, Some(catalog), project, now);
+                let denied = result.is_err();
+                let view = result.unwrap_or_else(|_| json!({"error":"forbidden"}));
+                return rpc(
+                    id,
+                    json!({"content":[{"type":"text","text":view.to_string()}],"isError":denied}),
+                );
+            }
             let Some(name) = p["name"]
                 .as_str()
                 .filter(|v| matches!(*v, "get_system_status" | "docker_discovery_summary"))
@@ -794,6 +830,62 @@ mod tests {
     const LIST: &str = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
     const STATUS: &str =
         r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_system_status"}}"#;
+
+    #[test]
+    fn project_tool_requires_a_scoped_profile_and_verified_interactive_owner() {
+        let signed = fixture("signed");
+        let service = fixture("service");
+        let jwks = json!({"keys":[signed["jwk"],service["jwk"]]});
+        let mut s = access_settings(&jwks);
+        let mut limiter = FixedWindow::new(100, 60, 16).unwrap();
+        let owner = signed["access"].as_str().unwrap();
+        let run = |cfg: &Settings<'_>, lim: &mut FixedWindow, token: &str, msg: &str| {
+            let headers = rpc_headers("cf-access-jwt-assertion", token, VERSION);
+            call(cfg, lim, "POST", "/mcp", &headers, msg, 100_000)
+        };
+        let request = |name: &str, args: Value| {
+            let msg = json!({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                "params":{"name":name,"arguments":args}});
+            msg.to_string()
+        };
+        let name = "get_project_summary";
+        let ok = request(name, json!({"project":project_summary::PROJECT}));
+        let baseline = run(&s, &mut limiter, owner, &ok).body.unwrap();
+        assert!(baseline.get("error").is_some());
+        s.profile = Profile::ProjectSummary(Catalog::Fixture);
+        let list = run(&s, &mut limiter, owner, LIST).body.unwrap();
+        let entries = list["result"]["tools"].as_array().unwrap();
+        assert!(entries.iter().any(|t| t["name"] == name));
+        let reply = run(&s, &mut limiter, owner, &ok).body.unwrap();
+        assert_eq!(reply["result"]["isError"], false);
+        let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+        let value: Value = serde_json::from_str(text).unwrap();
+        let expected = project_summary::fixture_cli(project_summary::PROJECT).unwrap();
+        assert_eq!(value, expected);
+        for (token, msg) in [
+            (svc_token("service_ok"), ok.clone()),
+            (
+                owner.to_owned(),
+                request(name, json!({"project":"ngoc-blog"})),
+            ),
+        ] {
+            let r = run(&s, &mut limiter, &token, &msg).body.unwrap();
+            assert_eq!(r["result"]["isError"], true);
+            assert!(!r.to_string().contains("last_build"));
+        }
+        for msg in [
+            request(name, json!({"project":"minevo-web","owner":true})),
+            request("set_project_summary", json!({"project":"minevo-web"})),
+        ] {
+            let r = run(&s, &mut limiter, owner, &msg).body.unwrap();
+            assert!(r.get("error").is_some());
+        }
+        let reply = run(&s, &mut limiter, &svc_token("service_ok"), LIST);
+        let list = reply.body.unwrap();
+        assert!(!list.to_string().contains(name));
+        s.enabled = false;
+        assert_eq!(run(&s, &mut limiter, owner, &ok).status, 503);
+    }
 
     #[test]
     fn headless_service_token_is_read_only_and_audited() {

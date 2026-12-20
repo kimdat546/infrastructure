@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-25:** [Project read view](runbooks/SHARED_PLATFORM.md#infra-25-project-read-view) on main `7edadd2f`. Verify the signed fixture, project denial and Wasm gate on a machine with the locked toolchain. No real session, deployment, new grant or MCP activation.
+
 **INFRA-24:** On #41, one [Mac recipe binding](runbooks/M3_MAC.md#infra-24-project-bound-receipts) connects new intents, the existing slot and typed terminal evidence. Replay mixed synthetic history on Mac; no real request, enrollment or deployment.
 
 **INFRA-22:** On the #39 base, the [offline assessment](runbooks/SHARED_PLATFORM.md#infra-22-one-project-assessment-offline) covers one synthetic project/workload only. Review and replay on Mac; no allocation or live acceptance.

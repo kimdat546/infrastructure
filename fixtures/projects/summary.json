@@ -1,0 +1,7 @@
+{
+  "as_of": "1970-01-02",
+  "vercel": [
+    {"name":"another-fixture","last_build":"READY","private_receipt":"never-return-other-row"},
+    {"name":"minevo-web","framework":"sveltekit","node":"24.x","last_build":"ERROR","private_receipt":"never-return-extra-fields"}
+  ]
+}
