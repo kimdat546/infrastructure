@@ -1,5 +1,66 @@
 # ThinkPad pilot
 
+## Proposed timer change (INFRA-23, offline only)
+
+Replace the single timer's activation-relative first tick and deactivation-relative
+repeat with one UTC calendar: minutes 00, 05, …, 55, second 00. No 15-second
+startup tick, random delay or persistent missed-run replay. The 1-second
+coalescing window is not a scheduling deadline. Dispatch, agent startup and the
+time of observing a sample can still vary. The nominal rate stays 12/hour.
+The enrollment condition, oneshot, lock, 120-second timeout and updater do not
+change. A successful timer start is not evidence of delivery.
+
+- With no prior state, enabling just before a boundary may give a first tick
+  almost immediately; just after it, almost five minutes later. Do not prime
+  the change with a manual tick. A restart is not always a fresh activation.
+- Require systemd **257+** with `DeferReactivation=yes`. If a tick runs over
+  calendar boundaries, the service is not run in parallel; re-arm for the next
+  grid point after it finishes, not for a missed point. On older versions the
+  option can be ignored: **hold**, do not remove it to pass verification.
+- `Persistent=no` disables on-disk catch-up across shutdown; it does not erase
+  in-memory service timestamps. On [systemd 257](https://github.com/systemd/systemd/blob/v257/src/core/timer.c),
+  a retained inactive timestamp can make one expiry already due on re-enable.
+  Sleep with the timer armed can also produce one expiry on resume, not one
+  per missed interval. A late start just before the next boundary can still
+  give a short pair. This timer cannot promise 300s (or 60s) between every
+  two observed samples. Do not backfill, retry or change the receiver guard.
+  Clock steps/load are not covered by a hard jitter bound.
+  See [systemd.timer(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
+
+**Offline reproduction:** run `node --test scripts/thinkpad-timer.test.ts`
+(Node 24 with built-in SQLite; the calendar-parser case needs systemd-analyze).
+The test queries the actual M6 SQL and DDL with artificial ThinkPad timestamps.
+For a 4s run plus 7s delay, the old 311s repeat gives 277–278 samples per
+rolling day. The replacement with a constant 1s delay gives 288 distinct
+slots at all 300 integer-second cutoff phases. With alternating 0/1s offsets,
+one phase has only 144 slots despite 288 samples; at 0/15s, fifteen phases do.
+This demonstrates why we remove intentional jitter; actual observation times
+need not match dispatch. A six-tick outage leaves 282 slots. These are
+single-node timing fixtures, not a full M6 pass or a diagnosis of failed sends.
+
+**Before any separately approved rollout:** confirm the installed manager
+supports the directive, clock sync is healthy, enrollment is unchanged, and
+only one effective timer targets this service (review drop-ins). Verify the
+pair with `systemd-analyze verify` and preview the expression with
+`systemd-analyze calendar --iterations=5 '*-*-* *:00/5:00 UTC'`. Save the
+installed timer bytes, digest, owner/mode and enabled/active state. Stop only
+the timer and let the service finish. If the timer was active, choose a
+mid-interval restart with at least 60s since the last observation and more
+than 60s to the next boundary; if unsure, wait through another interval.
+Install only the reviewed timer, daemon-reload, restore its prior activation
+state and verify the effective directives and next expiry. No second timer,
+manual service start or new enrollment. Observe subsequent journal starts
+**and** accepted observation timestamps, then evaluate distinct M6 slots
+after a full rolling day. Never count firings as accepted rows.
+
+**Rollback:** if unit verification, spacing, service behavior or delivery
+regresses, stop only the timer and wait for the current tick to finish. Restore
+the saved timer with its original digest/metadata, daemon-reload and restore
+only its prior enabled/active state. Allow for the old activation-relative first
+tick; leave a full period after the last observation before rearming it.
+Check next expiry and accepted observations, without forcing a test send.
+Never overwrite keys, updater, service, state or telemetry to recover timing.
+
 ## Build 2 verified on 2026-12-20
 
 All times below are ICT (UTC+7). Sources are GitHub Actions, the ThinkPad service and journal, Wrangler and D1.
