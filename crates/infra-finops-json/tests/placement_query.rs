@@ -43,7 +43,10 @@ fn actual_sql_to_report_distinguishes_throttled_normal_and_unknown() {
         assert_eq!(mac["node"], "mac");
         assert_eq!(mac["pressure"], pressure, "SQL minimum {value}");
         assert_eq!(
-            mac["unknown_signals"].as_array().unwrap().contains(&json!("cpu_limit_pct")),
+            mac["unknown_signals"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("cpu_limit_pct")),
             unknown
         );
         assert_eq!(r["version"], 1);
@@ -71,13 +74,23 @@ fn full_day_requires_count_and_elapsed_seconds_for_each_node() {
 fn old_key_is_supported_but_cannot_override_an_explicit_null() {
     for (row, high, unknown) in [
         (json!({"node":"mac","cpu_limit_pct":80}), true, false),
-        (json!({"node":"mac","cpu_limit_pct":80,"cpu_limit_min":null}), false, true),
+        (
+            json!({"node":"mac","cpu_limit_pct":80,"cpu_limit_min":null}),
+            false,
+            true,
+        ),
         (json!({"node":"mac"}), false, true),
     ] {
         let r = report(&json!([row]), false).unwrap();
         let node = &r["nodes"][0];
         assert_eq!(node["pressure"] == "high", high);
         assert_eq!(node["evidence"], "partial_window");
-        assert_eq!(node["unknown_signals"].as_array().unwrap().contains(&json!("cpu_limit_pct")), unknown);
+        assert_eq!(
+            node["unknown_signals"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("cpu_limit_pct")),
+            unknown
+        );
     }
 }

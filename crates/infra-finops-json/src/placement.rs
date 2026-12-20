@@ -99,9 +99,15 @@ pub fn classify(row: &Map<String, Value>) -> (Pressure, Vec<String>, Vec<&'stati
         Some(v) if v >= 1.0 => raise(Pressure::Medium, format!("macOS thermal state {v} ≥ fair")),
         _ => {}
     }
-    match num(row, "cpu_limit_pct") {
+    // The query returns the minimum. Accept the older bare-row spelling only
+    // when the aggregate field is absent: explicit null must remain unknown.
+    let limit = row
+        .get("cpu_limit_min")
+        .or_else(|| row.get("cpu_limit_pct"));
+    match limit.and_then(Value::as_f64) {
         Some(v) if v < 100.0 => raise(Pressure::High, format!("CPU speed limit {v}% < 100")),
-        _ => {}
+        Some(_) => {}
+        None => unknown.push("cpu_limit_pct"),
     }
     (level, reasons, unknown)
 }
@@ -136,9 +142,14 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
     let mut provisional = false;
     for row in &rows {
         let node = row["node"].as_str().unwrap_or_default().to_string();
-        let samples = num(row, "n").unwrap_or(0.0) as u64;
+        let samples = row.get("n").and_then(Value::as_u64).unwrap_or(0);
         let (level, reasons, unknown) = classify(row);
-        let partial = samples < FULL_DAY_SAMPLES;
+        let span = row
+            .get("first")
+            .and_then(Value::as_u64)
+            .zip(row.get("last").and_then(Value::as_u64))
+            .and_then(|(first, last)| last.checked_sub(first));
+        let partial = samples < FULL_DAY_SAMPLES || span.unwrap_or(0) < 86_400;
         provisional |= partial;
         let always_on = node != "mac";
         let mem_avail = num(row, "mem_avail_min_gb");
@@ -254,7 +265,7 @@ mod tests {
         let (level, reasons, unknown) = classify(&r);
         assert_eq!(level, Pressure::Low);
         assert!(reasons.is_empty());
-        assert!(unknown.is_empty());
+        assert_eq!(unknown, ["cpu_limit_pct"]);
     }
 
     #[test]
@@ -309,7 +320,7 @@ mod tests {
 
     #[test]
     fn private_repo_or_busy_thinkpad_blocks() {
-        let input = json!([{"node":"thinkpad-e480","n":400,"cpu_avg":80,"mem_avail_min_gb":1.0}]);
+        let input = json!([{"node":"thinkpad-e480","n":400,"first":1800000000,"last":1800086400,"cpu_avg":80,"mem_avail_min_gb":1.0}]);
         let r = report(&input, false).unwrap();
         assert_eq!(r["provisional"], false);
         let recs = r["recommendations"].as_array().unwrap();
