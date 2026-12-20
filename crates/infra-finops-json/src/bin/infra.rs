@@ -180,6 +180,7 @@ fn main() -> ExitCode {
         println!(
             "infra docker list --approved-list | discover --approved-read    Prior owner approval required"
         );
+        #[cfg(unix)]
         println!("{}", infra_finops_json::jobs::USAGE);
         println!("{}", infra_finops_json::placement::USAGE);
         println!(
