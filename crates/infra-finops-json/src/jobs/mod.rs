@@ -19,8 +19,9 @@ use std::path::Path;
 
 pub const USAGE: &str = "infra job check <job> --ref main
 infra job init
-infra job dispatch <job> --ref main [--input sleep_seconds=N] [--timeout-minutes N] [--no-watch]
+infra job dispatch m3-core-test --ref main [--timeout-minutes N] [--no-watch]
 infra job status <correlation-id> [--watch]
+infra job receipt <correlation-id> (local journal only)
 infra job cancel <correlation-id>
 infra job list
 Fixed journal in .local/. GitHub credential from existing environment or gh login.";
@@ -127,6 +128,11 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
     {
         return failure("option not supported by this job command");
     }
+    // The probe is history, not a submission or preflight target. Refuse even
+    // when the checkout has never been initialized, before looking for auth.
+    if matches!(pos.as_slice(), ["check" | "dispatch", "m3-probe"]) {
+        return failure("m3-probe retired; use job list or job receipt");
+    }
     if pos == ["init"] {
         return match Journal::init(&journal_dir) {
             Ok(_) => (json!({"status":"initialized"}), 0),
@@ -159,10 +165,29 @@ pub fn cli(root: &Path, args: &[OsString]) -> (Value, u8) {
     let job_name = if matches!(cmd, "dispatch" | "check") {
         target.to_string()
     } else {
-        match journal.load(target) {
-            Ok(r) => r.job,
+        let rec = match journal.load(target) {
+            Ok(rec) => rec,
             Err(e) => return failure(e.code()),
+        };
+        if cmd == "receipt" || (cmd == "status" && !a.watch && rec.job == "m3-probe") {
+            // Validate the complete reservation index. A receipt is local
+            // evidence, not a fresh statement about GitHub or authority to act.
+            return match journal.list() {
+                Ok(rows) => match rows.into_iter().find(|r| r.cid == target) {
+                    Some(row) => {
+                        let (mut value, code) = report(&row);
+                        value["evidence_source"] = "local_journal".into();
+                        (value, code)
+                    }
+                    None => failure("record not found in reservation index"),
+                },
+                Err(e) => failure(e.code()),
+            };
         }
+        if rec.job == "m3-probe" {
+            return failure("m3-probe retired; no watch or cancellation; preserve the receipt");
+        }
+        rec.job
     };
     let job = match load_job(root, &job_name) {
         Ok(j) => j,
