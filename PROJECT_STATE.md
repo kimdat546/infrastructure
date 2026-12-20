@@ -2,7 +2,7 @@
 
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
-GitHub and Git confirm #33 through #36 on `main` at `a33c7d46f6fe` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
+GitHub and Git confirm #33 through #37 on `main` at `ae45116d45c4` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
 
 | Area | Status | Next gate |
 |---|---|---|
@@ -18,6 +18,8 @@ GitHub and Git confirm #33 through #36 on `main` at `a33c7d46f6fe` and Dashboard
 **2026-12-20 ICT, GitHub REST.** [#35](https://github.com/kimdat546/infrastructure/pull/35) merged at `9e24fcef89df0bb914ebfe2f2ea0f137faa256e6`. [Main push CI 50589975783](https://github.com/kimdat546/infrastructure/actions/runs/50589975783) passed Rust, Dashboard and Edge on attempt one. The GET-only checks for both tasks matched main workflow and policy digests and returned 2 with `workflow_execution_paused`, `public_actions_logs` and `journal_unavailable`. Public standard compute qualified for the zero incremental provider estimate. Monthly Billing remains unknown. No dispatch. All six historical probe runs were terminal on attempt one, most recently [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900).
 
 **2026-12-20 ICT, [Mac requests](runbooks/M3_MAC.md).** [#36](https://github.com/kimdat546/infrastructure/pull/36) merged at `a33c7d46f6fe4c2e3213b2c6f77626edcb93e670`. [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50594357870) passed all three jobs. Four new real requests on the same four verified blobs passed 6/6 each. CLI `7c37aa4` verified the last two, including readback after publication. Separate processes recovered all receipts and rejected duplicate IDs. The original #36 evidence remained unchanged. Timeout, cancellation and supervisor loss used disposable processes. Damaged history used synthetic fixtures. [Hosted criteria](ROADMAP.md#m3-acceptance-checklist) remain open.
+
+**2026-12-20 ICT, GitHub REST and trusted Mac.** [#37](https://github.com/kimdat546/infrastructure/pull/37) merged at `ae45116d45c46636de146e374f6259aca7725e19`. [Push CI 50598949850](https://github.com/kimdat546/infrastructure/actions/runs/50598949850) passed all three jobs. The revised CLI checked the updated local tracking ref against the four fixed inputs from `a33c7d4` and verified the toolchain and both sandbox profiles. All five earlier results were readable. The ledger remained at 4/64 with no active job. Pin changes, replay and failures used isolated fixtures.
 
 ## Dashboard and Billing
 

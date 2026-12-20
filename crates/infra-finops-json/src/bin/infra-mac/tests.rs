@@ -24,8 +24,8 @@ fn seed(tmp: &Path) {
     let m = directory(&dir).unwrap();
     let intent = Intent {
         id: OLD.into(),
-        source: source::LEGACY.into(),
-        toolchain: sandbox::TOOLCHAIN.into(),
+        source: source::LEGACY.source.into(),
+        toolchain: source::LEGACY.toolchain.into(),
         dev: m.dev(),
         inode: m.ino(),
         started_unix: 1,
@@ -48,6 +48,92 @@ fn latest(local: &Path) -> Result<Value> {
 }
 fn cancel(local: &Path, id: &str) -> Result<Value> {
     status(local, Some(id), true)
+}
+
+// Emit #37 independently of the version the current writer would choose.
+const V37: source::Version = source::Version {
+    source: "a33c7d46f6fe4c2e3213b2c6f77626edcb93e670",
+    toolchain: "8a3c5d864b687ed9fc2c50cf64cf3b8f0469b389896ea8340d421aef745c6f5c",
+};
+const FUTURE: source::Version = source::Version {
+    source: "ae45116d45c46636de146e374f6259aca7725e19",
+    toolchain: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+};
+
+fn seed_request(tmp: &Path, version: source::Version) {
+    let root = tmp.join(REQUESTS);
+    let dir = root.join(A);
+    private_dir(&root).unwrap();
+    private_dir(&dir).unwrap();
+    let meta = directory(&dir).unwrap();
+    let intent = Intent {
+        id: A.into(),
+        source: version.source.into(),
+        toolchain: version.toolchain.into(),
+        dev: meta.dev(),
+        inode: meta.ino(),
+        started_unix: 2,
+    };
+    let receipt = Receipt {
+        id: A.into(),
+        stage: Stage::Tests,
+        elapsed_ms: 451,
+        error: None,
+    };
+    let previous = anchor(&directory(&root).unwrap());
+    let hash = link(&previous, &Entry::legacy(tmp).unwrap(), &intent).unwrap();
+    create(&dir.join("intent"), &encode(&intent).unwrap()).unwrap();
+    create(&dir.join("receipt"), &encode(&receipt).unwrap()).unwrap();
+    create(&tmp.join(LEDGER), format!("{A} {hash}\n").as_bytes()).unwrap();
+}
+
+#[test]
+fn a_pin_change_keeps_previous_receipts_and_replay_protection() {
+    let tmp = scratch();
+    seed_request(&tmp, V37);
+    let first = latest(&tmp).unwrap();
+    assert_eq!(first["source"], V37.source);
+    assert_eq!(first["tests_verified"], 6);
+    let history = History::read_versions(&tmp, true, &[V37, FUTURE]).unwrap();
+    assert_eq!(history.latest().status(false).unwrap(), first);
+    for id in [OLD, A] {
+        assert_eq!(history.available(Some(id)), Err(Error::Reserved));
+    }
+    assert_eq!(history.available(Some(B)), Ok(()));
+    drop(history);
+    let next = reserve(&tmp, B).unwrap();
+    assert_eq!(next.intent.source, source::CURRENT.source);
+    assert_eq!(next.intent.toolchain, source::CURRENT.toolchain);
+    next.finish(Stage::Tests, Instant::now(), Ok(())).unwrap();
+    assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
+    assert!(matches!(reserve(&tmp, A), Err(Error::Reserved)));
+}
+
+#[test]
+fn valid_checksums_cannot_authorize_unknown_legacy_or_mixed_pairs() {
+    for version in [
+        source::LEGACY,
+        FUTURE,
+        source::Version {
+            source: FUTURE.source,
+            ..V37
+        },
+        source::Version {
+            toolchain: FUTURE.toolchain,
+            ..V37
+        },
+    ] {
+        let tmp = scratch();
+        seed_request(&tmp, version);
+        assert_eq!(latest(&tmp), Err(Error::Identity));
+        assert!(matches!(reserve(&tmp, B), Err(Error::Identity)));
+        let future = History::read_versions(&tmp, true, &[V37, FUTURE]);
+        if version.source == FUTURE.source && version.toolchain == FUTURE.toolchain {
+            assert_eq!(future.unwrap().available(Some(A)), Err(Error::Reserved));
+        } else {
+            assert!(matches!(future, Err(Error::Identity)));
+        }
+    }
 }
 
 #[test]

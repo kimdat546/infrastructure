@@ -1,4 +1,4 @@
-use super::{Error, Result, process, store};
+use super::{Error, Result, process, source, store};
 use sha2::{Digest, Sha256};
 use std::{
     fs,
@@ -12,7 +12,6 @@ const XCODE: &str =
     "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr";
 const SDK: &str = "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk";
 const DRIVER: &str = "lib/librustc_driver-451a19fa7a19fc36.dylib";
-pub const TOOLCHAIN: &str = "8a3c5d864b687ed9fc2c50cf64cf3b8f0469b389896ea8340d421aef745c6f5c";
 const BASE: &str = include_str!("base.sb");
 const BUILD: &str = include_str!("build.sb");
 
@@ -65,7 +64,7 @@ pub fn verified_toolchain() -> Result<PathBuf> {
         std::io::copy(&mut fs::File::open(file)?, &mut hash)?;
         fingerprint.update(hash.finalize());
     }
-    if format!("{:x}", fingerprint.finalize()) != TOOLCHAIN {
+    if format!("{:x}", fingerprint.finalize()) != source::CURRENT.toolchain {
         return Err(Error::Toolchain);
     }
     Ok(root)
