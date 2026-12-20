@@ -1,10 +1,11 @@
-# Personal Infrastructure Control Center
+# Shared infrastructure control plane
 
-Rust-first infrastructure management for personal development, build/test/deploy, inventory and FinOps, with a SvelteKit/TypeScript dashboard. Target USD 0 incremental cash spend; unknown never means zero.
+Rust-first infrastructure management for multi-project development, build/test/deploy, inventory and FinOps, with a SvelteKit/TypeScript dashboard. Target USD 0 incremental cash spend; unknown never means zero.
 
-[Current evidence](PROJECT_STATE.md) (2026-12-19) covers the [private dashboard](https://infra.hypercoding.dev) behind Access, deployed PWA and live provider reads, and signed telemetry from Mac and ThinkPad to D1. Signed-in refresh and ThinkPad automatic update remain unverified.
+[Current evidence](PROJECT_STATE.md) (2026-12-19) covers the [private dashboard](https://infra.hypercoding.dev) behind Access, deployed PWA and live provider reads, and signed telemetry from Mac, ThinkPad and VPS to D1. See the dated owner and updater evidence and outstanding production checks in PROJECT_STATE.
 
 ## Start here
+- [Platform contract and delivery sequence](runbooks/SHARED_PLATFORM.md): what callers can do today and what still needs implementation.
 - [SESSION_HANDOFF.md](SESSION_HANDOFF.md) — exact resume point.
 - [ROADMAP.md](ROADMAP.md) — milestones and acceptance gates.
 - [PROJECT_STATE.md](PROJECT_STATE.md) — current evidence and blockers.

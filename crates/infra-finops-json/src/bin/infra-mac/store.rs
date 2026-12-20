@@ -471,19 +471,39 @@ impl Reservation {
         let src = dir.join("src");
         private_dir(&src)?;
         private_dir(&dir.join("work"))?;
+        if files.len() != source::FILES.len() {
+            return Err(Error::Source);
+        }
+        for path in [
+            "crates",
+            "crates/infra-core",
+            "crates/infra-core/src",
+            "crates/infra-core/tests",
+            "fixtures",
+            "fixtures/migration",
+        ] {
+            private_dir(&src.join(path))?;
+        }
         for ((name, _), data) in source::FILES.iter().zip(files) {
             create(&src.join(name), data)?;
         }
         *stage = Stage::Compiler;
-        process::run(&mut sandbox::compiler(dir, tools)?, until, 8192, cancelled)?;
-        let binary = fs::symlink_metadata(dir.join("work/core-tests"))?;
-        if !binary.is_file()
-            || binary.nlink() != 1
-            || binary.uid() != process::uid()
-            || binary.mode() & 0o022 != 0
-            || binary.len() > 32 * 1024 * 1024
-        {
-            return Err(Error::Evidence);
+        for step in [sandbox::BuildStep::Library, sandbox::BuildStep::Integration] {
+            process::run(
+                &mut sandbox::compiler(dir, tools, step)?,
+                until,
+                8192,
+                cancelled,
+            )?;
+            let product = fs::symlink_metadata(dir.join("work").join(step.product()))?;
+            if !product.is_file()
+                || product.nlink() != 1
+                || product.uid() != process::uid()
+                || product.mode() & 0o022 != 0
+                || !(1..=32 * 1024 * 1024).contains(&product.len())
+            {
+                return Err(Error::Evidence);
+            }
         }
         *stage = Stage::Tests;
         let output = process::run(&mut sandbox::tests(dir, tools)?, until, 8192, cancelled)?;
@@ -531,10 +551,17 @@ fn report(intent: &Intent, rec: &Receipt) -> Result<Value> {
         }
         None => return Err(Error::Evidence),
     };
+    let verified = if state != "passed" {
+        0
+    } else if intent.source == source::PARITY_SOURCE {
+        evidence::COUNT
+    } else {
+        6 // #36–38 stored receipts for the original unit-test recipe.
+    };
     Ok(
         json!({"state":state,"id":intent.id,"source":intent.source,"stage":rec.stage,
         "started_unix":intent.started_unix,"elapsed_ms":rec.elapsed_ms,"error":rec.error,
-        "tests_verified":if state=="passed"{6}else{0},"incremental_provider_usd":0}),
+        "tests_verified":verified,"incremental_provider_usd":0}),
     )
 }
 

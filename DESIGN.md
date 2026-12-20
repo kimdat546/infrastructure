@@ -1,5 +1,7 @@
 # Infrastructure design system
 
+The dashboard projects the shared [platform contracts](runbooks/SHARED_PLATFORM.md). It is not a chat application. A future project selector must scope evidence, freshness, authorization and recovery target together; hiding a button in the browser is not isolation.
+
 Status: owner-approved direction, 2026-12-17. Base tokens are approved; actual SvelteKit Overview/FinOps use contrast-adjusted variants. Inspired by the tactile buttons, warm surfaces and dense live-event tables in PostHog reference screenshots; independent identity, no copied logo, illustrations or source.
 
 ## Experience

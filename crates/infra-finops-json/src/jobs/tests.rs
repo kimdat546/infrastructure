@@ -1211,3 +1211,35 @@ fn main_must_contain_the_reviewed_cost_and_job_policies() {
     );
     assert!(h.fake.posts().is_empty());
 }
+
+#[test]
+fn retired_probe_is_local_only_and_does_not_reinitialize_or_change_history() {
+    let dir = TempDir::new("retired-cli");
+    let root = dir.0.parent().unwrap();
+    let call = |args: &[&str]| {
+        let args: Vec<_> = args.iter().map(|s| std::ffi::OsString::from(*s)).collect();
+        super::cli(root, &args)
+    };
+    for cmd in ["check", "dispatch"] {
+        let (value, code) = call(&[cmd, "m3-probe", "--ref", "main"]);
+        assert_eq!(code, 2);
+        assert!(value["error"].as_str().unwrap().contains("retired"));
+    }
+    assert!(!root.join(".local").exists());
+    let journal = Journal::init(&root.join(".local/m3-journal")).unwrap();
+    let record = journal::tests::sample(CID);
+    let lock = journal.lock().unwrap();
+    journal.reserve(&lock, &record).unwrap();
+    for cmd in ["receipt", "status"] {
+        let (value, code) = call(&[cmd, CID]);
+        assert_eq!(code, 3); // No fresh provider result invented for an intent.
+        assert_eq!(value["evidence_source"], "local_journal");
+        assert_eq!(value["record"], serde_json::to_value(&record).unwrap());
+    }
+    for args in [vec!["status", CID, "--watch"], vec!["cancel", CID]] {
+        let (value, code) = call(&args);
+        assert_eq!(code, 2);
+        assert!(value["error"].as_str().unwrap().contains("retired"));
+    }
+    assert_eq!(journal.list().unwrap(), vec![record]);
+}

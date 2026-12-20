@@ -67,7 +67,7 @@ fn execute(args: &[String]) -> Result<serde_json::Value> {
             sandbox::check(&local, &tools)?;
             let verified = source::verified(&root)?;
             Ok(
-                json!({"isolation":"verified","source":source::CURRENT.source,
+                json!({"isolation":"verified","recipe":"infra-core-finops-parity","source":source::CURRENT.source,
                 "observed_main":verified.observed_main,"files":verified.files.len(),
                 "toolchain":source::CURRENT.toolchain,"incremental_provider_usd":0,
                 "requests":history.count(),"reserved":false}),

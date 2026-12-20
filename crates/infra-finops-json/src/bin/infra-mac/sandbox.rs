@@ -175,21 +175,49 @@ pub fn check(local: &Path, tools: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn compiler(dir: &Path, tools: &Path) -> Result<Command> {
+#[derive(Clone, Copy)]
+pub enum BuildStep {
+    Library,
+    Integration,
+}
+
+impl BuildStep {
+    pub fn product(self) -> &'static str {
+        match self {
+            Self::Library => "libinfra_core.rlib",
+            Self::Integration => "core-tests",
+        }
+    }
+}
+
+fn recipe_arguments(cmd: &mut Command, step: BuildStep) {
+    cmd.arg("--edition=2024");
+    match step {
+        BuildStep::Library => cmd.args([
+            "--crate-type=rlib",
+            "--crate-name",
+            "infra_core",
+            "../src/crates/infra-core/src/lib.rs",
+        ]),
+        BuildStep::Integration => cmd.args([
+            "--test",
+            "../src/crates/infra-core/tests/finops_parity.rs",
+            "--extern",
+            "infra_core=libinfra_core.rlib",
+        ]),
+    };
+    cmd.args(["-o", step.product()]);
+}
+
+pub fn compiler(dir: &Path, tools: &Path, step: BuildStep) -> Result<Command> {
     let mut cmd = command(dir, tools, &tools.join("bin/rustc"), true)?;
-    cmd.args([
-        "--edition=2024",
-        "--test",
-        "../src/lib.rs",
-        "-o",
-        "core-tests",
-        "-C",
-    ])
-    .arg(format!("linker={XCODE}/bin/clang"))
-    .arg("-C")
-    .arg(format!("link-arg=--ld-path={XCODE}/bin/ld"))
-    .arg("--sysroot")
-    .arg(tools);
+    recipe_arguments(&mut cmd, step);
+    cmd.arg("-C")
+        .arg(format!("linker={XCODE}/bin/clang"))
+        .arg("-C")
+        .arg(format!("link-arg=--ld-path={XCODE}/bin/ld"))
+        .arg("--sysroot")
+        .arg(tools);
     Ok(cmd)
 }
 
@@ -202,6 +230,48 @@ pub fn tests(dir: &Path, tools: &Path) -> Result<Command> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Linux CI exercises the *payload*, not the Apple launcher. Only fixed
+    // SHA-verified repository inputs enter the temporary tree. The operational
+    // command path above always requires sandbox-exec on the designated Mac.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn native_library_and_integration_recipe_matches_the_receipt() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let local = root.join(".local");
+        fs::create_dir_all(&local).unwrap();
+        let temp = local.join(format!("qa-mac-parity-{}", store::new_id().unwrap()));
+        fs::create_dir(&temp).unwrap();
+        let work = temp.join("work");
+        fs::create_dir(&work).unwrap();
+        for (path, digest) in source::FILES {
+            let bytes = fs::read(root.join(path)).unwrap();
+            assert_eq!(format!("{:x}", Sha256::digest(&bytes)), digest);
+            let copy = temp.join("src").join(path);
+            fs::create_dir_all(copy.parent().unwrap()).unwrap();
+            fs::write(copy, bytes).unwrap();
+        }
+        for step in [BuildStep::Library, BuildStep::Integration] {
+            let mut cmd = Command::new("rustc");
+            recipe_arguments(&mut cmd, step);
+            assert!(
+                cmd.env("TMPDIR", &work)
+                    .current_dir(&work)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let output = Command::new(work.join("core-tests"))
+            .args(["--test-threads=1", "--color=never"])
+            .env_clear()
+            .current_dir(&work)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        super::super::evidence::verify(&output.stdout).unwrap();
+        fs::remove_dir_all(temp).unwrap();
+    }
 
     #[test]
     fn both_profiles_deny_network_and_only_build_can_write_or_fork() {
@@ -225,9 +295,10 @@ mod tests {
     fn compiler_and_tests_have_fixed_arguments_and_distinct_environments() {
         let dir = Path::new("/project/.local/m3-mac");
         let tools = Path::new("/toolchain");
-        let compile = compiler(dir, tools).unwrap();
+        let library = compiler(dir, tools, BuildStep::Library).unwrap();
+        let compile = compiler(dir, tools, BuildStep::Integration).unwrap();
         let test = tests(dir, tools).unwrap();
-        for cmd in [&compile, &test] {
+        for cmd in [&library, &compile, &test] {
             assert_eq!(cmd.get_program(), "/usr/bin/sandbox-exec");
             assert_eq!(cmd.get_current_dir(), Some(dir.join("work").as_path()));
         }
@@ -238,15 +309,31 @@ mod tests {
         };
         let c = args(&compile);
         let t = args(&test);
+        let l = args(&library);
         assert_eq!(
-            &c[c.len() - 12..c.len() - 6],
+            &l[l.len() - 14..l.len() - 6],
+            [
+                "/toolchain/bin/rustc",
+                "--edition=2024",
+                "--crate-type=rlib",
+                "--crate-name",
+                "infra_core",
+                "../src/crates/infra-core/src/lib.rs",
+                "-o",
+                "libinfra_core.rlib"
+            ]
+        );
+        assert_eq!(
+            &c[c.len() - 14..c.len() - 6],
             [
                 "/toolchain/bin/rustc",
                 "--edition=2024",
                 "--test",
-                "../src/lib.rs",
+                "../src/crates/infra-core/tests/finops_parity.rs",
+                "--extern",
+                "infra_core=libinfra_core.rlib",
                 "-o",
-                "core-tests"
+                "core-tests",
             ]
         );
         assert!(c.contains(&format!("linker={XCODE}/bin/clang")));

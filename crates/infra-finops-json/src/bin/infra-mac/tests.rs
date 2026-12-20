@@ -104,7 +104,8 @@ fn a_pin_change_keeps_previous_receipts_and_replay_protection() {
     let next = reserve(&tmp, B).unwrap();
     assert_eq!(next.intent.source, source::CURRENT.source);
     assert_eq!(next.intent.toolchain, source::CURRENT.toolchain);
-    next.finish(Stage::Tests, Instant::now(), Ok(())).unwrap();
+    let current = next.finish(Stage::Tests, Instant::now(), Ok(())).unwrap();
+    assert_eq!(current["tests_verified"], 2);
     assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
     assert!(matches!(reserve(&tmp, A), Err(Error::Reserved)));
 }

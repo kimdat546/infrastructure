@@ -1,6 +1,6 @@
 # M3 · Bounded development jobs
 
-**Both tasks are paused in this revision, including the original `m3-probe`.** The CLI refuses new submissions. The shared workflow job starts its condition with a literal `false &&` before runner allocation. No input can enable either task. This took effect on main with [#35](https://github.com/kimdat546/infrastructure/pull/35). A manual request can still create a public run entry with a skipped job. Do not dispatch or rerun it.
+**The hosted probe is retired; hosted core-test remains paused.** Probe check and dispatch are refused locally, before GitHub credential discovery. The CLI refuses new submissions. The shared workflow job starts its condition with a literal `false &&` before runner allocation. No input can enable either task. This took effect on main with [#35](https://github.com/kimdat546/infrastructure/pull/35). A manual request can still create a public run entry with a skipped job. Do not dispatch or rerun it.
 
 [ROADMAP](../ROADMAP.md#m3-acceptance-checklist) requires private, sanitized logs with size and retention limits. GitHub exposes [workflow logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) to public repository readers, including runner setup and completion. Suppressing output cannot restrict the audience. The workflow also cannot authenticate a local reservation from a caller-supplied ID. Reopening requires a reviewed change with evidence of both log protection and exclusive reservation enforcement. Keep visibility unchanged.
 
@@ -12,17 +12,16 @@ Use a trusted checkout, Rust 1.89 or newer for the CLI, the locked dependencies 
 cargo build --locked -p infra-finops-json --bin infra
 B=target/debug/infra
 "$B" job check m3-core-test --ref main
-"$B" job check m3-probe --ref main
 ```
 
-`check` only issues GETs. It reports the main SHA, CI receipt, evidence and blockers, without creating a journal. Expect exit 2 with `workflow_execution_paused` and `public_actions_logs` even after the pins match. Treat an inaccessible endpoint, incomplete inventory, stale evidence or unknown cost as a stop. Check again after owner integration and successful main CI. Do not use a cached check as authorization.
+`check m3-core-test` only issues GETs. It reports the main SHA, CI receipt, evidence and blockers, without creating a journal. Expect exit 2 with `workflow_execution_paused` and `public_actions_logs` even after the pins match. Treat an inaccessible endpoint, incomplete inventory, stale evidence or unknown cost as a stop. Check again after owner integration and successful main CI. Do not use a cached check as authorization.
 
 ## Scope and cost
 
 [Policy](../policies/jobs.json) and [Rust validation](../crates/infra-finops-json/src/jobs/policy.rs) define exactly two tasks in the [manual workflow](../.github/workflows/m3-probe.yml). Both require `execution_enabled` to be false in this revision. The existing constraints remain in place for main, attempt one, the owner, the expected SHA, a standard GitHub-hosted Ubuntu 24.04 runner, five minutes maximum and `permissions: {}`. They share a concurrency group. There is no command parameter, workspace checkout action, build cache, artifact upload, deployment or dispatcher credential on the runner.
 
 - **m3-core-test** accepts no caller inputs. It fetches the exact public commit without credentials, extracts four Rust files, checks their pinned SHA-256 values, compiles with `rustc --edition=2024 --test lib.rs -o core-tests` and runs the unit tests with an empty environment, one thread and a 60-second test limit. It covers the core library unit tests only.
-- **m3-probe** accepts an optional decimal `sleep_seconds` from 0 to 240. The CLI supplies the task, SHA and correlation ID for both jobs.
+- **m3-probe** is retained only as a historical descriptor. Its workflow, digest and identity are shared with core-test: removing the YAML or policy entry would break inventory validation, the exact remote-policy preflight and historical receipt replay. Keep both pinned and disabled. The public CLI has no route to check, submit, watch or cancel a probe. Offline fake-engine tests are not a live caller.
 
 [Preflight](../crates/infra-finops-json/src/jobs/preflight.rs) runs again under the writer lock before any submission.
 
@@ -40,7 +39,9 @@ A designated, persistent single-writer checkout is required. Only for first prov
 - The journal holds at most 512 records, 256 KiB per record and 64 events per record. It stores allowlisted metadata, sanitized status and reason codes. No log archives, raw provider bodies or artifacts are collected. Preserve receipts for replay protection. Capacity exhaustion blocks new reservations. Deletion needs owner approval.
 - This protects one trusted host. Independent clones do not share a lock. Losing the journal and index together or restoring an old snapshot cannot establish absence of earlier submissions. Keep dispatch disabled after loss. A distributed writer would require independent durable coordination.
 
-### Lifecycle once every gate passes
+Read preserved records with `infra job list` then `infra job receipt <cid>`. This checks the local reservation index and returns the last recorded state, not a new provider observation. Plain `status` on a retired probe also reads locally. An open historical reservation stays open; do not reset it.
+
+### Core-test lifecycle once every gate passes
 
 The submission form is `infra job dispatch m3-core-test --ref main --timeout-minutes 5`. It watches by default. With `--no-watch`, the provider timeout still applies but local deadline cancellation needs a foreground watcher. There is no background monitor.
 
