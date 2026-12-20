@@ -35,6 +35,28 @@ for node in ("mac", "thinkpad-e480", "vps"):
         limit = None if value == "null" else (int(value) if i == 0 else 100)
         insert(t, limit)
     if node == "mac" and mode == "future": insert(end+1,80)
+# Always use the actual three-node schema, not a handcrafted report row.
+G = 1024**3
+db.execute("UPDATE machine_metrics SET cpu_bp=100, memory_total=?, memory_available=?", (4*G,3*G))
+if mode in ("uptime_mac","uptime_thinkpad"):
+    who = "mac" if mode == "uptime_mac" else "thinkpad-e480"
+    db.execute("UPDATE machine_metrics SET uptime_s=3600,cpu_bp=NULL,memory_total=NULL,memory_available=NULL,cpu_limit_pct=NULL WHERE node=?", (who,))
+if mode == "missing_one_ram_slot":
+    db.execute("UPDATE machine_metrics SET memory_available=NULL WHERE node='mac' AND observed=?", (lo+150,))
+if mode in ("ram_below_decimal","ram_minus_byte","ram_exact","ram_plus_byte"):
+    avail = {"ram_below_decimal":1996*G//1000,"ram_minus_byte":2*G-1,"ram_exact":2*G,"ram_plus_byte":2*G+1}[mode]
+    db.execute("UPDATE machine_metrics SET memory_available=? WHERE node='thinkpad-e480'", (avail,))
+if mode in ("cpu_near","psi_near","disk_near","swap_near","mem_near","mem_exact","swap_ratio"):
+    if mode=="cpu_near": db.execute("UPDATE machine_metrics SET cpu_bp=3999 WHERE node='mac'")
+    if mode=="psi_near": db.execute("UPDATE machine_metrics SET psi_memory_bp=99,psi_io_bp=499 WHERE node='mac'")
+    if mode=="disk_near": db.execute("UPDATE machine_metrics SET root_total=100000000000,root_available=49999999999 WHERE node='mac'")
+    if mode=="swap_near": db.execute("UPDATE machine_metrics SET swap_total=?,swap_used=? WHERE node='mac'",(4*G,256*1024**2-1))
+    if mode.startswith("mem_"):
+        # 70% of a 10GiB total; one byte more available is below threshold.
+        db.execute("UPDATE machine_metrics SET memory_total=?,memory_available=? WHERE node='mac'",(10*G,3*G+(mode=="mem_near")))
+    if mode=="swap_ratio":
+        db.execute("UPDATE machine_metrics SET swap_used=0,swap_total=? WHERE node='mac'",(2*G,))
+        db.execute("UPDATE machine_metrics SET swap_used=?,swap_total=? WHERE node='mac' AND observed=?",(G//4,G,lo+150))
 if mode == "duplicate":
     # Real DDL prevents duplicate (node, observed). Simulate a dup-producing
     # source/view to also verify the SQL/report contract, not just its PK.
@@ -251,4 +273,118 @@ fn sql_roster_matches_the_checked_in_machine_inventory_even_with_no_thinkpad_dat
         .map(|r| r["node"].as_str().unwrap())
         .collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn uptime_is_not_cpu_or_ram_capacity_even_with_perfect_time_coverage() {
+    for (mode, node, target_index) in [
+        ("uptime_mac", 0, 3),
+        ("uptime_thinkpad", 1, 2),
+        ("missing_one_ram_slot", 0, 3),
+    ] {
+        let r = report(&query(mode, "100"), END);
+        assert_eq!(
+            r["provisional"], false,
+            "temporal coverage remains separate"
+        );
+        assert_eq!(r["nodes"][node]["coverage_reason"], "covered");
+        assert_eq!(r["nodes"][node]["pressure"], "unknown", "{mode}");
+        assert_eq!(
+            r["recommendations"][target_index]["target"], "unknown",
+            "{mode}"
+        );
+        assert!(
+            r["recommendations"][target_index]["why"]
+                .as_str()
+                .unwrap()
+                .contains("CPU/RAM")
+        );
+    }
+    let r = report(&query("steady", "100"), END);
+    assert_eq!(r["recommendations"][2]["target"], "thinkpad-e480");
+    assert_eq!(r["recommendations"][3]["target"], "mac");
+}
+
+#[test]
+fn thinkpad_uses_exact_bytes_not_rounded_gib() {
+    for (mode, expected) in [
+        ("ram_below_decimal", "none"),
+        ("ram_minus_byte", "none"),
+        ("ram_exact", "thinkpad-e480"),
+        ("ram_plus_byte", "thinkpad-e480"),
+    ] {
+        let r = report(&query(mode, "100"), END);
+        assert_eq!(r["nodes"][1]["min_available_memory_gb"], 2.0);
+        assert_eq!(r["recommendations"][2]["target"], expected, "{mode}");
+    }
+}
+
+#[test]
+fn high_mac_pressure_does_not_authorize_an_unverified_ci_destination() {
+    let rows = query("steady", "80");
+    for public in [false, true] {
+        let t = END.to_string();
+        let mut args = vec!["report", "--metrics", "/dev/stdin", "--as-of", &t];
+        if public {
+            args.push("--github-public");
+        }
+        let (ok, r) = cli(&args, Some(&rows));
+        assert!(ok);
+        assert_eq!(r["nodes"][0]["pressure"], "high");
+        assert_eq!(r["recommendations"][3]["target"], "mac_reduce_load");
+        assert_eq!(
+            r["recommendations"][3]["why"]
+                .as_str()
+                .unwrap()
+                .contains("GitHub Actions"),
+            public
+        );
+        assert_eq!(
+            r["recommendations"][0]["target"],
+            if public { "github_actions" } else { "unknown" }
+        );
+    }
+}
+
+#[test]
+fn raw_pressure_boundaries_and_paired_swap_do_not_use_display_rounding() {
+    for (mode, expected) in [
+        ("cpu_near", "low"),
+        ("psi_near", "low"),
+        ("disk_near", "medium"),
+        ("swap_near", "low"),
+        ("mem_near", "low"),
+        ("mem_exact", "medium"),
+        ("swap_ratio", "high"),
+    ] {
+        assert_eq!(
+            report(&query(mode, "100"), END)["nodes"][0]["pressure"],
+            expected,
+            "{mode}"
+        );
+    }
+}
+
+#[test]
+fn missing_or_invalid_core_evidence_in_an_export_is_not_positive_placement() {
+    let clean = query("steady", "100");
+    for (key, bad) in [
+        ("cpu_avg", json!(-1)),
+        ("cpu_avg", json!(101)),
+        ("mem_total_max_bytes", json!(0)),
+        ("mem_avail_min_bytes", json!(99999999999u64)),
+        ("mem_avail_min_bytes", Value::Null),
+        ("ram_band", json!(3)),
+        ("cpu_ram_slots", json!(287)),
+        ("capacity_version", Value::Null),
+    ] {
+        let mut rows = clean.clone();
+        rows[0][key] = bad;
+        let r = report(&rows, END);
+        assert_eq!(r["provisional"], false);
+        assert_eq!(r["nodes"][0]["pressure"], "unknown", "{key}");
+        assert_eq!(r["nodes"][0]["cpu_ram_evidence"], "insufficient", "{key}");
+        assert_eq!(r["recommendations"][3]["target"], "unknown");
+        assert_eq!(r["recommendations"][2]["target"], "thinkpad-e480");
+    }
 }
