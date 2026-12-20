@@ -388,3 +388,18 @@ fn output_limit_and_nonzero_exit_never_produce_test_evidence() {
         Err(Error::Failed)
     );
 }
+
+#[test]
+fn lost_ledger_during_execution_cannot_publish_success() {
+    let tmp = scratch();
+    let current = reserve(&tmp, A).unwrap();
+    fs::rename(tmp.join(LEDGER), tmp.join("retained")).unwrap();
+    assert!(
+        current
+            .finish(Stage::Tests, Instant::now(), Ok(()))
+            .is_err()
+    );
+    assert!(!tmp.join(REQUESTS).join(A).join("receipt").exists());
+    assert!(reserve(&tmp, B).is_err());
+    assert_eq!(status(&tmp, Some("legacy"), false).unwrap()["id"], OLD);
+}

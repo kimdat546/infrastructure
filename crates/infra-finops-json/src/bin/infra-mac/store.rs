@@ -78,7 +78,7 @@ enum Stage {
     Tests,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Receipt {
     id: String,
@@ -184,6 +184,10 @@ struct Entry {
 }
 
 impl Entry {
+    fn legacy(local: &Path) -> Result<Self> {
+        Self::load(local.join(DIR), &local.join(INDEX), source::LEGACY)
+    }
+
     fn load(dir: PathBuf, index: &Path, pin: &str) -> Result<Self> {
         let meta = directory(&dir)?;
         let intent: Intent = read(index)?;
@@ -281,7 +285,7 @@ pub struct History {
 impl History {
     pub fn open(local: &Path, nonblocking: bool) -> Result<Self> {
         let gate = Gate::acquire(local, nonblocking)?;
-        let legacy = Entry::load(local.join(DIR), &local.join(INDEX), source::LEGACY)?;
+        let legacy = Entry::legacy(local)?;
         let mut history = Self {
             local: local.into(),
             _gate: gate,
@@ -391,6 +395,7 @@ impl History {
         }
         Ok(Reservation {
             local: self.local,
+            tail: digest,
             dir,
             intent,
             _lock: file,
@@ -403,10 +408,14 @@ fn anchor(m: &fs::Metadata) -> String {
 }
 
 pub fn status(local: &Path, id: Option<&str>, cancel: bool) -> Result<Value> {
+    // This explicit read can still recover #36 when the newer ledger is torn.
+    if !cancel && id == Some("legacy") {
+        let _gate = Gate::acquire(local, false)?;
+        return Entry::legacy(local)?.status(false);
+    }
     let history = History::open(local, false)?;
     let entry = match id {
         None if !cancel => history.latest(),
-        Some("legacy") if !cancel => &history.entries[0],
         Some(id) => history.find(id).ok_or(Error::Identity)?,
         _ => return Err(Error::Identity),
     };
@@ -420,6 +429,7 @@ pub fn status(local: &Path, id: Option<&str>, cancel: bool) -> Result<Value> {
 
 pub struct Reservation {
     local: PathBuf,
+    tail: String,
     dir: PathBuf,
     intent: Intent,
     _lock: File,
@@ -471,7 +481,13 @@ impl Reservation {
     }
 
     fn finish(self, stage: Stage, started: Instant, result: Result<()>) -> Result<Value> {
-        let _gate = Gate::acquire(&self.local, false)?;
+        // Re-open the whole chain under the admission lock. A successful
+        // child alone cannot authorize a receipt after loss of ownership.
+        let history = History::open(&self.local, false)?;
+        let current = history.latest();
+        if history.tail != self.tail || !current.active || current.receipt.is_some() {
+            return Err(Error::Unconfirmed);
+        }
         let elapsed = started.elapsed();
         let receipt = Receipt {
             id: self.intent.id.clone(),
@@ -481,8 +497,13 @@ impl Reservation {
                 .err()
                 .or_else(|| (elapsed >= LIMIT).then_some(Error::TimedOut)),
         };
-        create(&self.dir.join("receipt"), &encode(&receipt)?)?;
-        report(&self.intent, &receipt)
+        let path = self.dir.join("receipt");
+        create(&path, &encode(&receipt)?)?;
+        let persisted: Receipt = read(&path)?;
+        if persisted != receipt {
+            return Err(Error::Evidence);
+        }
+        report(&self.intent, &persisted)
     }
 }
 
