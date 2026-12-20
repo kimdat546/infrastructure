@@ -65,10 +65,11 @@ fn execute(args: &[String]) -> Result<serde_json::Value> {
             history.available(None)?;
             let tools = sandbox::verified_toolchain()?;
             sandbox::check(&local, &tools)?;
-            let files = source::verified(&root)?;
+            let verified = source::verified(&root)?;
             Ok(
-                json!({"isolation":"verified","source":source::MAIN,"files":files.len(),
-                "toolchain":sandbox::TOOLCHAIN,"incremental_provider_usd":0,
+                json!({"isolation":"verified","source":source::CURRENT.source,
+                "observed_main":verified.observed_main,"files":verified.files.len(),
+                "toolchain":source::CURRENT.toolchain,"incremental_provider_usd":0,
                 "requests":history.count(),"reserved":false}),
             )
         }
@@ -77,8 +78,8 @@ fn execute(args: &[String]) -> Result<serde_json::Value> {
             history.available(Some(id))?;
             let tools = sandbox::verified_toolchain()?;
             sandbox::check(&local, &tools)?;
-            let files = source::verified(&root)?;
-            history.reserve(id)?.run(&files, &tools)
+            let verified = source::verified(&root)?;
+            history.reserve(id)?.run(&verified.files, &tools)
         }
         [cmd] if cmd == "status" => store::status(&local, None, false),
         [cmd, id] if cmd == "status" || cmd == "cancel" => {

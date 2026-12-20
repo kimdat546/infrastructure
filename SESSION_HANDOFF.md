@@ -8,7 +8,7 @@ Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted o
 
 ## M3 · Sequential local requests, hosted jobs paused
 
-2026-12-20 ICT · [#36](https://github.com/kimdat546/infrastructure/pull/36) merged at `a33c7d4` with [green main CI](https://github.com/kimdat546/infrastructure/actions/runs/50594357870). The [Mac CLI](runbooks/M3_MAC.md) verified four new local builds at 6/6 each, including two at `7c37aa4`. Concurrent duplicates and replay were refused. Preserve the original receipt, new request directories and ledger. Recover with `status <id>` or `status legacy`. Stop on uncertainty. Verify both CI events on the review head. Future source pin reviews must keep history readable. [GitHub M3](runbooks/M3_JOBS.md) remains paused. Leave v2/v3 and Billing untouched.
+2026-12-20 ICT · [#37](https://github.com/kimdat546/infrastructure/pull/37) merged at `ae45116d` with [green main CI](https://github.com/kimdat546/infrastructure/actions/runs/50598949850). The revised [Mac CLI](runbooks/M3_MAC.md) checked that tip against the approved `a33c7d4` inputs. All five historical results read back at 6/6. No new request or reservation. Preserve the original receipt, request directories and ledger. Verify both CI events on the review head. After integration, confirm main CI and the tracking ref independently, then repeat `status` and `check`. Do not advance the pin for unrelated merges. [GitHub M3](runbooks/M3_JOBS.md) remains paused. Leave v2/v3 and Billing untouched.
 
 ## ThinkPad (M4)
 

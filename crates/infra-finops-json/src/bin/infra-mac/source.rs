@@ -6,12 +6,26 @@ use std::{
     time::{Duration, Instant},
 };
 
-// The earlier pin is only for reading the #36 receipt.
-pub const LEGACY: &str = "9e24fcef89df0bb914ebfe2f2ea0f137faa256e6";
+#[derive(Clone, Copy)]
+pub struct Version {
+    pub source: &'static str,
+    pub toolchain: &'static str,
+}
 
-// Owner-confirmed main merge of #36, green push CI 50594357870.
-// A later origin/main requires a fresh, reviewed pin.
-pub const MAIN: &str = "a33c7d46f6fe4c2e3213b2c6f77626edcb93e670";
+const RUST_1_99_1: &str = "8a3c5d864b687ed9fc2c50cf64cf3b8f0469b389896ea8340d421aef745c6f5c";
+// Only the original #36 record can use this pair.
+pub const LEGACY: Version = Version {
+    source: "9e24fcef89df0bb914ebfe2f2ea0f137faa256e6",
+    toolchain: RUST_1_99_1,
+};
+
+// Append approved pairs on review. Only the last one supplies new builds.
+// #37 used the owner-confirmed merge of #36, green push CI 50594357870.
+pub const REQUEST_VERSIONS: &[Version] = &[Version {
+    source: "a33c7d46f6fe4c2e3213b2c6f77626edcb93e670",
+    toolchain: RUST_1_99_1,
+}];
+pub const CURRENT: Version = REQUEST_VERSIONS[REQUEST_VERSIONS.len() - 1];
 pub const FILES: [(&str, &str); 4] = [
     (
         "lib.rs",
@@ -38,7 +52,13 @@ fn verify(data: &[u8], expected: &str) -> Result<()> {
     Ok(())
 }
 
-pub fn verified(root: &Path) -> Result<Vec<Vec<u8>>> {
+#[derive(Debug)]
+pub struct Verified {
+    pub observed_main: String,
+    pub files: Vec<Vec<u8>>,
+}
+
+pub fn verified(root: &Path) -> Result<Verified> {
     let until = Instant::now() + Duration::from_secs(10);
     let git = |args: &[&str]| {
         let mut cmd = Command::new("/usr/bin/git");
@@ -48,6 +68,7 @@ pub fn verified(root: &Path) -> Result<Vec<Vec<u8>>> {
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_ALLOW_PROTOCOL", "")
             .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_GRAFT_FILE", "/dev/null")
             .env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_OPTIONAL_LOCKS", "0")
             .args(["--no-replace-objects", "--no-lazy-fetch", "--no-pager"])
@@ -57,69 +78,139 @@ pub fn verified(root: &Path) -> Result<Vec<Vec<u8>>> {
     from_git(git)
 }
 
-fn from_git(git: impl Fn(&[&str]) -> Result<Vec<u8>>) -> Result<Vec<Vec<u8>>> {
-    let check = || {
-        if git(&["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"])?
-            != format!("{MAIN}\n").as_bytes()
-        {
+fn from_git(git: impl Fn(&[&str]) -> Result<Vec<u8>>) -> Result<Verified> {
+    let tip = || {
+        let raw = git(&["show-ref", "--verify", "--hash", "refs/remotes/origin/main"])?;
+        let oid = raw.strip_suffix(b"\n").ok_or(Error::Source)?;
+        if oid.len() != 40 || !oid.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
             return Err(Error::Source);
         }
-        Ok(())
+        String::from_utf8(oid.to_vec()).map_err(|_| Error::Source)
     };
-    check()?;
+    let observed_main = tip()?;
+    let pinned = CURRENT.source;
+    if git(&["cat-file", "-t", &observed_main])? != b"commit\n" {
+        return Err(Error::Source);
+    }
+    git(&["merge-base", "--is-ancestor", pinned, &observed_main])?;
+
+    // Compare exact paths, modes, types and blob IDs. Reading a blob from the
+    // pin below verifies the shared object against its reviewed SHA-256.
+    let paths = FILES.map(|(name, _)| format!("crates/infra-core/src/{name}"));
+    let tree = |rev: &str| {
+        let mut args = vec!["ls-tree", "-z", "--full-tree", rev, "--"];
+        args.extend(paths.iter().map(String::as_str));
+        git(&args)
+    };
+    let approved = tree(pinned)?;
+    if approved.iter().filter(|&&b| b == 0).count() != FILES.len()
+        || tree(&observed_main)? != approved
+    {
+        return Err(Error::Source);
+    }
     let mut files = Vec::new();
-    for (name, pin) in FILES {
-        let data = git(&[
-            "cat-file",
-            "blob",
-            &format!("{MAIN}:crates/infra-core/src/{name}"),
-        ])?;
-        verify(&data, pin)?;
+    for (path, (_, digest)) in paths.iter().zip(FILES) {
+        let data = git(&["cat-file", "blob", &format!("{pinned}:{path}")])?;
+        verify(&data, digest)?;
         files.push(data);
     }
-    check()?;
-    Ok(files)
+    if tip()? != observed_main {
+        return Err(Error::Source);
+    }
+    Ok(Verified {
+        observed_main,
+        files,
+    })
 }
 
 #[test]
-fn refuses_changed_main_and_tampered_or_missing_blobs() {
-    for mode in ["ok", "wrong_ref", "moved", "missing", "tampered"] {
+fn only_stable_descendants_with_identical_inputs_can_use_the_pinned_blobs() {
+    const MERGE: &str = "ae45116d45c46636de146e374f6259aca7725e19";
+    let pinned = CURRENT.source;
+    for mode in [
+        "same",
+        "advanced",
+        "malformed",
+        "tag",
+        "unrelated",
+        "moved",
+        "missing",
+        "changed",
+        "mode_change",
+        "missing_blob",
+        "tampered",
+    ] {
+        let tip = if mode == "same" { pinned } else { MERGE };
         let reads = std::cell::Cell::new(0);
-        let result = from_git(|args| {
-            if args[0] == "rev-parse" {
-                assert_eq!(args[2], "refs/remotes/origin/main^{commit}");
-                if mode == "wrong_ref" || (mode == "moved" && reads.get() == 4) {
-                    return Ok(b"other".to_vec());
+        let result = from_git(|args| match args {
+            ["show-ref", "--verify", "--hash", "refs/remotes/origin/main"] => {
+                if mode == "malformed" {
+                    return Ok(b"other\n".to_vec());
                 }
-                return Ok(format!("{MAIN}\n").into_bytes());
+                if mode == "moved" && reads.get() == 4 {
+                    return Ok(format!("{pinned}\n").into_bytes());
+                }
+                Ok(format!("{tip}\n").into_bytes())
             }
-            let name = FILES[reads.get()].0;
-            assert_eq!(
-                args,
-                [
-                    "cat-file",
-                    "blob",
-                    &format!("{MAIN}:crates/infra-core/src/{name}")
-                ]
-            );
-            reads.set(reads.get() + 1);
-            if mode == "missing" {
-                return Err(Error::Source);
+            ["cat-file", "-t", rev] if *rev == tip => Ok(if mode == "tag" {
+                b"tag\n".to_vec()
+            } else {
+                b"commit\n".to_vec()
+            }),
+            ["merge-base", "--is-ancestor", base, head] if *base == pinned && *head == tip => {
+                if mode == "unrelated" {
+                    Err(Error::Source)
+                } else {
+                    Ok(vec![])
+                }
             }
-            let mut data = std::fs::read(
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../infra-core/src")
-                    .join(name),
-            )?;
-            if mode == "tampered" {
-                data.push(0);
+            ["ls-tree", "-z", "--full-tree", rev, "--", paths @ ..] => {
+                assert!(*rev == pinned || *rev == tip);
+                assert_eq!(
+                    paths,
+                    FILES.map(|(n, _)| format!("crates/infra-core/src/{n}"))
+                );
+                let mut out = String::new();
+                for (i, path) in paths.iter().enumerate() {
+                    let last = *rev == tip && i == 3;
+                    if last && mode == "missing" {
+                        break;
+                    }
+                    let bits = if last && mode == "mode_change" {
+                        "120000"
+                    } else {
+                        "100644"
+                    };
+                    let id = if last && mode == "changed" { 9 } else { i };
+                    out.push_str(&format!("{bits} blob {id:040x}\t{path}\0"));
+                }
+                Ok(out.into_bytes())
             }
-            Ok(data)
+            ["cat-file", "blob", spec] => {
+                let name = FILES[reads.get()].0;
+                assert_eq!(*spec, format!("{pinned}:crates/infra-core/src/{name}"));
+                reads.set(reads.get() + 1);
+                if mode == "missing_blob" {
+                    return Err(Error::Source);
+                }
+                let mut data = std::fs::read(
+                    Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../infra-core/src")
+                        .join(name),
+                )?;
+                if mode == "tampered" {
+                    data.push(0);
+                }
+                Ok(data)
+            }
+            _ => panic!("unexpected git operation {args:?}"),
         });
-        if mode == "ok" {
-            assert_eq!(result.unwrap().len(), 4)
+        if matches!(mode, "same" | "advanced") {
+            let verified = result.unwrap();
+            assert_eq!(verified.observed_main, tip);
+            assert_eq!(verified.files.len(), 4);
         } else {
-            assert_eq!(result, Err(Error::Source))
+            assert_eq!(result.unwrap_err(), Error::Source, "{mode}");
         }
     }
 }

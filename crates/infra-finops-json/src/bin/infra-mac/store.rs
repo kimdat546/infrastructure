@@ -185,16 +185,17 @@ struct Entry {
 
 impl Entry {
     fn legacy(local: &Path) -> Result<Self> {
-        Self::load(local.join(DIR), &local.join(INDEX), source::LEGACY)
+        Self::load(local.join(DIR), &local.join(INDEX), &[source::LEGACY])
     }
 
-    fn load(dir: PathBuf, index: &Path, pin: &str) -> Result<Self> {
+    fn load(dir: PathBuf, index: &Path, versions: &[source::Version]) -> Result<Self> {
         let meta = directory(&dir)?;
         let intent: Intent = read(index)?;
         if meta.dev() != intent.dev
             || meta.ino() != intent.inode
-            || intent.source != pin
-            || intent.toolchain != sandbox::TOOLCHAIN
+            || !versions
+                .iter()
+                .any(|v| intent.source == v.source && intent.toolchain == v.toolchain)
             || !valid_id(&intent.id)
         {
             return Err(Error::Identity);
@@ -284,6 +285,14 @@ pub struct History {
 
 impl History {
     pub fn open(local: &Path, nonblocking: bool) -> Result<Self> {
+        Self::read_versions(local, nonblocking, source::REQUEST_VERSIONS)
+    }
+
+    fn read_versions(
+        local: &Path,
+        nonblocking: bool,
+        versions: &[source::Version],
+    ) -> Result<Self> {
         let gate = Gate::acquire(local, nonblocking)?;
         let legacy = Entry::legacy(local)?;
         let mut history = Self {
@@ -310,7 +319,7 @@ impl History {
                 return Err(Error::Identity);
             }
             let dir = root.join(id);
-            let entry = Entry::load(dir.clone(), &dir.join("intent"), source::MAIN)?;
+            let entry = Entry::load(dir.clone(), &dir.join("intent"), versions)?;
             let prior = history.latest();
             if !prior.settled()
                 || entry.intent.id != id
@@ -375,8 +384,8 @@ impl History {
             id: id.into(),
             dev: m.dev(),
             inode: m.ino(),
-            source: source::MAIN.into(),
-            toolchain: sandbox::TOOLCHAIN.into(),
+            source: source::CURRENT.source.into(),
+            toolchain: source::CURRENT.toolchain.into(),
             started_unix: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_err(|_| Error::Io)?
@@ -420,7 +429,8 @@ pub fn status(local: &Path, id: Option<&str>, cancel: bool) -> Result<Value> {
         _ => return Err(Error::Identity),
     };
     if cancel
-        && (entry.intent.source == source::LEGACY || entry.intent.id != history.latest().intent.id)
+        && (entry.intent.source == source::LEGACY.source
+            || entry.intent.id != history.latest().intent.id)
     {
         return Err(Error::Identity);
     }
