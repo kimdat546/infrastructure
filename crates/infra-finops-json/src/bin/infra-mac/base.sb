@@ -1,0 +1,10 @@
+(version 1)
+(deny default (with no-log))
+(import "dyld-support.sb")
+(deny network* (with no-log))
+(allow sysctl-read)
+(allow file-read* file-map-executable
+    (subpath "/System/Library") (subpath "/usr/lib")
+    (literal (param "PROGRAM")))
+(allow file-read* (literal "/dev/null") (subpath (param "WORK")))
+(allow process-exec (literal (param "PROGRAM")))

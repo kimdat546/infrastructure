@@ -1,0 +1,9 @@
+(allow process-fork)
+(allow process-exec (literal (param "CLANG")) (literal (param "LD")))
+(allow file-read* file-map-executable
+    (literal (param "DRIVER")) (literal (param "LLVM"))
+    (subpath (param "RUSTLIB"))
+    (subpath (param "XCODE"))
+    (subpath (param "SDK")))
+(allow file-read* (subpath (param "SOURCE")))
+(allow file-write* (subpath (param "WORK")) (literal "/dev/null"))
