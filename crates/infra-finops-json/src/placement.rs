@@ -10,20 +10,34 @@
 
 use serde_json::{Map, Value, json};
 
-/// Read-only aggregate over the retained sample history, one row per node.
-pub const QUERY: &str = "SELECT node, COUNT(*) n, MIN(observed) first, MAX(observed) last, \
-ROUND(AVG(cpu_bp)/100.0,1) cpu_avg, ROUND(MAX(cpu_bp)/100.0,1) cpu_max, \
-ROUND(MAX(memory_total)/1073741824.0,1) mem_gb, \
-ROUND(MAX(1.0-1.0*memory_available/memory_total)*100,1) mem_used_max, \
-ROUND(MIN(memory_available)/1073741824.0,2) mem_avail_min_gb, \
-ROUND(MAX(swap_used)/1048576.0,0) swap_mb_max, ROUND(MAX(swap_total)/1048576.0,0) swap_total_mb, \
-ROUND(AVG(load1_x100)/100.0,2) load1_avg, ROUND(MAX(psi_memory_bp)/100.0,2) psi_mem_max, \
-ROUND(MAX(psi_io_bp)/100.0,2) psi_io_max, ROUND(MAX(temp_dc)/10.0,1) temp_max, \
-MAX(mem_pressure) mp_max, MAX(thermal) thermal_max, MIN(cpu_limit_pct) cpu_limit_min, \
-ROUND(MIN(root_available)/1e9,1) disk_free_min_gb FROM machine_metrics GROUP BY node";
-
-/// Samples in 24 hours at the 5-minute telemetry interval.
+/// A read-only snapshot. The CLI freezes the cutoff before printing the SQL.
+pub const QUERY: &str = include_str!("placement_window.sql");
 pub const FULL_DAY_SAMPLES: u64 = 288;
+const DAY: u64 = 86_400;
+const STEP: u64 = 300;
+// Allow +/- 60s between consecutive nominal slots; never two missed ticks.
+const MAX_GAP: u64 = STEP + 120;
+const FLEET: [&str; 3] = ["mac", "thinkpad-e480", "vps"];
+const EPOCH: std::ops::RangeInclusive<u64> = 1_700_000_000..=253_402_300_799;
+
+fn now() -> Option<u64> {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()
+        .map(|t| t.as_secs())
+        .filter(|t| EPOCH.contains(t))
+}
+
+fn integer(s: &str) -> Option<u64> {
+    s.parse::<u64>().ok().filter(|t| EPOCH.contains(t))
+}
+
+pub fn query_at(as_of: u64) -> Result<String, String> {
+    if !EPOCH.contains(&as_of) {
+        return Err("invalid UTC cutoff".into());
+    }
+    Ok(QUERY.replace("unixepoch('now')", &as_of.to_string()))
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Pressure {
@@ -113,14 +127,27 @@ pub fn classify(row: &Map<String, Value>) -> (Pressure, Vec<String>, Vec<&'stati
 }
 
 fn rows(input: &Value) -> Result<Vec<Map<String, Value>>, String> {
-    let list = match input {
-        Value::Array(items) if items.first().is_some_and(|i| i.get("results").is_some()) => items
-            .iter()
-            .flat_map(|i| i["results"].as_array().cloned().unwrap_or_default())
-            .collect::<Vec<_>>(),
-        Value::Array(items) => items.clone(),
-        _ => return Err("expected a JSON array (wrangler --json output or rows)".into()),
-    };
+    let items = input.as_array().ok_or("expected a JSON array")?;
+    let mut list = Vec::new();
+    if items.iter().any(|item| item.get("results").is_some()) {
+        for item in items {
+            if item
+                .get("success")
+                .is_some_and(|success| success.as_bool() != Some(true))
+            {
+                return Err("unsuccessful query result".into());
+            }
+            list.extend(
+                item["results"]
+                    .as_array()
+                    .ok_or("incomplete query result")?
+                    .iter()
+                    .cloned(),
+            );
+        }
+    } else {
+        list.extend(items.iter().cloned());
+    }
     list.into_iter()
         .map(|v| match v {
             Value::Object(m) if m.get("node").and_then(Value::as_str).is_some() => Ok(m),
@@ -129,27 +156,104 @@ fn rows(input: &Value) -> Result<Vec<Map<String, Value>>, String> {
         .collect()
 }
 
-/// Build the placement report. `github_public` is whether the repository is
-/// public (standard GitHub-hosted runners are then free).
+/// Check the *query's* measurement window against the independently supplied
+/// report time. Legacy first/last/count alone cannot imply coverage.
+fn coverage(
+    get: impl Fn(&str) -> Option<u64>,
+    reference: u64,
+    cutoff: Option<u64>,
+) -> &'static str {
+    let (Some(1), Some(end)) = (get("window_version"), get("as_of")) else {
+        return "missing_window_metadata";
+    };
+    if !EPOCH.contains(&end) || cutoff != Some(end) {
+        return "inconsistent_window";
+    }
+    if reference.checked_sub(end).is_none_or(|age| age > STEP) {
+        return "stale_or_future_window";
+    }
+    if get("has_future") != Some(0) {
+        return "future_or_unknown_samples";
+    }
+    let Some(n) = get("n") else {
+        return "missing_count";
+    };
+    if n == 0 {
+        return "no_samples";
+    }
+    if get("distinct_n") != Some(n) {
+        return "duplicate_or_unknown_timestamps";
+    }
+    if n < FULL_DAY_SAMPLES || get("slots_5m") != Some(FULL_DAY_SAMPLES) {
+        return "incomplete_slots";
+    }
+    let (Some(first), Some(last), Some(gap)) = (get("first"), get("last"), get("max_gap_s")) else {
+        return "missing_time_metadata";
+    };
+    let start = end - DAY;
+    if first <= start
+        || first > start + STEP
+        || last > end
+        || last <= end - STEP
+        || first >= last
+        || reference - last > STEP
+    {
+        return "stale_or_uncovered_edges";
+    }
+    if !(1..=MAX_GAP).contains(&gap) || n > last - first + 1 || (last - first).div_ceil(n - 1) > gap
+    {
+        return "invalid_or_excessive_gap";
+    }
+    "covered"
+}
+
 pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
+    report_at(input, github_public, now().ok_or("unavailable UTC clock")?)
+}
+
+pub fn report_at(input: &Value, github_public: bool, reference: u64) -> Result<Value, String> {
+    if !EPOCH.contains(&reference) {
+        return Err("invalid UTC reference".into());
+    }
     let rows = rows(input)?;
     if rows.is_empty() {
         return Err("no machine_metrics rows".into());
     }
+    let mut by_node = std::collections::BTreeMap::new();
+    for row in &rows {
+        let id = row["node"].as_str().ok_or("expected node")?;
+        if !FLEET.contains(&id) || by_node.insert(id, row).is_some() {
+            return Err("unexpected or duplicate telemetry node".into());
+        }
+    }
+    let cutoff = rows
+        .first()
+        .and_then(|r| r.get("as_of"))
+        .and_then(Value::as_u64)
+        .filter(|t| {
+            rows.iter()
+                .all(|r| r.get("as_of").and_then(Value::as_u64) == Some(*t))
+        });
     let mut nodes = Vec::new();
     let mut thinkpad = None;
     let mut mac = None;
     let mut provisional = false;
-    for row in &rows {
-        let node = row["node"].as_str().unwrap_or_default().to_string();
+    for node in FLEET {
+        let Some(row) = by_node.get(node).copied() else {
+            provisional = true;
+            nodes.push(json!({"node":node,"samples":0,"evidence":"partial_window",
+                "coverage_reason":"expected_node_absent","pressure":null,"reasons":[],
+                "unknown_signals":["telemetry"],"always_on":node!="mac","min_available_memory_gb":null}));
+            continue;
+        };
         let samples = row.get("n").and_then(Value::as_u64).unwrap_or(0);
         let (level, reasons, unknown) = classify(row);
-        let span = row
-            .get("first")
-            .and_then(Value::as_u64)
-            .zip(row.get("last").and_then(Value::as_u64))
-            .and_then(|(first, last)| last.checked_sub(first));
-        let partial = samples < FULL_DAY_SAMPLES || span.unwrap_or(0) < 86_400;
+        let reason = coverage(
+            |key| row.get(key).and_then(Value::as_u64),
+            reference,
+            cutoff,
+        );
+        let partial = reason != "covered";
         provisional |= partial;
         let always_on = node != "mac";
         let mem_avail = num(row, "mem_avail_min_gb");
@@ -163,7 +267,8 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
             "node": node,
             "samples": samples,
             "evidence": if partial { "partial_window" } else { "at_least_one_day" },
-            "pressure": level.as_str(),
+            "pressure": if row.get("n").and_then(Value::as_u64) == Some(0) {None} else {Some(level.as_str())},
+            "coverage_reason": reason,
             "reasons": reasons,
             "unknown_signals": unknown,
             "always_on": always_on,
@@ -179,6 +284,9 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
                "why": "private repository: Actions allowance not verified; block new billable jobs"})
     };
     let always_on = match thinkpad {
+        _ if provisional => {
+            json!({"workload":"always_on_light_service","target":"unknown","why":"fleet observation window incomplete"})
+        }
         Some((Pressure::Low, Some(gb))) if gb >= 2.0 => json!({
             "workload": "always_on_light_service", "target": "thinkpad-e480",
             "why": format!("low pressure and ≥ {gb} GB available at the observed minimum; keep Dify/AdGuard headroom")}),
@@ -189,6 +297,9 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
                         "why": "no thinkpad-e480 samples"}),
     };
     let interactive = match mac {
+        _ if provisional => {
+            json!({"workload":"interactive_dev","target":"unknown","why":"fleet observation window incomplete"})
+        }
         Some(Pressure::High) => json!({"workload": "interactive_dev", "target": "mac_reduce_load",
             "why": "Mac is under high pressure: move builds/tests to GitHub Actions"}),
         Some(level) => json!({"workload": "interactive_dev", "target": "mac",
@@ -204,6 +315,7 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
         "version": 1,
         "kind": "infra.placement.report",
         "provisional": provisional,
+        "as_of": reference, "query_as_of": cutoff,
         "full_day_samples": FULL_DAY_SAMPLES,
         "nodes": nodes,
         "recommendations": [ci, heavy, always_on, interactive],
@@ -211,21 +323,38 @@ pub fn report(input: &Value, github_public: bool) -> Result<Value, String> {
     }))
 }
 
-pub const USAGE: &str = "infra placement query    Print the read-only D1 aggregate SQL\n\
-infra placement report --metrics FILE [--github-public]    Classify aggregates offline (no network)";
+pub const USAGE: &str = "infra placement query [--as-of UNIX]    Print read-only single-day SQL\n\
+infra placement report --metrics FILE [--as-of UNIX] [--github-public]    Classify aggregates offline (no network)";
 
 /// CLI entry: returns (report, exit code).
 pub fn cli(args: &[String]) -> (Value, u8) {
     match args.first().map(String::as_str) {
-        Some("query") if args.len() == 1 => (json!({"status": "ok", "query": QUERY}), 0),
+        Some("query") => {
+            let t = match &args[1..] {
+                [] => now(),
+                [flag, value] if flag == "--as-of" => integer(value),
+                _ => None,
+            };
+            match t.and_then(|end| query_at(end).ok().map(|sql| (end, sql))) {
+                Some((end, sql)) => (json!({"status":"ok","query":sql,"as_of":end}), 0),
+                None => (json!({"status":"usage","usage":USAGE}), 2),
+            }
+        }
         Some("report") => {
             let mut file = None;
             let mut public = false;
+            let mut as_of = None;
             let mut it = args[1..].iter();
             while let Some(a) = it.next() {
                 match a.as_str() {
                     "--metrics" => file = it.next().cloned(),
                     "--github-public" => public = true,
+                    "--as-of" if as_of.is_none() => {
+                        as_of = it.next().and_then(|s| integer(s));
+                        if as_of.is_none() {
+                            return (json!({"status":"usage","usage":USAGE}), 2);
+                        }
+                    }
                     _ => return (json!({"status": "usage", "usage": USAGE}), 2),
                 }
             }
@@ -235,7 +364,10 @@ pub fn cli(args: &[String]) -> (Value, u8) {
             let parsed = std::fs::read_to_string(&file)
                 .map_err(|e| format!("read {file}: {e}"))
                 .and_then(|s| serde_json::from_str::<Value>(&s).map_err(|e| e.to_string()));
-            match parsed.and_then(|v| report(&v, public)) {
+            let Some(t) = as_of.or_else(now) else {
+                return (json!({"status":"error","error":"unavailable UTC clock"}), 1);
+            };
+            match parsed.and_then(|v| report_at(&v, public, t)) {
                 Ok(mut r) => {
                     r["status"] = json!("ok");
                     (r, 0)
@@ -312,8 +444,8 @@ mod tests {
         };
         assert_eq!(target("ci_build_test"), "github_actions");
         assert_eq!(target("heavy_build"), "github_actions");
-        assert_eq!(target("always_on_light_service"), "thinkpad-e480");
-        assert_eq!(target("interactive_dev"), "mac");
+        assert_eq!(target("always_on_light_service"), "unknown");
+        assert_eq!(target("interactive_dev"), "unknown");
         assert_eq!(r["nodes"][0]["always_on"], false);
         assert_eq!(r["nodes"][1]["always_on"], true);
     }
@@ -322,10 +454,10 @@ mod tests {
     fn private_repo_or_busy_thinkpad_blocks() {
         let input = json!([{"node":"thinkpad-e480","n":400,"first":1800000000,"last":1800086400,"cpu_avg":80,"mem_avail_min_gb":1.0}]);
         let r = report(&input, false).unwrap();
-        assert_eq!(r["provisional"], false);
+        assert_eq!(r["provisional"], true);
         let recs = r["recommendations"].as_array().unwrap();
         assert_eq!(recs[0]["target"], "unknown");
-        assert_eq!(recs[2]["target"], "none");
+        assert_eq!(recs[2]["target"], "unknown");
         assert_eq!(recs[3]["target"], "unknown");
     }
 

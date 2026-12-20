@@ -144,7 +144,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
 **2026-12-19 progress (read-only).** The first [placement report](reports/m6/2026-12-19-placement.md) used D1 readings from Mac and ThinkPad, private host checks, Cloudflare inventory and GitHub Actions timing. It predates the single VPS enrollment. The offline classifier `infra placement query|report` has Rust unit tests. Recommendations are provisional until at least one full day of samples exists.
 
 - [x] **First real observation snapshot and offline classifier.** Aggregate-only report in Git; `infra placement report` turns `machine_metrics` aggregates into per-node pressure and a target per workload class (CI/heavy build → GitHub Actions while public; always-on light → ThinkPad when pressure low and ≥ 2 GB free; Mac interactive only).
-- [ ] **Representative window.** ≥ 288 samples (1 day) per node, preferably 7 days; re-run the report. Missing: Workers request/D1 write analytics, R2 usage, VPS costs, macOS PSI/temperature (not available on macOS).
+- [ ] **Representative window.** Verify fresh day coverage on each enrolled node (a seven-day comparison is preferable). The [offline contract](runbooks/M6_PLACEMENT.md) now distinguishes complete 5-minute coverage from a long first-to-last span. Fixture success is not live acceptance; a seven-day comparison is not the default query. Missing: Workers request/D1 write analytics, R2 usage, VPS costs, macOS PSI/temperature (not available on macOS).
 - [ ] **Separate, bounded read-only evidence approval.** Pin the exact
   workload/revision, target, data sources, authorized recipient, observation
   window, limits and expected zero incremental cash. Establish actual
