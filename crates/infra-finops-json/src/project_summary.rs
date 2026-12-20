@@ -266,14 +266,19 @@ mod tests {
             assert_eq!(result, Err(Forbidden));
         }
         let args = json!({"project":PROJECT,"assertion":packet["access"]});
-        let send = |v: Value, now, binding| {
-            cli_request(&config, binding, now, v.to_string().as_bytes())
-        };
+        let send =
+            |v: Value, now, binding| cli_request(&config, binding, now, v.to_string().as_bytes());
         assert_eq!(send(args.clone(), 100_000, None), Err(Forbidden));
-        assert_eq!(send(args.clone(), 0, Some(Catalog::Fixture)), Err(Forbidden));
+        assert_eq!(
+            send(args.clone(), 0, Some(Catalog::Fixture)),
+            Err(Forbidden)
+        );
         let mut forged = args;
         forged["owner"] = json!(true);
-        assert_eq!(send(forged, 100_000, Some(Catalog::Fixture)), Err(Forbidden));
+        assert_eq!(
+            send(forged, 100_000, Some(Catalog::Fixture)),
+            Err(Forbidden)
+        );
     }
 
     #[test]
