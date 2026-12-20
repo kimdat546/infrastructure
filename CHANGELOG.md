@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-22: add an offline, non-authorizing assessment for one known light workload; preserve existing placement commands and policies.
+
 - INFRA-21: document the shared-platform boundary and delivery contracts against #38; no runtime or provider changes.
 
 ## 2026-12-17 — Phase 1 bootstrap

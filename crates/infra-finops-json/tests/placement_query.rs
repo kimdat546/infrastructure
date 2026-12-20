@@ -22,7 +22,7 @@ for node in ("mac", "thinkpad-e480", "vps"):
     if (mode, node) != ("sparse", "mac"): insert(lo, 25)
     for i in range(288):
         t = lo + i*300 + 150
-        if mode == "edge": t += 150   # includes exactly end; starts at lo+300
+        if mode in ("edge", "assessment"): t += 150   # includes exactly end; starts at lo+300
         if mode == "jitter": t += 60 if i%2 else -60
         if node == "mac":
             if mode == "gap" and i == 100: t = lo + i*300 + 1
@@ -38,6 +38,10 @@ for node in ("mac", "thinkpad-e480", "vps"):
 # Always use the actual three-node schema, not a handcrafted report row.
 G = 1024**3
 db.execute("UPDATE machine_metrics SET cpu_bp=100, memory_total=?, memory_available=?", (4*G,3*G))
+if mode == "assessment":
+    db.execute("UPDATE machine_metrics SET cpu_bp=1500,memory_total=?,memory_available=?,"+
+               "root_total=?,root_available=?,psi_memory_bp=0,psi_io_bp=0,temp_dc=400,swap_total=?,swap_used=0",
+               (8*G,4*G,160*G,90*G,G))
 if mode in ("uptime_mac","uptime_thinkpad"):
     who = "mac" if mode == "uptime_mac" else "thinkpad-e480"
     db.execute("UPDATE machine_metrics SET uptime_s=3600,cpu_bp=NULL,memory_total=NULL,memory_available=NULL,cpu_limit_pct=NULL WHERE node=?", (who,))
@@ -343,6 +347,135 @@ fn high_mac_pressure_does_not_authorize_an_unverified_ci_destination() {
             r["recommendations"][0]["target"],
             if public { "github_actions" } else { "unknown" }
         );
+    }
+}
+
+const PACKET: &str = include_str!("../../../fixtures/placement/minevo-audit.json");
+const ASSESS: [&str; 4] = ["assess", "minevo-web", "static-asset-audit", "--fixture"];
+
+#[test]
+fn project_assessment_replays_sql_not_a_caller_authorization() {
+    let packet: Value = serde_json::from_str(PACKET).unwrap();
+    assert_eq!(query("assessment", "null"), packet["metrics"]["rows"]);
+    let (ok, r) = cli(&ASSESS, None);
+    assert!(ok, "{r}");
+    assert_eq!(r["decision"], "eligible_for_review");
+    assert_eq!(r["reasons"], json!([]));
+    assert_eq!(r["execution_authorized"], false);
+    assert_eq!(r["reserved"], false);
+    assert_eq!(r["capacity"]["cpu_bp"]["after_workload"], 6000);
+    let capacity = &r["capacity"];
+    assert_eq!(capacity["ram_bytes"]["after_workload"], 2_415_919_104_u64);
+    assert_eq!(capacity["disk_bytes"]["after_workload"], 45_563_022_336_u64);
+    assert_eq!(r["cost"]["quota_after_job_s"], 300);
+    assert_eq!(r["cost"]["max_gross_microusd"], 2400);
+    assert_eq!(r["cost"]["max_cash_microusd"], 0);
+    let (ok, r) = cli(&["assess", "other", ASSESS[2], "--fixture"], None);
+    assert!(!ok);
+    assert_eq!(r["reasons"], json!(["unsupported_scope"]));
+}
+
+#[test]
+fn stdin_cannot_promote_a_packet_even_with_current_matching_observations() {
+    let mut packet: Value = serde_json::from_str(PACKET).unwrap();
+    // Use a fresh independent host clock as the CLI does. End at the last
+    // sample. Leave time for a slow test process without falsifying freshness.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    for row in packet["metrics"]["rows"].as_array_mut().unwrap() {
+        for key in ["as_of", "first", "last"] {
+            row[key] = json!(now - (END - row[key].as_u64().unwrap()));
+        }
+    }
+    for key in ["budget", "adguard", "dify"] {
+        packet[key]["observed_at"] = json!(now);
+        packet[key]["valid_through"] = json!(now + 900);
+    }
+    packet["execution_authorized"] = json!(true);
+    let mut args = ASSESS;
+    args[3] = "--stdin";
+    let (ok, r) = cli(&args, Some(&packet));
+    assert!(!ok);
+    assert_eq!(r["decision"], "hold");
+    assert_eq!(r["reasons"], json!(["unattested_input"]));
+    assert_eq!(r["execution_authorized"], false);
+    let cost = "incremental_cash_nonzero_unknown_or_overflow";
+    let allowance = "duration_allowance_insufficient_or_unknown";
+    let ram_min = 3 * (1u64 << 30);
+    let mut exact = packet.clone();
+    exact["budget"]["quota_remaining_s"] = json!(600);
+    exact["budget"]["eligible_credit_microusd"] = json!(2400);
+    let (ok, r) = cli(&args, Some(&exact));
+    assert!(!ok);
+    assert_eq!(r["cost"]["quota_after_job_s"], 0);
+    assert_eq!(r["cost"]["max_cash_microusd"], 0);
+    assert_eq!(r["reasons"], json!(["unattested_input"]));
+    for (pointer, value, reason) in [
+        (
+            "/metrics/rows/1/slots_5m",
+            json!(287),
+            "fleet_window_incomplete",
+        ),
+        (
+            "/metrics/rows/1/disk_slots",
+            json!(1),
+            "disk_window_incomplete",
+        ),
+        ("/metrics/rows/1/cpu_peak_bp", json!(7501), "cpu_headroom"),
+        (
+            "/metrics/rows/1/mem_avail_min_bytes",
+            json!(ram_min - 1),
+            "ram_headroom",
+        ),
+        (
+            "/budget/scope",
+            json!("other"),
+            "budget_source_scope_or_validity",
+        ),
+        (
+            "/dify/state",
+            json!("unknown"),
+            "dify_unprotected_or_unknown",
+        ),
+        (
+            "/adguard/observed_at",
+            json!(now - 301),
+            "adguard_unprotected_or_unknown",
+        ),
+        (
+            "/budget/valid_through",
+            json!(now + 599),
+            "budget_source_scope_or_validity",
+        ),
+        ("/budget/quota_remaining_s", json!(599), allowance),
+        ("/budget/max_rate_microusd_s", json!(u64::MAX), cost),
+        ("/budget/eligible_credit_microusd", json!(2399), cost),
+        ("/budget/other_cash_microusd", Value::Null, cost),
+        ("/budget", Value::Null, cost),
+        ("/budget/status", json!("provisional"), cost),
+        ("/budget/observed_at", json!(now + 3600), cost),
+        ("/budget/other_cash_microusd", json!(1), cost),
+        ("/dify/reserve_cpu_bp", json!(u64::MAX), "cpu_headroom"),
+        ("/adguard/reserve_ram_bytes", Value::Null, "ram_headroom"),
+        (
+            "/metrics/rows/1/disk_free_min_bytes",
+            json!(50_000_000_000_u64),
+            "disk_headroom",
+        ),
+    ] {
+        let mut changed = packet.clone();
+        *changed.pointer_mut(pointer).unwrap() = value;
+        let (ok, r) = cli(&args, Some(&changed));
+        assert!(!ok, "{pointer}");
+        assert_eq!(r["decision"], "hold");
+        let reasons = r["reasons"].as_array().unwrap();
+        assert!(reasons.contains(&json!(reason)), "{pointer}: {r}");
+        if pointer == "/budget" || pointer == "/budget/max_rate_microusd_s" {
+            assert!(r["cost"]["max_cash_microusd"].is_null());
+        }
+        assert_eq!(r["execution_authorized"], false);
     }
 }
 
