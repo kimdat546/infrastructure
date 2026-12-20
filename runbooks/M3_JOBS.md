@@ -1,6 +1,6 @@
 # M3 · Bounded development jobs
 
-**Both tasks are paused in this revision, including the original `m3-probe`.** The CLI refuses new submissions. The shared workflow job starts its condition with a literal `false &&` before runner allocation. No input can enable either task. This takes effect on main only after owner integration. A manual request can still create a public run entry with a skipped job. Do not dispatch or rerun it.
+**Both tasks are paused in this revision, including the original `m3-probe`.** The CLI refuses new submissions. The shared workflow job starts its condition with a literal `false &&` before runner allocation. No input can enable either task. This took effect on main with [#35](https://github.com/kimdat546/infrastructure/pull/35). A manual request can still create a public run entry with a skipped job. Do not dispatch or rerun it.
 
 [ROADMAP](../ROADMAP.md#m3-acceptance-checklist) requires private, sanitized logs with size and retention limits. GitHub exposes [workflow logs](https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs) to public repository readers, including runner setup and completion. Suppressing output cannot restrict the audience. The workflow also cannot authenticate a local reservation from a caller-supplied ID. Reopening requires a reviewed change with evidence of both log protection and exclusive reservation enforcement. Keep visibility unchanged.
 
@@ -53,6 +53,8 @@ The submission form is `infra job dispatch m3-core-test --ref main --timeout-min
 - Check the per-record `exit` in `job list` or the result of `status`. Only verified success returns 0. Failure or rejection returns 1, refusal 2, pending or unresolved 3. A verified late success with `timed_out=true` returns 4, as does an active run with a recorded timeout or pending cancellation.
 
 ## Evidence and maintenance
+
+On 2026-12-20 ICT [push CI 50589975783](https://github.com/kimdat546/infrastructure/actions/runs/50589975783) passed all three jobs at `9e24fcef89df0bb914ebfe2f2ea0f137faa256e6`. Both GET-only checks matched the workflow and policy pins and stopped on the pause, public logs and unavailable local journal. Six previous runs were observed. No new dispatch, rerun or journal initialization. The [local Mac test](M3_MAC.md) uses separate state and leaves these gates closed.
 
 On 2026-12-20 ICT GitHub showed [main CI 50525773464](https://github.com/kimdat546/infrastructure/actions/runs/50525773464) green at `8fe968b` and six completed probe runs. [Probe 50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main at `9e9670d`, attempt one, zero artifacts and 0 billable ms. [Earlier cancellation 50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) was on a pre-merge branch. Neither exercised this revision.
 

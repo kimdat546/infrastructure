@@ -279,6 +279,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "infra-core",
+ "libc",
  "ring",
  "serde",
  "serde_json",

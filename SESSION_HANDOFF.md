@@ -6,9 +6,9 @@
 
 Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
 
-## M3 · review only
+## M3 · GitHub paused, local experiment complete
 
-2026-12-20 ICT · [PR #35](https://github.com/kimdat546/infrastructure/pull/35) from `8fe968b` (#33 and #34). `d8d49d7` persists timeout before the next API call and pauses [both tasks](runbooks/M3_JOBS.md), including the original probe, before runner allocation. Offline checks passed. Both GET-only checks blocked on current main. No M3 dispatch. Check push and PR CI on the latest head. After owner integration verify main CI and repeat both GET-only checks. Keep execution paused pending private logs and enforceable reservations. Preserve all v2 history, journal files, visibility and Billing settings.
+2026-12-20 ICT · [#35](https://github.com/kimdat546/infrastructure/pull/35) merged at `9e24fce`. [Main CI](https://github.com/kimdat546/infrastructure/actions/runs/50589975783) passed all three jobs. Both [GitHub checks](runbooks/M3_JOBS.md) matched the pins and blocked. No dispatch. Preserve v2/v3, visibility and Billing settings. The [Mac CLI](runbooks/M3_MAC.md) at `28fe14f` passed six tests once using those main sources. The private receipt survived a new CLI process and blocked replay. Keep the reservation and use `status` only for recovery. Check both CI events on the review branch. Hosted M3 acceptance remains open.
 
 ## ThinkPad (M4)
 
