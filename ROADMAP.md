@@ -9,6 +9,9 @@
 Personal Infrastructure Control Center for the owner and AI coding agents: discover and monitor existing resources; choose safe, cost-effective compute; build, test, deploy, verify and recover projects; preserve technical context across sessions. Target USD 0 incremental cash spend, never infer actual zero from missing data. Reuse available tools first. Rust-first and TypeScript are required architecture, not substitutes for a working product.
 
 ## Product boundaries
+
+**Shared platform:** zptah/Mono owns AI orchestration, conversation and agent lifecycle; Infrastructure owns resource evidence and bounded infrastructure operations. Dot performs assigned work. No inbox or general command runner. The [delivery sequence](runbooks/SHARED_PLATFORM.md) below the existing milestones separates read, build, release and recovery authorities.
+
 Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private machines and Coolify for suitable persistent workloads; private network stays private. Dashboard is presentation only. Rust owns backend, provider adapters, policies, orchestration, CLI, native agents and tooling. SvelteKit + TypeScript owns FE; no hand-authored legacy JavaScript in the final maintained source tree. Shell/YAML/JSON/Markdown remain declarative or thin glue; generated JS and dependency internals are not legacy source. No credentials/private observations in public builds. No production change or new potentially billable jobs without required authorization/evidence.
 
 ## Original phases (not strict sequential dependencies)

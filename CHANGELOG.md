@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-21: document the shared-platform boundary and delivery contracts against #38; no runtime or provider changes.
+
 ## 2026-12-17 — Phase 1 bootstrap
 - Establish private control-plane documentation and machine-readable snapshots/policies from existing conversation and prior API reads.
 - Record missing billing and remote connectivity explicitly.

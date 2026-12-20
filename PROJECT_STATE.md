@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-21 baseline:** #38 at `1f8d2a31` is the source reviewed for the shared-platform plan. The [capability table](runbooks/SHARED_PLATFORM.md) distinguishes observed components from proposed project interfaces. This source review made no live verification.
+
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
 GitHub and Git confirm #33 through #37 on `main` at `ae45116d45c4` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.

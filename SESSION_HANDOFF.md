@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-21:** start from #38 (`1f8d2a31`). See [shared platform contract](runbooks/SHARED_PLATFORM.md) for delivery order and ownership. Keep the dashboard, Access, three telemetry sources, updater, CI, read-only MCP and release path. No acceptance of placement or general multi-project execution from the historical evidence below.
+
 **2026-12-20 ICT** · [Operating policy](AGENTS.md) · [Current evidence](PROJECT_STATE.md) · [Acceptance gates](ROADMAP.md) · [History](CHANGELOG.md)
 
 > **M4 · VPS enrollment complete (2026-12-19).** The owner confirmed Mac, ThinkPad and one VPS on Machines (3/3). The [VPS timer](runbooks/VPS_TRACKING.md) runs every five minutes without an updater. Earlier references to a VPS installation block are historical. Keep only one sender on this host.
