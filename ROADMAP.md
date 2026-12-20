@@ -31,7 +31,7 @@ Mac, ThinkPad and one VPS are reporting. Verify [ThinkPad update and recovery](r
 |---|---|---|---|
 | M1 | Read-only dashboard and migration foundation | Accepted offline | Eight routes with honest synthetic/unknown data; reusable tables, controls and contract; frontend/browser checks; incremental Rust/TS replacement of legacy modules |
 | M2 | Private authenticated MVP | Live verified for deployment and denial tests | Real read-only inventory and FinOps from reviewed Rust adapters, versioned API, explicitly approved direct private release with post-checks and rollback, auth/deny tests, no leaked data, safe unknown states; security and dependency review. See the [M2 acceptance checklist](#m2-acceptance-checklist) |
-| M3 | Development orchestration | Both GitHub tasks paused. Separate local Mac test passed once | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
+| M3 | Development orchestration | Both GitHub tasks paused. Sequential Mac requests verified locally | Bounded GitHub job dispatch with reviewed scope, logs, terminal result, durable state and policy enforcement. See the [M3 acceptance checklist](#m3-acceptance-checklist) |
 | M4 | Private machines/network | Live verified for three senders | Least-privilege read-only evidence, scoped capacity and service health; protect Dify and AdGuard. See the [M4 acceptance checklist](#m4-acceptance-checklist) |
 | M5 | Deployment automation | Live verified on staging, production use owner-reported | Approved staging/rollback/health check; production separately authorized. See the [M5 acceptance checklist](#m5-acceptance-checklist) |
 | M6 | Resource optimization | Tested offline classifier and live verified snapshot | Evidence-based workload placement and credit accounting; Docker/MCP only when useful and gates pass. See the [M6 acceptance checklist](#m6-acceptance-checklist) |
@@ -87,7 +87,7 @@ The seven-day trial has been retired. Do not rerun or backfill it.
 ## M3 acceptance checklist
 [Runbook and limits](runbooks/M3_JOBS.md) · GitHub checked 2026-12-20 ICT. [50477245900](https://github.com/kimdat546/infrastructure/actions/runs/50477245900) succeeded on main with the earlier probe. [50472288987](https://github.com/kimdat546/infrastructure/actions/runs/50472288987) demonstrated cancellation before main-only cutover. The new fixed `m3-core-test` has no hosted dispatch evidence.
 
-**Local experiment, 2026-12-20 ICT.** The [Mac CLI](runbooks/M3_MAC.md) verified six tests from four Git blobs at the approved `9e24fce` merge. This supplies local isolation and replay evidence only. All hosted acceptance criteria below retain their previous status.
+**Local experiment, 2026-12-20 ICT.** The [Mac CLI](runbooks/M3_MAC.md) preserved the `9e24fce` receipt and verified four new 6/6 results from the unchanged blobs at `a33c7d4`. Concurrent duplicates and replay were rejected. Supervisor loss blocked further work in isolation tests. This supplies local evidence only. All hosted acceptance criteria below retain their previous status.
 
 - [x] **Real identity, provenance and authorization.** Independently verify
   the owner, account, repository, allowed ref, exact source commit and

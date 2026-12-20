@@ -6,9 +6,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-// Owner-confirmed main merge of #35, green push CI 50589975783.
+// The earlier pin is only for reading the #36 receipt.
+pub const LEGACY: &str = "9e24fcef89df0bb914ebfe2f2ea0f137faa256e6";
+
+// Owner-confirmed main merge of #36, green push CI 50594357870.
 // A later origin/main requires a fresh, reviewed pin.
-pub const MAIN: &str = "9e24fcef89df0bb914ebfe2f2ea0f137faa256e6";
+pub const MAIN: &str = "a33c7d46f6fe4c2e3213b2c6f77626edcb93e670";
 pub const FILES: [(&str, &str); 4] = [
     (
         "lib.rs",
