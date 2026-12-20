@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-24:** On #41, one [Mac recipe binding](runbooks/M3_MAC.md#infra-24-project-bound-receipts) connects new intents, the existing slot and typed terminal evidence. Replay mixed synthetic history on Mac; no real request, enrollment or deployment.
+
 **INFRA-22:** On the #39 base, the [offline assessment](runbooks/SHARED_PLATFORM.md#infra-22-one-project-assessment-offline) covers one synthetic project/workload only. Review and replay on Mac; no allocation or live acceptance.
 
 **INFRA-21:** start from #38 (`1f8d2a31`). See [shared platform contract](runbooks/SHARED_PLATFORM.md) for delivery order and ownership. Keep the dashboard, Access, three telemetry sources, updater, CI, read-only MCP and release path. No acceptance of placement or general multi-project execution from the historical evidence below.

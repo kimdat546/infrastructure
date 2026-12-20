@@ -1,6 +1,6 @@
 //! Every child starts in a fresh process group. Only this foreground parent
 //! can signal that group, while it still owns the unreaped leader.
-use super::{Error, Result};
+use super::{Error, Result, recipe};
 use std::io::{self, Read};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
@@ -63,19 +63,19 @@ fn prepare(cmd: &mut Command) -> Result<()> {
                 }
             }
             for (resource, limit) in [
-                (libc::RLIMIT_CORE, 0),
-                (libc::RLIMIT_CPU, 45),
-                (libc::RLIMIT_FSIZE, 32 * 1024 * 1024),
+                (libc::RLIMIT_CORE, recipe::CORE_BYTES),
+                (libc::RLIMIT_CPU, recipe::CPU_SECS),
+                (libc::RLIMIT_FSIZE, recipe::FILE_BYTES),
             ] {
                 let bound = libc::rlimit {
-                    rlim_cur: limit,
-                    rlim_max: limit,
+                    rlim_cur: limit.into(),
+                    rlim_max: limit.into(),
                 };
                 if libc::setrlimit(resource, &bound) != 0 {
                     return Err(io::Error::last_os_error());
                 }
             }
-            libc::alarm(60);
+            libc::alarm(recipe::WALL_SECS);
             Ok(())
         });
     }

@@ -35,7 +35,7 @@ The local `origin/main` must name that commit or a descendant and resolve to the
 
 The [launcher](../crates/infra-finops-json/src/bin/infra-mac/sandbox.rs) fingerprints the installed native Rust 1.99.1 compiler, driver, LLVM and target libraries. It checks fixed system tool paths and uses the existing Xcode SDK, Clang and linker. There is no install or fallback. Review any pin or platform change separately.
 
-For a reviewed change, append the exact source and toolchain pair to `REQUEST_VERSIONS` and verify every digest pin. Only the final pair authorizes new builds. Keep earlier pairs immutable. History validates each recorded pair together, with `9e24fce` restricted to the original #36 record. All versions share one ledger, ID namespace and capacity. Before using the new binary, test mixed versions and replay in fixtures. Then read every existing result with `status` and run `check` in the trusted checkout. Never rewrite records to accommodate a new pin.
+Before INFRA-24 the exact source/toolchain pair selected a request version. New builds also require the reviewed project/recipe binding below; appending a pair alone cannot authorize a recipe change. Keep earlier pairs immutable. History validates each recorded pair together, with `9e24fce` restricted to the original #36 record. All versions share one ledger, ID namespace and capacity. Before using the new binary, test mixed versions and replay in fixtures. Then read every existing result with `status` and run `check` in the trusted checkout. Never rewrite records to accommodate a new pin.
 
 - Both [profiles](../crates/infra-finops-json/src/bin/infra-mac/base.sb) deny by default and deny network access. Each preflight substitutes the CLI itself for the main executable. It requires denied access to a sibling file, denied loopback TCP and denied execution of an unrelated binary, then checks expected workspace access, environment and descriptors. Any failure stops before the payload.
 - The [compiler](../crates/infra-finops-json/src/bin/infra-mac/build.sb) can read staged source, use the pinned Rust files and system tools, and write only inside the work directory and to the null device. Only workspace TMPDIR and the SDK path are supplied. The test profile provides an empty environment and no file writes or child forks. Both use null stdin, discarded stderr and bounded stdout. Extra inherited descriptors close on exec.
@@ -55,6 +55,54 @@ For a reviewed change, append the exact source and toolchain pair to `REQUEST_VE
 1. In a disposable checkout first: run `cargo test --locked --offline -p infra-finops-json --bin infra-mac`. Use only synthetic state. Confirm old/new receipts, denial, cancel, duplicate ID and timeout checks pass. Do not initialize or replace the operator’s history.
 2. In the trusted checkout: rebuild as above; read `status legacy` and each existing ID. Old passes must still report six. Run `check`: expect both isolation canaries, six pinned blobs, source `1f8d2a31…`, recipe `infra-core-finops-parity`, and no reservation.
 3. Only when one new request is authorized locally, use the ID/recovery sequence above. Expect a library build, integration link and two verified test cases under the same deadline. Reopen its status and confirm the same ID cannot be submitted twice. No production or GitHub runner is involved.
+
+## INFRA-24: project-bound receipts
+
+The CLI arguments are unchanged. The ID is **not** a project or recipe selector. Only
+`kimdat546/infrastructure`, `infra-core-finops-parity` v1 may use the existing
+`mac-foreground-1` foreground slot in this checkout. No new slot, placement
+approval, request-file input, host lookup or automatic execution was added.
+
+- `check` returns the compiled `binding` and full `manifest`. The SHA-256 is over
+  compact UTF-8 JSON with sorted object keys. The CLI constructs (does not
+  execute) the **same** three commands at symbolic `$REQUEST` and `$TOOLCHAIN`
+  roots. Inspect the six pinned paths/digests, source and native toolchain
+  fingerprint, fixed argv, cwd, environment, sandbox parameters/profile hashes,
+  resource bounds, products and both expected test names. No raw output or
+  private host path belongs in this contract. A manifest pin mismatch refuses
+  admission before the slot is reserved. The deadline is for the whole job;
+  per-child/per-file bounds are not machine-wide resource guarantees.
+- The private intent stores the binding, source, toolchain, stable local
+  `observed_main`, request ID, directory identity and start time. Its ledger
+  line has a `v2` tag. Both the verified bytes and their observed ref travel
+  with the reservation. On completion its receipt binds the same ID/recipe to
+  the SHA-256 of the **entire checksummed intent file**, including its newline.
+  Success requires both expected names from the strict stdout verifier; all
+  other outcomes carry no test evidence. Raw child output is still discarded.
+- `status <id>` shows the recorded binding, reconstructed public manifest and
+  proof for a terminal bound request; there is no proof while active. Check
+  `binding_state == "project_recipe_v1"`, exact binding, ID, proof and result.
+  Pre-INFRA-24 records (including #39 on **the same source/toolchain**) stay
+  `historical_unbound`, with null binding/manifest/proof and their original
+  count. A historical pass and a fixture are not evidence of a new request.
+  This is a local consistency check under the trusted-owner assumption, not a
+  signature, current remote CI evidence or proof against coherent state rollback.
+- Old wire bytes and ledger prefix stay untouched. Once a bound entry exists an
+  old binary cannot read the new ledger. Do **not** roll back a binary to append
+  jobs, drop a marker, edit a pin in place or truncate the ledger. Stop on drift
+  or corruption. A future recipe needs a separately reviewed version and a
+  preserved verifier for every prior binding, with mixed-version fixtures.
+
+Offline integration check in a disposable checkout (synthetic state only):
+
+```sh
+cargo fmt --all --check
+cargo test --locked --offline -p infra-finops-json --bin infra-mac -- \
+  --skip native_library_and_integration_recipe_matches_the_receipt
+```
+
+This check does not use the operator's enrollment/history or run the FinOps
+payload. It does not confirm Apple Seatbelt behavior or any actual job result.
 
 ## Historical evidence on 2026-12-20 ICT (original six-test recipe)
 

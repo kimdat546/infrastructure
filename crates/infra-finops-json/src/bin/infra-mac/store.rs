@@ -1,4 +1,4 @@
-use super::{Error, Result, evidence, process, sandbox, source};
+use super::{Error, Result, evidence, process, recipe, sandbox, source};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -58,7 +58,7 @@ const REQUESTS: &str = "m3-mac-requests";
 const LEDGER: &str = "m3-mac-ledger";
 const MAX_REQUESTS: usize = 64;
 const MAX_LEDGER: usize = 8192;
-const LIMIT: Duration = Duration::from_secs(60);
+const LIMIT: Duration = Duration::from_secs(recipe::WALL_SECS as u64);
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +69,11 @@ struct Intent {
     dev: u64,
     inode: u64,
     started_unix: u64,
+    // Omission preserves every byte of the old checksums / chain links.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    binding: Option<recipe::Binding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    observed_main: Option<String>,
 }
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
@@ -80,11 +85,21 @@ enum Stage {
 
 #[derive(Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
+struct Proof {
+    binding: recipe::Binding,
+    intent_sha256: String,
+    tests: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 struct Receipt {
     id: String,
     stage: Stage,
     elapsed_ms: u64,
     error: Option<Error>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    proof: Option<Proof>,
 }
 
 fn encode(value: &impl Serialize) -> Result<Vec<u8>> {
@@ -175,6 +190,23 @@ fn directory(path: &Path) -> Result<fs::Metadata> {
     Ok(m)
 }
 
+impl Intent {
+    fn manifest(&self) -> Result<Option<Value>> {
+        self.binding
+            .as_ref()
+            .map(|_| recipe::manifest())
+            .transpose()
+    }
+
+    fn binding_state(&self) -> &'static str {
+        if self.binding.is_some() {
+            "project_recipe_v1"
+        } else {
+            "historical_unbound"
+        }
+    }
+}
+
 struct Entry {
     dir: PathBuf,
     intent: Intent,
@@ -185,12 +217,33 @@ struct Entry {
 
 impl Entry {
     fn legacy(local: &Path) -> Result<Self> {
-        Self::load(local.join(DIR), &local.join(INDEX), &[source::LEGACY])
+        Self::load(
+            local.join(DIR),
+            &local.join(INDEX),
+            &[source::LEGACY],
+            false,
+        )
     }
 
-    fn load(dir: PathBuf, index: &Path, versions: &[source::Version]) -> Result<Self> {
+    fn load(dir: PathBuf, index: &Path, versions: &[source::Version], bound: bool) -> Result<Self> {
         let meta = directory(&dir)?;
         let intent: Intent = read(index)?;
+        if bound != intent.binding.is_some()
+            || bound != intent.observed_main.is_some()
+            || intent
+                .observed_main
+                .as_ref()
+                .is_some_and(|s| !source::commit_oid(s.as_bytes()))
+        {
+            return Err(Error::Identity);
+        }
+        if let Some(binding) = &intent.binding
+            && (binding != &recipe::approved()
+                || intent.source != source::CURRENT.source
+                || intent.toolchain != source::CURRENT.toolchain)
+        {
+            return Err(Error::Identity);
+        }
         if meta.dev() != intent.dev
             || meta.ino() != intent.inode
             || !versions
@@ -220,7 +273,7 @@ impl Entry {
         let path = dir.join("receipt");
         let receipt = if exists(&path)? {
             let rec: Receipt = read(&path)?;
-            report(&intent, &rec)?;
+            checked_result(&intent, &rec)?;
             if rec.error == Some(Error::Cancelled) && !requested {
                 return Err(Error::Evidence);
             }
@@ -260,7 +313,10 @@ impl Entry {
             "active"
         };
         Ok(
-            json!({"state":state,"id":self.intent.id,"source":self.intent.source,"started_unix":self.intent.started_unix}),
+            json!({"state":state,"id":self.intent.id,"source":self.intent.source,"started_unix":self.intent.started_unix,
+            "binding":self.intent.binding,"binding_state":self.intent.binding_state(),
+            "manifest":self.intent.manifest()?,"proof":null,"observed_main":self.intent.observed_main,
+            "toolchain":self.intent.toolchain}),
         )
     }
 }
@@ -314,12 +370,20 @@ impl History {
         }
         history.tail = anchor(&meta);
         for line in text.split_terminator('\n') {
-            let (id, hash) = line.split_once(' ').ok_or(Error::Evidence)?;
+            let tagged = line.strip_prefix("v2 ");
+            if tagged.is_none() && history.latest().intent.binding.is_some() {
+                // An old format is a historical prefix, never a downgrade.
+                return Err(Error::Evidence);
+            }
+            let (id, hash) = tagged
+                .unwrap_or(line)
+                .split_once(' ')
+                .ok_or(Error::Evidence)?;
             if !valid_id(id) || history.find(id).is_some() || history.count() >= MAX_REQUESTS {
                 return Err(Error::Identity);
             }
             let dir = root.join(id);
-            let entry = Entry::load(dir.clone(), &dir.join("intent"), versions)?;
+            let entry = Entry::load(dir.clone(), &dir.join("intent"), versions, tagged.is_some())?;
             let prior = history.latest();
             if !prior.settled()
                 || entry.intent.id != id
@@ -367,8 +431,13 @@ impl History {
         Ok(())
     }
 
-    pub fn reserve(mut self, id: &str) -> Result<Reservation> {
+    pub fn reserve(mut self, id: &str, verified: source::Verified) -> Result<Reservation> {
         self.available(Some(id))?;
+        // Refuse drift before creating any directory, intent or ledger line.
+        recipe::manifest()?;
+        if !source::commit_oid(verified.observed_main.as_bytes()) {
+            return Err(Error::Source);
+        }
         let root = self.local.join(REQUESTS);
         let ledger = self.local.join(LEDGER);
         if self.count() == 0 {
@@ -382,6 +451,8 @@ impl History {
         let m = directory(&dir)?;
         let intent = Intent {
             id: id.into(),
+            binding: Some(recipe::approved()),
+            observed_main: Some(verified.observed_main),
             dev: m.dev(),
             inode: m.ino(),
             source: source::CURRENT.source.into(),
@@ -394,7 +465,7 @@ impl History {
         let file = create(&dir.join("intent"), &encode(&intent)?)?;
         file.try_lock().map_err(|_| Error::Busy)?;
         let digest = link(&self.tail, self.latest(), &intent)?;
-        let line = format!("{id} {digest}\n");
+        let line = format!("v2 {id} {digest}\n");
         if self.count() == 0 {
             create(&ledger, line.as_bytes())?;
         } else {
@@ -408,6 +479,7 @@ impl History {
             dir,
             intent,
             _lock: file,
+            files: verified.files,
         })
     }
 }
@@ -443,6 +515,7 @@ pub struct Reservation {
     dir: PathBuf,
     intent: Intent,
     _lock: File,
+    files: Vec<Vec<u8>>,
 }
 
 impl Drop for Reservation {
@@ -452,26 +525,25 @@ impl Drop for Reservation {
 }
 
 impl Reservation {
-    pub fn run(self, files: &[Vec<u8>], tools: &Path) -> Result<Value> {
+    pub fn run(self, tools: &Path) -> Result<Value> {
         let started = Instant::now();
         let mut stage = Stage::Staging;
-        let result = self.execute(files, tools, &mut stage, started + LIMIT);
+        let result = self.execute(tools, &mut stage, started + LIMIT);
         self.finish(stage, started, result)
     }
 
     fn execute(
         &self,
-        files: &[Vec<u8>],
         tools: &Path,
         stage: &mut Stage,
         until: Instant,
-    ) -> Result<()> {
+    ) -> Result<evidence::Verified> {
         let dir = &self.dir;
         let cancelled = || exists(&dir.join("cancel")).unwrap_or(true);
         let src = dir.join("src");
         private_dir(&src)?;
         private_dir(&dir.join("work"))?;
-        if files.len() != source::FILES.len() {
+        if self.files.len() != source::FILES.len() {
             return Err(Error::Source);
         }
         for path in [
@@ -484,15 +556,15 @@ impl Reservation {
         ] {
             private_dir(&src.join(path))?;
         }
-        for ((name, _), data) in source::FILES.iter().zip(files) {
+        for ((name, _), data) in source::FILES.iter().zip(&self.files) {
             create(&src.join(name), data)?;
         }
         *stage = Stage::Compiler;
-        for step in [sandbox::BuildStep::Library, sandbox::BuildStep::Integration] {
+        for step in sandbox::BUILD_STEPS {
             process::run(
                 &mut sandbox::compiler(dir, tools, step)?,
                 until,
-                8192,
+                recipe::STDOUT_BYTES,
                 cancelled,
             )?;
             let product = fs::symlink_metadata(dir.join("work").join(step.product()))?;
@@ -500,17 +572,27 @@ impl Reservation {
                 || product.nlink() != 1
                 || product.uid() != process::uid()
                 || product.mode() & 0o022 != 0
-                || !(1..=32 * 1024 * 1024).contains(&product.len())
+                || !(1..=u64::from(recipe::FILE_BYTES)).contains(&product.len())
             {
                 return Err(Error::Evidence);
             }
         }
         *stage = Stage::Tests;
-        let output = process::run(&mut sandbox::tests(dir, tools)?, until, 8192, cancelled)?;
+        let output = process::run(
+            &mut sandbox::tests(dir, tools)?,
+            until,
+            recipe::STDOUT_BYTES,
+            cancelled,
+        )?;
         evidence::verify(&output)
     }
 
-    fn finish(self, stage: Stage, started: Instant, result: Result<()>) -> Result<Value> {
+    fn finish(
+        self,
+        stage: Stage,
+        started: Instant,
+        result: Result<evidence::Verified>,
+    ) -> Result<Value> {
         // Re-open the whole chain under the admission lock. A successful
         // child alone cannot authorize a receipt after loss of ownership.
         let history = History::open(&self.local, false)?;
@@ -519,14 +601,26 @@ impl Reservation {
             return Err(Error::Unconfirmed);
         }
         let elapsed = started.elapsed();
+        let (error, tests) = match result {
+            Ok(proof) if elapsed < LIMIT => (None, proof.names()),
+            Ok(_) => (Some(Error::TimedOut), Vec::new()),
+            Err(e) => (Some(e), Vec::new()),
+        };
         let receipt = Receipt {
             id: self.intent.id.clone(),
             stage,
             elapsed_ms: elapsed.as_millis() as u64,
-            error: result
-                .err()
-                .or_else(|| (elapsed >= LIMIT).then_some(Error::TimedOut)),
+            error,
+            proof: Some(Proof {
+                binding: self.intent.binding.clone().ok_or(Error::Identity)?,
+                intent_sha256: recipe::digest(&encode(&self.intent)?),
+                tests,
+            }),
         };
+        if receipt.error == Some(Error::Cancelled) && !current.requested {
+            return Err(Error::Evidence);
+        }
+        checked_result(&current.intent, &receipt)?;
         let path = self.dir.join("receipt");
         create(&path, &encode(&receipt)?)?;
         let persisted: Receipt = read(&path)?;
@@ -537,7 +631,7 @@ impl Reservation {
     }
 }
 
-fn report(intent: &Intent, rec: &Receipt) -> Result<Value> {
+fn checked_result(intent: &Intent, rec: &Receipt) -> Result<(&'static str, usize)> {
     if intent.id != rec.id {
         return Err(Error::Identity);
     }
@@ -551,17 +645,39 @@ fn report(intent: &Intent, rec: &Receipt) -> Result<Value> {
         }
         None => return Err(Error::Evidence),
     };
-    let verified = if state != "passed" {
+    match (&intent.binding, &rec.proof) {
+        (Some(binding), Some(proof)) => {
+            if &proof.binding != binding
+                || proof.intent_sha256 != recipe::digest(&encode(intent)?)
+                || (state == "passed" && proof.tests.iter().map(String::as_str).ne(evidence::NAMES))
+                || (state != "passed" && !proof.tests.is_empty())
+            {
+                return Err(Error::Evidence);
+            }
+        }
+        (None, None) => {}
+        _ => return Err(Error::Evidence),
+    }
+    let verified = if let Some(proof) = &rec.proof {
+        proof.tests.len()
+    } else if state != "passed" {
         0
     } else if intent.source == source::PARITY_SOURCE {
-        evidence::COUNT
+        2 // #39 parity receipts predate project binding. Never infer from a newer recipe.
     } else {
         6 // #36–38 stored receipts for the original unit-test recipe.
     };
+    Ok((state, verified))
+}
+
+fn report(intent: &Intent, rec: &Receipt) -> Result<Value> {
+    let (state, verified) = checked_result(intent, rec)?;
     Ok(
         json!({"state":state,"id":intent.id,"source":intent.source,"stage":rec.stage,
         "started_unix":intent.started_unix,"elapsed_ms":rec.elapsed_ms,"error":rec.error,
-        "tests_verified":verified,"incremental_provider_usd":0}),
+        "tests_verified":verified,"incremental_provider_usd":0,"toolchain":intent.toolchain,
+        "binding":intent.binding,"binding_state":intent.binding_state(),
+        "manifest":intent.manifest()?,"proof":rec.proof,"observed_main":intent.observed_main}),
     )
 }
 
