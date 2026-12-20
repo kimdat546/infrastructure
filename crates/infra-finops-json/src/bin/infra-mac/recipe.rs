@@ -48,7 +48,10 @@ fn command(cmd: Command) -> Result<Value> {
         .get_args()
         .map(|a| a.to_str().ok_or(Error::Identity))
         .collect::<Result<Vec<_>>>()?;
-    let profile_at = args.iter().position(|a| *a == "-p").ok_or(Error::Identity)?;
+    let profile_at = args
+        .iter()
+        .position(|a| *a == "-p")
+        .ok_or(Error::Identity)?;
     let (params, rest) = args.split_at(profile_at);
     let ["-p", profile, argv @ ..] = rest else {
         return Err(Error::Identity);

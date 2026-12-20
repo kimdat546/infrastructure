@@ -225,12 +225,7 @@ impl Entry {
         )
     }
 
-    fn load(
-        dir: PathBuf,
-        index: &Path,
-        versions: &[source::Version],
-        bound: bool,
-    ) -> Result<Self> {
+    fn load(dir: PathBuf, index: &Path, versions: &[source::Version], bound: bool) -> Result<Self> {
         let meta = directory(&dir)?;
         let intent: Intent = read(index)?;
         if bound != intent.binding.is_some()

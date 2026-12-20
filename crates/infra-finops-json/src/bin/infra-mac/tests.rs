@@ -180,7 +180,9 @@ fn named_history_preserves_legacy_and_refuses_replay_after_reopen() {
         assert!(matches!(reserve(&tmp, id), Err(Error::Reserved)));
     }
     assert!(matches!(reserve(&tmp, C), Err(Error::Busy)));
-    let last = second.finish(Stage::Tests, Instant::now(), passed()).unwrap();
+    let last = second
+        .finish(Stage::Tests, Instant::now(), passed())
+        .unwrap();
     assert_eq!(latest(&tmp).unwrap(), last);
     assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
     assert_eq!(status(&tmp, Some("legacy"), false).unwrap(), old);
@@ -302,7 +304,7 @@ fn child_holding_live_intent() {
         started,
         result.and_then(|bytes| evidence::verify(&bytes)),
     )
-        .unwrap();
+    .unwrap();
 }
 
 #[test]
