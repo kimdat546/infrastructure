@@ -29,6 +29,8 @@ fn seed(tmp: &Path) {
         dev: m.dev(),
         inode: m.ino(),
         started_unix: 1,
+        binding: None,
+        observed_main: None,
     };
     create(&tmp.join(INDEX), &encode(&intent).unwrap()).unwrap();
     let receipt = Receipt {
@@ -36,12 +38,30 @@ fn seed(tmp: &Path) {
         stage: Stage::Tests,
         elapsed_ms: 661,
         error: None,
+        proof: None,
     };
     create(&dir.join("receipt"), &encode(&receipt).unwrap()).unwrap();
 }
 
+fn passed() -> Result<evidence::Verified> {
+    let transcript = concat!(
+        "running 2 tests\n",
+        "test nine_metrics_and_subscription_currency ... ok\n",
+        "test reference_projections ... ok\n\n",
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; ",
+        "0 filtered out; finished in 0.01s\n"
+    );
+    evidence::verify(transcript.as_bytes())
+}
+
 fn reserve(local: &Path, id: &str) -> Result<Reservation> {
-    History::open(local, true)?.reserve(id)
+    History::open(local, true)?.reserve(
+        id,
+        source::Verified {
+            observed_main: source::CURRENT.source.into(),
+            files: Vec::new(), // Store fixture only; never stage or launch a payload.
+        },
+    )
 }
 fn latest(local: &Path) -> Result<Value> {
     status(local, None, false)
@@ -73,12 +93,15 @@ fn seed_request(tmp: &Path, version: source::Version) {
         dev: meta.dev(),
         inode: meta.ino(),
         started_unix: 2,
+        binding: None,
+        observed_main: None,
     };
     let receipt = Receipt {
         id: A.into(),
         stage: Stage::Tests,
         elapsed_ms: 451,
         error: None,
+        proof: None,
     };
     let previous = anchor(&directory(&root).unwrap());
     let hash = link(&previous, &Entry::legacy(tmp).unwrap(), &intent).unwrap();
@@ -104,7 +127,7 @@ fn a_pin_change_keeps_previous_receipts_and_replay_protection() {
     let next = reserve(&tmp, B).unwrap();
     assert_eq!(next.intent.source, source::CURRENT.source);
     assert_eq!(next.intent.toolchain, source::CURRENT.toolchain);
-    let current = next.finish(Stage::Tests, Instant::now(), Ok(())).unwrap();
+    let current = next.finish(Stage::Tests, Instant::now(), passed()).unwrap();
     assert_eq!(current["tests_verified"], 2);
     assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
     assert!(matches!(reserve(&tmp, A), Err(Error::Reserved)));
@@ -146,7 +169,7 @@ fn named_history_preserves_legacy_and_refuses_replay_after_reopen() {
     assert!(matches!(reserve(&tmp, OLD), Err(Error::Reserved)));
     let first = reserve(&tmp, A)
         .unwrap()
-        .finish(Stage::Tests, Instant::now(), Ok(()))
+        .finish(Stage::Tests, Instant::now(), passed())
         .unwrap();
     let second = reserve(&tmp, B).unwrap();
     assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
@@ -157,7 +180,7 @@ fn named_history_preserves_legacy_and_refuses_replay_after_reopen() {
         assert!(matches!(reserve(&tmp, id), Err(Error::Reserved)));
     }
     assert!(matches!(reserve(&tmp, C), Err(Error::Busy)));
-    let last = second.finish(Stage::Tests, Instant::now(), Ok(())).unwrap();
+    let last = second.finish(Stage::Tests, Instant::now(), passed()).unwrap();
     assert_eq!(latest(&tmp).unwrap(), last);
     assert_eq!(status(&tmp, Some(A), false).unwrap(), first);
     assert_eq!(status(&tmp, Some("legacy"), false).unwrap(), old);
@@ -205,12 +228,12 @@ fn missing_replaced_or_truncated_history_blocks_reuse() {
         let ledger = tmp.join(LEDGER);
         reserve(&tmp, A)
             .unwrap()
-            .finish(Stage::Tests, Instant::now(), Ok(()))
+            .finish(Stage::Tests, Instant::now(), passed())
             .unwrap();
         let prefix = fs::read(&ledger).unwrap();
         reserve(&tmp, B)
             .unwrap()
-            .finish(Stage::Tests, Instant::now(), Ok(()))
+            .finish(Stage::Tests, Instant::now(), passed())
             .unwrap();
         let retained = tmp.join("retained");
         match mode {
@@ -274,7 +297,11 @@ fn child_holding_live_intent() {
             false
         },
     );
-    r.finish(Stage::Compiler, started, result.map(|_| ()))
+    r.finish(
+        Stage::Compiler,
+        started,
+        result.and_then(|bytes| evidence::verify(&bytes)),
+    )
         .unwrap();
 }
 
@@ -372,7 +399,7 @@ fn rejects_symlink_and_damaged_receipt() {
 #[test]
 fn success_or_failure_is_durable_and_blocks_another_run() {
     for (result, state) in [
-        (Ok(()), "passed"),
+        (passed(), "passed"),
         (Err(Error::Failed), "failed"),
         (Err(Error::Unconfirmed), "interrupted"),
     ] {
@@ -439,7 +466,11 @@ fn timeout_and_cancel_target_only_the_owned_process_group() {
             })
         );
         let report = r
-            .finish(Stage::Compiler, started, result.map(|_| ()))
+            .finish(
+                Stage::Compiler,
+                started,
+                result.and_then(|bytes| evidence::verify(&bytes)),
+            )
             .unwrap();
         assert_eq!(latest(&tmp).unwrap(), report);
         assert_eq!(
@@ -483,10 +514,186 @@ fn lost_ledger_during_execution_cannot_publish_success() {
     fs::rename(tmp.join(LEDGER), tmp.join("retained")).unwrap();
     assert!(
         current
-            .finish(Stage::Tests, Instant::now(), Ok(()))
+            .finish(Stage::Tests, Instant::now(), passed())
             .is_err()
     );
     assert!(!tmp.join(REQUESTS).join(A).join("receipt").exists());
     assert!(reserve(&tmp, B).is_err());
     assert_eq!(status(&tmp, Some("legacy"), false).unwrap()["id"], OLD);
+}
+
+#[test]
+fn same_source_old_receipt_is_history_only_and_cannot_claim_new_binding() {
+    let tmp = scratch();
+    seed_request(&tmp, source::CURRENT); // #39 used exactly this source/toolchain.
+    let dir = tmp.join(REQUESTS).join(A);
+    let ledger = tmp.join(LEDGER);
+    let original = [
+        fs::read(dir.join("intent")).unwrap(),
+        fs::read(dir.join("receipt")).unwrap(),
+        fs::read(&ledger).unwrap(),
+    ];
+    // Wire sentinels independent of the current writer. Test the original
+    // field order too: a hidden migration changes the legacy hash chain.
+    assert_eq!(
+        original[1].split(|b| *b == b'\n').next().unwrap(),
+        format!(r#"{{"id":"{A}","stage":"tests","elapsed_ms":451,"error":null}}"#).as_bytes()
+    );
+    let old = status(&tmp, Some(A), false).unwrap();
+    assert_eq!(old["tests_verified"], 2);
+    assert_eq!(old["binding_state"], "historical_unbound");
+    assert!(old["binding"].is_null() && old["proof"].is_null() && old["manifest"].is_null());
+
+    let check = super::super::check_report(
+        &source::Verified {
+            observed_main: source::CURRENT.source.into(),
+            files: vec![Vec::new(); source::FILES.len()],
+        },
+        1,
+    )
+    .unwrap();
+    let r = reserve(&tmp, B).unwrap();
+    let active = latest(&tmp).unwrap();
+    assert_eq!(active["state"], "active");
+    assert_eq!(active["binding"], check["binding"]);
+    assert_eq!(active["manifest"], check["manifest"]);
+    assert_eq!(check["binding"]["project"], "kimdat546/infrastructure");
+    assert_eq!(check["binding"]["recipe"], "infra-core-finops-parity");
+    assert_eq!(check["binding"]["version"], 1);
+    assert_eq!(check["binding"]["slot"], "mac-foreground-1");
+    assert_eq!(active["proof"], Value::Null);
+    assert!(matches!(reserve(&tmp, C), Err(Error::Busy)));
+    let intent_hash = recipe::digest(&fs::read(r.dir.join("intent")).unwrap());
+    let new = r.finish(Stage::Tests, Instant::now(), passed()).unwrap();
+    assert_eq!(new, status(&tmp, Some(B), false).unwrap());
+    assert_eq!(new["binding_state"], "project_recipe_v1");
+    assert_eq!(new["proof"]["binding"], check["binding"]);
+    assert_eq!(new["observed_main"], check["observed_main"]);
+    assert_eq!(new["proof"]["intent_sha256"], intent_hash);
+    assert_eq!(new["proof"]["tests"], check["manifest"]["expected_tests"]);
+    assert_eq!(new["manifest"]["inputs"].as_array().unwrap().len(), 6);
+    assert_eq!(new["manifest"]["stages"].as_array().unwrap().len(), 3);
+    assert_eq!(old["tests_verified"], new["tests_verified"]);
+    assert_eq!(status(&tmp, Some(A), false).unwrap(), old);
+    assert!(matches!(reserve(&tmp, A), Err(Error::Reserved)));
+    assert!(matches!(reserve(&tmp, B), Err(Error::Reserved)));
+    assert_eq!(fs::read(dir.join("intent")).unwrap(), original[0]);
+    assert_eq!(fs::read(dir.join("receipt")).unwrap(), original[1]);
+    assert!(fs::read(ledger).unwrap().starts_with(&original[2]));
+}
+
+#[test]
+fn well_checksummed_mixed_records_never_free_the_slot_or_verify_a_result() {
+    for fault in [
+        "other_project",
+        "other_recipe",
+        "other_version",
+        "other_slot",
+        "other_manifest",
+        "other_source",
+        "other_toolchain",
+        "missing_observed_main",
+        "malformed_observed_main",
+        "other_receipt_recipe",
+        "other_intent_hash",
+        "other_id",
+        "no_binding",
+        "unmarked_line",
+        "old_receipt",
+        "missing_case",
+        "duplicate_case",
+        "failed_with_passes",
+        "bad_stage",
+        "late_pass",
+    ] {
+        let tmp = scratch();
+        let root = tmp.join(REQUESTS);
+        let dir = root.join(A);
+        let ledger = tmp.join(LEDGER);
+        reserve(&tmp, A)
+            .unwrap()
+            .finish(Stage::Tests, Instant::now(), passed())
+            .unwrap();
+        let mut i: Intent = read(&dir.join("intent")).unwrap();
+        let mut r: Receipt = read(&dir.join("receipt")).unwrap();
+        let binding = i.binding.as_mut().unwrap();
+        let proof = r.proof.as_mut().unwrap();
+        match fault {
+            "other_project" => binding.project = "other/infrastructure".into(),
+            "other_recipe" => binding.recipe = "other-recipe".into(),
+            "other_version" => binding.version += 1,
+            "other_slot" => binding.slot = "mac-foreground-2".into(),
+            "other_manifest" => binding.sha256 = "0".repeat(64),
+            "other_source" => i.source = V37.source.into(),
+            "other_toolchain" => i.toolchain = FUTURE.toolchain.into(),
+            "missing_observed_main" => i.observed_main = None,
+            "malformed_observed_main" => i.observed_main = Some("not-a-commit".into()),
+            "other_receipt_recipe" => proof.binding.version += 1,
+            "other_intent_hash" => proof.intent_sha256 = "a".repeat(64),
+            "other_id" => r.id = B.into(),
+            "no_binding" => i.binding = None,
+            "unmarked_line" => {}
+            "old_receipt" => r.proof = None,
+            "missing_case" => proof.tests.clear(),
+            "duplicate_case" => proof.tests[1] = proof.tests[0].clone(),
+            "failed_with_passes" => r.error = Some(Error::Failed),
+            "bad_stage" => r.stage = Stage::Compiler,
+            "late_pass" => r.elapsed_ms = LIMIT.as_millis() as u64,
+            _ => unreachable!(),
+        }
+        if matches!(
+            fault,
+            "other_project" | "other_recipe" | "other_version" | "other_slot" | "other_manifest"
+        ) {
+            // Even an internally consistent pair cannot expand the compiled allowlist.
+            let proof = r.proof.as_mut().unwrap();
+            proof.binding = i.binding.clone().unwrap();
+            proof.intent_sha256 = recipe::digest(&encode(&i).unwrap());
+        }
+        // Recompute ordinary checksums and the ledger link; checksum failures
+        // alone would not demonstrate project/recipe/evidence validation.
+        let tail = anchor(&directory(&root).unwrap());
+        let hash = link(&tail, &Entry::legacy(&tmp).unwrap(), &i).unwrap();
+        let tag = if fault == "unmarked_line" { "" } else { "v2 " };
+        fs::write(&ledger, format!("{tag}{A} {hash}\n")).unwrap();
+        fs::write(dir.join("intent"), encode(&i).unwrap()).unwrap();
+        fs::write(dir.join("receipt"), encode(&r).unwrap()).unwrap();
+        assert!(status(&tmp, Some(A), false).is_err(), "{fault}");
+        assert!(reserve(&tmp, B).is_err(), "{fault}");
+        assert!(!root.join(B).exists());
+        assert_eq!(status(&tmp, Some("legacy"), false).unwrap()["id"], OLD);
+    }
+}
+
+#[test]
+fn a_consistent_old_wire_record_after_a_bound_slot_is_not_a_valid_prefix() {
+    let tmp = scratch();
+    reserve(&tmp, A)
+        .unwrap()
+        .finish(Stage::Tests, Instant::now(), passed())
+        .unwrap();
+    let r = reserve(&tmp, B).unwrap();
+    let root = tmp.join(REQUESTS);
+    let path = root.join(B).join("intent");
+    let ledger = tmp.join(LEDGER);
+    let old_ledger = fs::read_to_string(&ledger).unwrap();
+    let (first, _) = old_ledger.split_once('\n').unwrap();
+    let (_, tail) = first.rsplit_once(' ').unwrap();
+    drop(r);
+    let mut i: Intent = read(&path).unwrap();
+    i.binding = None;
+    i.observed_main = None;
+    let dir = root.join(A);
+    let prior = Entry::load(
+        dir.clone(),
+        &dir.join("intent"),
+        source::REQUEST_VERSIONS,
+        true,
+    )
+    .unwrap();
+    let hash = link(tail, &prior, &i).unwrap();
+    fs::write(path, encode(&i).unwrap()).unwrap();
+    fs::write(ledger, format!("{first}\n{B} {hash}\n")).unwrap();
+    assert!(latest(&tmp).is_err());
+    assert!(reserve(&tmp, C).is_err());
 }

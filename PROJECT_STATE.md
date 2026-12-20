@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-24:** The Mac CLI now distinguishes project-bound receipts from historical unbound results, including old parity passes on the same pin. This is an offline code change, not evidence that a new job ran.
+
 **INFRA-22:** The [one-project CLI assessment](runbooks/SHARED_PLATFORM.md#infra-22-one-project-assessment-offline) is implemented for synthetic replay and unattested-input diagnostics. No verified real-source binding, execution or deployment.
 
 **INFRA-21 baseline:** #38 at `1f8d2a31` is the source reviewed for the shared-platform plan. The [capability table](runbooks/SHARED_PLATFORM.md) distinguishes observed components from proposed project interfaces. This source review made no live verification.

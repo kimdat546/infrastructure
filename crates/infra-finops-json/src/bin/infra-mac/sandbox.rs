@@ -181,6 +181,8 @@ pub enum BuildStep {
     Integration,
 }
 
+pub const BUILD_STEPS: [BuildStep; 2] = [BuildStep::Library, BuildStep::Integration];
+
 impl BuildStep {
     pub fn product(self) -> &'static str {
         match self {

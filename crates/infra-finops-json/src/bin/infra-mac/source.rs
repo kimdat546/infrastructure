@@ -67,6 +67,10 @@ fn verify(data: &[u8], expected: &str) -> Result<()> {
     Ok(())
 }
 
+pub fn commit_oid(bytes: &[u8]) -> bool {
+    bytes.len() == 40 && bytes.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 #[derive(Debug)]
 pub struct Verified {
     pub observed_main: String,
@@ -97,7 +101,7 @@ fn from_git(git: impl Fn(&[&str]) -> Result<Vec<u8>>) -> Result<Verified> {
     let tip = || {
         let raw = git(&["show-ref", "--verify", "--hash", "refs/remotes/origin/main"])?;
         let oid = raw.strip_suffix(b"\n").ok_or(Error::Source)?;
-        if oid.len() != 40 || !oid.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
+        if !commit_oid(oid) {
             return Err(Error::Source);
         }
         String::from_utf8(oid.to_vec()).map_err(|_| Error::Source)
