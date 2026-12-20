@@ -82,6 +82,27 @@ fn prepare(cmd: &mut Command) -> Result<()> {
     Ok(())
 }
 
+// A direct child exit alone cannot prove that its linker exited too.
+// Query only the group we just waited for. Never send another signal.
+fn confirm_empty(child: &Child) -> Result<()> {
+    let group = i32::try_from(child.id()).map_err(|_| Error::Unconfirmed)?;
+    if group <= 1 {
+        return Err(Error::Unconfirmed);
+    }
+    for _ in 0..20 {
+        // SAFETY: signal zero only probes group existence.
+        if unsafe { libc::kill(-group, 0) } == -1 {
+            return if io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH) {
+                Ok(())
+            } else {
+                Err(Error::Unconfirmed)
+            };
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    Err(Error::Unconfirmed)
+}
+
 fn stop(child: &mut Child) -> Result<()> {
     let pid = i32::try_from(child.id()).map_err(|_| Error::Unconfirmed)?;
     // SAFETY: the leader was spawned with process_group(0) by this parent.
@@ -93,12 +114,12 @@ fn stop(child: &mut Child) -> Result<()> {
         // A short-lived producer may already have closed its group while
         // oversized output remains in the pipe. Require a confirmed exit.
         return match child.try_wait() {
-            Ok(Some(_)) => Ok(()),
+            Ok(Some(_)) => confirm_empty(child),
             _ => Err(Error::Unconfirmed),
         };
     }
     child.wait().map_err(|_| Error::Unconfirmed)?;
-    Ok(())
+    confirm_empty(child)
 }
 
 pub fn run(
@@ -136,6 +157,7 @@ pub fn run(
         match out.read(&mut buf) {
             Ok(0) => match child.try_wait() {
                 Ok(Some(code)) => {
+                    confirm_empty(&child)?;
                     interrupted()?;
                     return if code.success() {
                         Ok(bytes)

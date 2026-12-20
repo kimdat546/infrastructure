@@ -1,5 +1,5 @@
 #![deny(unsafe_code)]
-//! A foreground, offline acceptance experiment for exactly one approved Mac build.
+//! Foreground, offline infra-core tests on an approved Mac snapshot.
 #[cfg(unix)]
 mod evidence;
 #[cfg(unix)]
@@ -31,6 +31,8 @@ enum Error {
     TimedOut,
     Cancelled,
     Reserved,
+    Busy,
+    Capacity,
     Evidence,
     Identity,
 }
@@ -57,23 +59,31 @@ fn execute(args: &[String]) -> Result<serde_json::Value> {
         .canonicalize()?;
     let local = store::local(&root)?;
     match args {
-        [cmd] if cmd == "check" || cmd == "run" => {
-            if cmd == "run" && store::reserved(&local)? {
-                return Err(Error::Reserved);
-            }
-            let toolchain = sandbox::verified_toolchain()?;
-            sandbox::check(&local, &toolchain)?;
-            let sources = source::verified(&root)?;
-            if cmd == "check" {
-                return Ok(
-                    json!({"isolation":"verified","source":source::MAIN,"files":sources.len(),
-                    "toolchain":sandbox::TOOLCHAIN,"incremental_provider_usd":0,"reserved":store::reserved(&local)?}),
-                );
-            }
-            store::run(&local, &sources, &toolchain)
+        [cmd] if cmd == "new-id" => Ok(json!({"id": store::new_id()?})),
+        [cmd] if cmd == "check" => {
+            let history = store::History::open(&local, false)?;
+            history.available(None)?;
+            let tools = sandbox::verified_toolchain()?;
+            sandbox::check(&local, &tools)?;
+            let files = source::verified(&root)?;
+            Ok(
+                json!({"isolation":"verified","source":source::MAIN,"files":files.len(),
+                "toolchain":sandbox::TOOLCHAIN,"incremental_provider_usd":0,
+                "requests":history.count(),"reserved":false}),
+            )
         }
-        [cmd] if cmd == "status" => store::status(&local, None),
-        [cmd, id] if cmd == "cancel" => store::status(&local, Some(id)),
+        [cmd, id] if cmd == "run" => {
+            let history = store::History::open(&local, true)?;
+            history.available(Some(id))?;
+            let tools = sandbox::verified_toolchain()?;
+            sandbox::check(&local, &tools)?;
+            let files = source::verified(&root)?;
+            history.reserve(id)?.run(&files, &tools)
+        }
+        [cmd] if cmd == "status" => store::status(&local, None, false),
+        [cmd, id] if cmd == "status" || cmd == "cancel" => {
+            store::status(&local, Some(id), cmd == "cancel")
+        }
         _ => Err(Error::Usage),
     }
 }
