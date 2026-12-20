@@ -7,7 +7,64 @@ The tool runs these steps in order. Pin the commit, build reproducibly, record t
 - Code: [`crates/infra-finops-json/src/release.rs`](../crates/infra-finops-json/src/release.rs) holds the decisions and the unit tests. [`release_native.rs`](../crates/infra-finops-json/src/release_native.rs) handles curl, git, the build and the evidence files.
 - Targets: [`deploy/release/targets.json`](../deploy/release/targets.json). The account is pinned by SHA-256 only. Bindings are listed by name and type only.
 - Build: [`scripts/release_build.sh`](../scripts/release_build.sh) `dashboard|telemetry`. It is offline and locked. SvelteKit `version.name` is pinned to the commit, so `assets.js` is byte-reproducible. Without the pin, Kit embeds `Date.now()`.
-- Evidence: JSON files under `.local/release/<target>/<unix>-<command>.json` (gitignored, mode 0600). Do not commit them. Copy only the facts that matter (version IDs, digests, outcome) into PROJECT_STATE.md or CHANGELOG.md.
+- Evidence: JSON files under `.local/release/<target>/<unix>-<command>-<slot>-<file-sha256>.json` (gitignored, mode 0600). Do not commit them. Copy only the facts that matter (version IDs, digests, outcome) into PROJECT_STATE.md or CHANGELOG.md.
+
+## INFRA-26: release scope and recovery journal (v2, offline change)
+
+Only `kimdat546/infrastructure` and the three **existing** Worker targets are in
+scope. The binary must match the checked-in target manifest. The plan binds the
+full source commit, stage, Worker, account fingerprint, target policy (including
+the precise probe rules), per-module digests and the verified previous platform
+version/deployment. It cannot know a candidate platform version before upload:
+the candidate in the plan is the artifact, not a fabricated version or the Git
+SHA. Apply rebuilds it, checks the upload, and records the provider's version
+and deployment identity at the transition. Verify and rollback require the
+same clean pinned checkout and target. JSON receipts carry the source/plan
+hash; restored bytes and candidate bytes are distinct.
+
+| Requested rollout | Required staging and health evidence |
+|---|---|
+| dashboard-staging | Uses its own scoped synthetic/no-data denial probes. Bootstrap is possible only under its existing manifest. No upstream staging or production Access inference. |
+| dashboard | Pass `--staging-evidence FILE` to **plan**, pointing to a local v2 successful, non-drill dashboard-staging **apply**. Same commit, build digests and account. Both plan and apply re-verify that staging version/deployment and the staging denial policy; apply uses the exact proof embedded in its plan. Production separately checks its current active version and its own Access denials before upload, then probes the deployed candidate. Staging does not replace the owner-read or CI/Access checklist below. |
+| telemetry | No telemetry staging target or approved staging equivalence is enrolled in this manifest. New production rollouts **hold**; dashboard staging cannot attest the receiver. No new Worker, exemption or permission is introduced. Old telemetry observations remain historical. |
+
+Use only the exact path printed by each successful command. Names are unique
+even within the same second; files are create-new 0600, flushed, never
+truncated. A partial write cannot validate against its filename. Old v1 files
+remain untouched and readable for history but are **not accepted** as authority
+to deploy, verify or restore. Do not upgrade or rehash one by hand. Start a
+fresh plan using current evidence; do not substitute a recorded prior version
+from another Worker or a source SHA.
+
+Both automatic and manual recovery compare the live **deployment ID and version
+at 100%** with the recorded candidate before writing. This detects a newer version,
+split traffic, and a separate rollout of the same version. The recovery target
+is the recorded previous platform version; its ID, number, bytes, bindings and
+runtime are rechecked before restoring. After the write, verify the returned
+deployment, module bytes and target-specific probes. Failure or an ambiguous
+publication is not success or proof nothing happened: keep the private record,
+stop and inspect; no automatic retry of an uncertain write.
+
+**Concurrency and trust limit:** one operator-controlled checkout, local
+filesystem and exclusive publisher per Worker. The OS lock serializes M5
+processes sharing that checkout. No provider atomic compare-and-swap is
+established: a different publisher could race **between** the final read
+and write. Do not use this lane if another machine, CI job or dashboard
+user can release concurrently. No ACL, provider or production acceptance was
+changed in this patch. Digests detect mismatch, not forgery by the local owner;
+the journal is not backup storage. Replacing the checkout, changing its code
+or writing its private journal is outside that trust boundary. The independent
+postchecks do not prove a signed-in owner session.
+
+Offline QA only (from the repo, cached toolchain/dependencies):
+```sh
+cargo fmt --all --check
+cargo test --locked --offline -p infra-finops-json release
+cargo clippy --locked --offline -p infra-finops-json --all-targets -- -D warnings
+```
+Tests use fake API/probes; the journal collision test creates only synthetic
+mode-private evidence under the repository's ignored `.local/`. No release CLI
+invocation, HTTP, credential, published version or live health is part of QA.
 
 ## Safety rules (enforced by code)
 
@@ -35,9 +92,9 @@ export INFRA_CF_ACCOUNT_ID=<32-hex account id>          # not committed; hash is
 git checkout <commit> && git status --short              # must be clean
 cargo build --locked -p infra-finops-json --bin infra
 ./target/debug/infra release plan  --target dashboard-staging --commit "$(git rev-parse HEAD)"
-./target/debug/infra release apply --plan .local/release/dashboard-staging/<ts>-plan.json
-./target/debug/infra release verify   --evidence .local/release/dashboard-staging/<ts>-apply.json
-./target/debug/infra release rollback --evidence .local/release/dashboard-staging/<ts>-apply.json
+./target/debug/infra release apply --plan .local/release/dashboard-staging/<printed-plan-file>
+./target/debug/infra release verify   --evidence .local/release/dashboard-staging/<printed-apply-file>
+./target/debug/infra release rollback --evidence .local/release/dashboard-staging/<printed-apply-file>
 ```
 
 Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before the upload. 3 = post-check failed and the rollback was verified. 4 = rollback failed, workers.dev did not close, or there was no rollback target. **Exit 4 needs a person now.**
@@ -87,4 +144,4 @@ The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps w
 
 - HTTP probes cannot tell which version answered. Propagation is covered by the settle wait (10–15 s) and the confirmation rounds. The API digest check is exact.
 - Stateful changes (D1 migrations) are out of scope. The tool releases code only and refuses binding changes. Migrations keep their own runbooks and need backup evidence.
-- One target at a time. Telemetry v2 requires deploying the receiver and the dashboard back-to-back: run two plans, then two applies.
+- One target at a time. The historical telemetry v2 sequence is not a staging waiver. Under v2 the telemetry rollout stays held until its own staging contract is reviewed.
