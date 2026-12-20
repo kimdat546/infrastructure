@@ -15,6 +15,8 @@ SELECT fleet.node, 1 AS window_version, t AS as_of, COUNT(s.observed) AS n,
        1 AS capacity_version,
        COUNT(DISTINCT CASE WHEN cpu_bp BETWEEN 0 AND 10000 AND memory_total > 0
            AND memory_available BETWEEN 0 AND memory_total THEN slot END) AS cpu_ram_slots,
+       COUNT(DISTINCT CASE WHEN root_total>0 AND root_available BETWEEN 0 AND root_total THEN slot END) AS disk_slots,
+       MAX(cpu_bp) AS cpu_peak_bp,
        AVG(CASE WHEN cpu_bp BETWEEN 0 AND 10000 THEN cpu_bp END)/100.0 cpu_avg, MAX(cpu_bp)/100.0 cpu_max,
        MAX(memory_total) mem_total_max_bytes, ROUND(MAX(memory_total)/1073741824.0,1) mem_gb,
        ROUND(MAX(1.0* (memory_total-memory_available)/memory_total)*100,1) mem_used_max,

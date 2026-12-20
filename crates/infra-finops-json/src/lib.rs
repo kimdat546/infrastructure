@@ -305,6 +305,7 @@ pub mod inventory;
 pub mod jobs;
 mod monthly_summary;
 pub mod placement;
+mod project_assessment;
 pub mod release;
 #[cfg(unix)]
 pub mod release_native;

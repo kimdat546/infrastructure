@@ -407,11 +407,13 @@ pub fn report_at(input: &Value, github_public: bool, reference: u64) -> Result<V
 }
 
 pub const USAGE: &str = "infra placement query [--as-of UNIX]    Print read-only single-day SQL\n\
-infra placement report --metrics FILE [--as-of UNIX] [--github-public]    Classify aggregates offline (no network)";
+infra placement report --metrics FILE [--as-of UNIX] [--github-public]    Classify aggregates offline (no network)\n\
+infra placement assess PROJECT WORKLOAD (--fixture|--stdin)    Review one bounded workload, never allocate";
 
 /// CLI entry: returns (report, exit code).
 pub fn cli(args: &[String]) -> (Value, u8) {
     match args.first().map(String::as_str) {
+        Some("assess") => crate::project_assessment::cli(&args[1..], now),
         Some("query") => {
             let t = match &args[1..] {
                 [] => now(),

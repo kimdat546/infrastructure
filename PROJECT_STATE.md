@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-22:** The [one-project CLI assessment](runbooks/SHARED_PLATFORM.md#infra-22-one-project-assessment-offline) is implemented for synthetic replay and unattested-input diagnostics. No verified real-source binding, execution or deployment.
+
 **INFRA-21 baseline:** #38 at `1f8d2a31` is the source reviewed for the shared-platform plan. The [capability table](runbooks/SHARED_PLATFORM.md) distinguishes observed components from proposed project interfaces. This source review made no live verification.
 
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
