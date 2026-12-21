@@ -1,3 +1,4 @@
+use super::delivery;
 use ring::{
     rand::{SecureRandom, SystemRandom},
     signature::{ED25519, Ed25519KeyPair, UnparsedPublicKey},
@@ -126,32 +127,23 @@ fn envelope(key: &Ed25519KeyPair, event: bool, value: &Value) -> String {
     let signature = hex(key.sign(format!("{domain}\n{body}").as_bytes()).as_ref());
     json!({"body":body,"signature":signature}).to_string()
 }
-fn post(key: &Ed25519KeyPair, event: bool, value: &Value) -> Option<()> {
+fn post(key: &Ed25519KeyPair, event: bool, value: &Value) -> Result<(), delivery::Failure> {
     let endpoint = if event { "audit" } else { "samples" };
-    let mut child = curl()
-        .args([
-            "--max-filesize",
-            "1024",
-            "--output",
-            "/dev/null",
-            "--write-out",
-            "%{http_code}",
-            "--header",
-            "Content-Type: application/json",
-            "--data-binary",
-            "@-",
-            &format!("{BASE}/{endpoint}"),
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .ok()?;
-    let sent = child
-        .stdin
-        .take()?
-        .write_all(envelope(key, event, value).as_bytes());
-    let out = child.wait_with_output().ok()?;
-    (sent.is_ok() && out.status.success() && out.stdout == b"204").then_some(())
+    let mut cmd = curl();
+    cmd.args([
+        "--max-filesize",
+        "1024",
+        "--output",
+        "/dev/null",
+        "--write-out",
+        "%{http_code}",
+        "--header",
+        "Content-Type: application/json",
+        "--data-binary",
+        "@-",
+        &format!("{BASE}/{endpoint}"),
+    ]);
+    delivery::send(&mut cmd, || envelope(key, event, value))
 }
 // Only fixed categories and OS status may reach the journal. Never log child output.
 #[derive(Debug, PartialEq)]
@@ -453,6 +445,22 @@ impl Pilot {
         self.event("unavailable", active, active, start)?;
         Ok(None)
     }
+    fn report_sample(
+        &mut self,
+        result: Result<(), delivery::Failure>,
+        start: Instant,
+        journal: impl Write,
+    ) -> io::Result<()> {
+        let age = now().saturating_sub(self.state["reported"].as_u64().unwrap_or(0));
+        let previous = self.state["delivered"].as_bool();
+        if let Some(code) = delivery::report(result, previous, age, journal) {
+            let n = self.num("active");
+            self.state["delivered"] = json!(result.is_ok());
+            self.state["reported"] = json!(now());
+            self.event(code, n, n, start)?;
+        }
+        Ok(())
+    }
     fn tick(&mut self, key: &Ed25519KeyPair) -> io::Result<()> {
         self.recover()?;
         if now() >= self.num("next") && !Path::new("/etc/infra-pilot/pause").exists() {
@@ -475,22 +483,13 @@ impl Pilot {
         }
         let start = Instant::now();
         if let Some(v) = self.healthy()? {
-            let n = self.num("active");
-            let ok = post(key, false, &v).is_some();
-            // Keep transitions and hourly heartbeats. A quiet machine leaves capacity to drain outages.
-            if self.state["delivered"] != ok
-                || now().saturating_sub(self.state["reported"].as_u64().unwrap_or(0)) >= 3600
-            {
-                self.state["delivered"] = json!(ok);
-                self.state["reported"] = json!(now());
-                self.event(if ok { "accepted" } else { "delivery" }, n, n, start)?;
-            }
+            self.report_sample(post(key, false, &v), start, io::stderr())?;
         }
         let q = self.state["outbox"].as_array_mut().unwrap();
         q.retain(|row| now().saturating_sub(row["observed"].as_u64().unwrap_or(0)) <= 604800);
         if let Some(mut row) = q.first().cloned() {
             row["sent"] = json!(now());
-            if post(key, true, &row).is_some() {
+            if post(key, true, &row).is_ok() {
                 q.remove(0);
             }
         }
@@ -582,6 +581,46 @@ echo "{\"schema\":1,\"node\":\"thinkpad-e480\",\"observed\":$(/bin/date +%s),\"c
             assert_eq!(self.p.num("active"), u64::from(n));
         }
     }
+    #[test]
+    fn sample_post_diagnostics_do_not_enter_state_or_legacy_audit_rows() {
+        let mut nonce = [0; 16];
+        SystemRandom::new().fill(&mut nonce).unwrap();
+        let local = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.local");
+        fs::create_dir_all(&local).unwrap();
+        let dir = local.join(format!("test-sample-report-{}", hex(&nonce)));
+        fs::create_dir(&dir).unwrap();
+        let mut p = Pilot::open(dir.clone(), dir.join("unused"), [0; 32]).unwrap();
+        let mut log = Vec::new();
+        let start = Instant::now();
+        p.report_sample(Err(delivery::Failure::Dns), start, &mut log)
+            .unwrap();
+        p.report_sample(Err(delivery::Failure::Tls), start, &mut log)
+            .unwrap();
+        p.report_sample(Ok(()), start, &mut log).unwrap();
+        assert_eq!(log, b"sample_post reason=dns\n");
+        let saved = fs::read(dir.join("state.json")).unwrap();
+        let state: Value = serde_json::from_slice(&saved).unwrap();
+        assert_eq!(state, p.state);
+        let rows = state["outbox"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        for (row, code) in rows.iter().zip(["delivery", "accepted"]) {
+            assert_eq!(row.as_object().unwrap().len(), 8);
+            assert_eq!(row["node"], NODE);
+            assert_eq!(row["action"], "sample");
+            assert_eq!(row["code"], code);
+            assert_eq!(row["version"], 0);
+            assert_eq!(row["target"], 0);
+            assert!(decode::<16>(row["trace"].as_str().unwrap()).is_some());
+            assert!(row["observed"].is_u64());
+            assert!(row["elapsed_ms"].is_u64());
+        }
+        assert_eq!(state.as_object().unwrap().len(), 8);
+        assert_eq!(state["delivered"].as_bool(), Some(true));
+        assert!(state["reported"].is_u64());
+        fs::remove_file(dir.join("state.json")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
     #[test]
     fn probe_accepts_schema_one_and_two_only_when_well_formed() {
         let t = now();

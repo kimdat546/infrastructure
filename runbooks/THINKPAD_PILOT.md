@@ -1,5 +1,42 @@
 # ThinkPad pilot
 
+## Sample POST diagnostics (INFRA-31)
+
+Source change only; no host was inspected or updated. With this updater, an
+operator already authorized to read the local journal can use:
+
+```sh
+journalctl -u infra-pilot.service -o cat --grep='^sample_post reason='
+```
+
+A line accompanies a reportable failed **sample** POST: the first result or a
+change to failure, then at most one per hourly failure summary while delivery
+stays failed. No line for success, local probe failure or queued **audit** POST.
+A change of failure category alone does not start a report. Missing lines
+do not prove successful delivery. The service may exit 0 after recording a
+delivery failure. These labels never enter the signed audit row or outbox.
+
+| Fixed reason | Evidence in this attempt |
+| --- | --- |
+| `process_start`, `stdin_write`, `process_wait`, `process_status` | Could not start curl, supply the complete stdin, collect its result, or obtain a numeric exit code. Wait is attempted even after a write failure; incomplete input takes precedence. |
+| `dns`, `connect`, `timeout`, `tls`, `transfer` | A recognized curl exit category. This takes precedence over any HTTP status already received. It does not identify the underlying network, peer or timing cause. |
+| `http_4xx`, `http_429`, `http_5xx` | Exact three-digit HTTP error status, grouped even with curl's `--fail` (exit 22). A 429 is separate; 409 does not prove a replay or a spacing violation. An inconsistent exit 0 with a 4xx/5xx is still a failure. |
+| `no_http_status`, `unexpected_reply`, `unknown` | Literal curl write-out `000` without a more specific exit; another unexpected or malformed status/exit pairing; or an unmapped exit. No raw child output or response is recorded. |
+
+Only a complete local write **and** a successful child exit **and** exactly
+`204` in the write-out count as accepted. A failure to confirm delivery does
+not prove the receiver made no write. Do not retry or backfill. The timer,
+the 60-second receiver guard, and the existing `sample/accepted` and
+`sample/delivery` audit events are unchanged. Labels are prospective, not an
+explanation for a historical service exit or a missing sample.
+
+**Offline QA:** `cargo test --locked --offline -p infra-native --bin infra-updater delivery::tests`
+runs std-only diagnostics tests inside the binary harness on Unix, including
+a fake child with private markers (no curl request). Linux additionally runs
+`sample_post_diagnostics_do_not_enter_state_or_legacy_audit_rows` with fake
+state via the unfiltered updater test command; Mac does not run the Linux
+pilot path. Do not invoke `infra-updater tick` to test this change.
+
 ## Proposed timer change (INFRA-23, offline only)
 
 Replace the single timer's activation-relative first tick and deactivation-relative

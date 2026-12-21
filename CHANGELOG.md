@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-31: distinguish ThinkPad sample POST failures locally without changing audit records, delivery cadence or transport policy.
+
 - INFRA-30: add a versioned, read-only local JSON projection of M6 aggregate evidence without exposing raw rows or selecting a machine.
 
 - INFRA-29: propose one fixed five-minute calendar per Mac/VPS sender, keep the receiver and M6 intact, and gate templates/real rolling SQL in offline Edge QA. No host changes.
