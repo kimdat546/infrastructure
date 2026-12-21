@@ -141,13 +141,111 @@ test('activation before/on/after a tick, restart, retained anchor, overrun and s
   // next due time can be in the past even with Persistent=no (systemd 257).
   assert.deepEqual(calendar(302, 3, () => 4, due => Math.max(due, 1190)),
     [1190, 1200, 1500]); // possible close pair, not one start per missed slot
-  assert.deepEqual(calendar(1180, 2), [1200, 1500]); // cold start after downtime, no stamp
+  assert.deepEqual(calendar(1180, 2), [1200, 1500]); // genuinely fresh anchor; blank LastTrigger alone is not proof
   // A pre-existing instance spans the first deadline. No start at 300 or on exit at 350.
   assert.deepEqual(calendar(299, 2, () => 4, due => due, 350), [600, 900]);
   // Long-running oneshot spans two ticks. Neither parallel starts nor replay on exit.
   assert.deepEqual(calendar(299, 3, i => i === 0 ? 630 : 1), [300, 1200, 1500]);
   assert.deepEqual(calendar(299, 3, () => 2, due => Math.max(1180, due)),
     [1180, 1200, 1500]); // time asleep: one pending expiry on resume
+});
+
+// Fictional UTC seconds on one synchronized boot. This is a runbook model,
+// not a systemd emulator, permission to arm, or a new sender-side gate.
+type Snapshot = {
+  now: number; sample: number | null; inactive: number | null;
+  trigger: number | 'unset' | null; timer: string; service: string; result: string;
+  sameBoot: boolean; clockStable: boolean; pending: boolean;
+  latestRun: {id: string; started: number} | null;
+  // Independent evidence linking a confirmed sample POST to its invocation.
+  accepted: {run: string; observed: number} | 'ambiguous' | null;
+};
+
+function calendarWindow(s: Snapshot) {
+  const {now, sample, inactive, trigger, latestRun, accepted} = s;
+  if (!s.sameBoot || !s.clockStable || s.pending || s.timer !== 'inactive' ||
+      s.service !== 'inactive' || s.result !== 'success' || sample === null ||
+      inactive === null || trigger === null) return false;
+  if (!latestRun || !latestRun.id.trim() || !accepted || accepted === 'ambiguous' ||
+      accepted.run !== latestRun.id || accepted.observed !== sample) return false;
+  if (![latestRun.started, sample, inactive, now].every(t => Number.isSafeInteger(t) && t > 0) ||
+      latestRun.started > sample || sample > inactive || inactive > now) return false;
+  if (trigger !== 'unset' && (!Number.isSafeInteger(trigger) ||
+      trigger <= 0 || trigger > sample)) return false;
+  return now - sample >= 60 && next(inactive) - now > 60;
+}
+
+test('calendar transition: anchor is the service exit, even for an unset timer trigger', () => {
+  const base: Snapshot = {now: 420, sample: 360, inactive: 370, trigger: 'unset',
+    timer: 'inactive', service: 'inactive', result: 'success',
+    sameBoot: true, clockStable: true, pending: false, latestRun: {id: 'run', started: 355},
+    accepted: {run: 'run', observed: 360}};
+  for (const trigger of ['unset', 355] as const) {
+    for (const [now, fits] of [[419, false], [420, true], [539, true], [540, false],
+      [599, false], [600, false], [620, false], [920, false]] as const) {
+      assert.equal(calendarWindow({...base, trigger, now}), fits, 'decision at ' + now);
+    }
+  }
+  // Exact grid exit: first eligible boundary is strictly AFTER exit.
+  assert.ok(calendarWindow({...base, now: 660, sample: 600, inactive: 600,
+    latestRun: {id: 'next', started: 599}, accepted: {run: 'next', observed: 600}}));
+  for (const change of [
+    {timer: 'active'}, {timer: 'failed'}, {service: 'activating'}, {service: 'failed'},
+    {result: 'exit-code'},
+    {sample: null}, {inactive: null}, {inactive: 0}, {trigger: null}, {trigger: 500},
+    {sample: 371}, {inactive: 421}, {sameBoot: false}, {clockStable: false}, {pending: true},
+  ]) assert.equal(calendarWindow({...base, ...change}), false);
+});
+
+test('calendar transition: an accepted sample must belong to the latest service run', () => {
+  const base: Snapshot = {now: 380, sample: 364, inactive: 370, trigger: 362,
+    timer: 'inactive', service: 'inactive', result: 'success', pending: false,
+    sameBoot: true, clockStable: true, latestRun: {id: 'second', started: 362},
+    accepted: {run: 'second', observed: 364}};
+  // Regression: unit success is possible after an unconfirmed POST.
+  assert.equal(calendarWindow({...base, sample: 60, trigger: 362, inactive: 370, now: 380}), false);
+  assert.equal(calendarWindow(base), false); // only 16s since the confirmed sample
+  assert.ok(calendarWindow({...base, now: 424})); // exactly 60s
+  for (const trigger of [362, 'unset'] as const) {
+    const ready = {...base, now: 424, trigger};
+    assert.ok(calendarWindow(ready));
+    for (const change of [
+      {accepted: null}, {accepted: 'ambiguous' as const}, {latestRun: null},
+      {accepted: {run: 'first', observed: 364}},
+      {accepted: {run: 'second', observed: 363}}, {latestRun: {id: 'second', started: 365}},
+    ]) assert.equal(calendarWindow({...ready, ...change}), false);
+  }
+  // Even a matching receipt cannot place a pre-trigger sample in this run.
+  assert.equal(calendarWindow({...base, sample: 60, latestRun: {id: 'second', started: 55},
+    accepted: {run: 'second', observed: 60}}), false);
+});
+
+test('relative rollback: waiting a full period does not separate two retained deadlines', () => {
+  // One permitted trace with no additional delay, not a prediction of every
+  // manager run. Timer start and service activation/deactivation have distinct anchors.
+  const activated = 310, sample = 311, inactive = 318, rearm = 700;
+  assert.ok(rearm - sample >= step && rearm - inactive >= step);
+  for (const anchor of [activated, inactive]) { // VPS, ThinkPad respectively
+    const retainedDue = anchor + step, startupDue = rearm + 15;
+    assert.ok(retainedDue < rearm);
+    const first = Math.max(rearm, retainedDue);
+    assert.equal(startupDue - first, 15); // two serial short runs can violate 60s
+  }
+});
+
+test('interrupted restore: a rename does not commit the loaded revision or freeze time', () => {
+  // Synthetic repeat deadlines only (not the seven VM runs). After rename
+  // and before reload, the old 5min bytes can be on disk while 6min is loaded.
+  for (const lastEdge of [990, 1000]) { // service activation (VPS) / exit (ThinkPad)
+    const due = {original: lastEdge + step, temporary: lastEdge + 360};
+    const beforeRename = lastEdge + 299, afterInterruption = lastEdge + 301;
+    assert.ok(beforeRename < due.original && beforeRename < due.temporary);
+    const dueBy = (t: number, loaded: keyof typeof due) => due[loaded] <= t;
+    assert.equal(dueBy(afterInterruption, 'temporary'), false); // no reload
+    assert.equal(dueBy(afterInterruption, 'original'), true);   // external daemon-reload
+    // Identical disk bytes and elapsed time; a file hash cannot tell which
+    // deadline applies. A global reload can also adopt another timer's edits.
+  }
 });
 
 const ddl = file('apps/telemetry/history.sql');
