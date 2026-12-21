@@ -23,7 +23,7 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 | P4 | Private machines/network | Live verified for Mac, ThinkPad and VPS telemetry v2 | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
 | P5 | Dashboard/observability | Live verified for PWA and option A deployment. Signed-in refresh pending | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
 | P6 | Deployment | Live verified for staging rollback. Production tool use owner-reported | Isolated staging build/test from immutable revision, health check, rollback and evidence; production approval separately |
-| P7 | Optimization | Live verified for provisional M6 snapshot. Restore drill planned | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
+| P7 | Optimization | Live verified for provisional M6 snapshot. [Synthetic telemetry restore drill](runbooks/TELEMETRY_RECOVERY.md) implemented offline; live recovery unverified | Measured workload placement with capacity, credits and failure bounds; restore drill; approved periodic reviews |
 
 ## ThinkPad delivery priority
 

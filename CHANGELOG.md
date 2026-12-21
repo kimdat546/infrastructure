@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-27: add an isolated telemetry SQLite backup/restore exercise and read-only Rust fixture review with local, non-delivering alerts. No live evidence or recovery guarantee.
+
 - INFRA-26: bind M5 plans, staging and recorded recovery to the exact project/target and platform deployment; refuse stale rollback and retain each private evidence file. Offline implementation only.
 
 - INFRA-25: separate Unix job help from the Wasm build and add an owner-scoped project inventory view across read-only interfaces with offline regression tests; no deployment or new permission.

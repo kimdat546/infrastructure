@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-27:** [Telemetry recovery](runbooks/TELEMETRY_RECOVERY.md) covers a synthetic SQLite image and local alert projection only. There is no production backup or delivery evidence.
+
 **INFRA-26:** M5 v2 adds a target-scoped staging gate, deployment-generation checks and non-overwriting local evidence. This is source and fake-test coverage, not a live rollout or verification. The last observed production state below is unchanged.
 
 **INFRA-25:** One scoped Rust view of a dated public inventory row is wired to native CLI/API and an in-process MCP profile. Fixture replay, historical inventory and live health are distinct. No live acceptance or change to deployed Access/MCP.
@@ -63,4 +65,4 @@ On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 mont
 
 ## Chưa làm
 
-Telegram alerts are deferred. P7 backup and restore drills remain open. Vercel and Docker quotas and costs remain unverified. MCP multi-client rollout and Docker execution are paused. The repository is public (GitHub, 2026-12-19). Keep private evidence out of Git.
+Telegram alerts are deferred. P7 production backup and restore drills remain open. Vercel and Docker quotas and costs remain unverified. MCP multi-client rollout and Docker execution are paused. The repository is public (GitHub, 2026-12-19). Keep private evidence out of Git.

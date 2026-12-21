@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "source": "synthetic_sqlite_v2",
+  "scope": "infrastructure/telemetry",
+  "observed_at": 1800000000,
+  "backup_at": 1799999950,
+  "start": 1799999970,
+  "end": 1799999975,
+  "intake": 1799999910,
+  "recovered": 1799999910,
+  "image_bytes": 36864,
+  "simulated_free_bytes": 1048576,
+  "sqlite_error": false,
+  "checks": {
+    "empty_target": true,
+    "artifact": true,
+    "integrity": true,
+    "schema": true,
+    "content": true,
+    "query": true
+  }
+}

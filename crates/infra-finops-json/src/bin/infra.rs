@@ -144,6 +144,24 @@ fn main() -> ExitCode {
             return print_report(&view, false);
         }
         print_report(&serde_json::json!({"error":"forbidden"}), true)
+    } else if args.len() == 3
+        && args[0] == "telemetry"
+        && args[1] == "recovery"
+        && (args[2] == "--fixture" || args[2] == "--fixture-stdin")
+    {
+        use infra_finops_json::telemetry_recovery::{diagnostic, fixture_report};
+        use std::io::Read;
+
+        let view = if args[2] == "--fixture" {
+            fixture_report()
+        } else {
+            let mut input = Vec::new();
+            if io::stdin().take(4097).read_to_end(&mut input).is_err() {
+                input.clear();
+            }
+            diagnostic(&input)
+        };
+        print_report(&view, view["status"] != "fixture_pass")
     } else if args.first().is_some_and(|a| a == "placement") {
         let rest: Option<Vec<String>> = args[1..]
             .iter()
@@ -194,6 +212,7 @@ fn main() -> ExitCode {
         #[cfg(unix)]
         println!("{}", infra_finops_json::jobs::USAGE);
         println!("{}", infra_finops_json::placement::USAGE);
+        println!("infra telemetry recovery --fixture | --fixture-stdin    Offline P7 drill review");
         #[cfg(not(target_arch = "wasm32"))]
         println!("infra project summary minevo-web --fixture    Replay a project inventory view");
         println!(
