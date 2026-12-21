@@ -1,38 +1,118 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkKit, checkPair, expression, serviceName, timerName } from './thinkpad-units.ts';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 
 const file = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
-const unit = file('deploy/thinkpad/infra-pilot.timer');
+const kit = new URL('../deploy/thinkpad/', import.meta.url);
+const kitEntries = readdirSync(kit, {withFileTypes: true});
+checkKit(kitEntries); // reject symlinks before reading the two fixed filenames
+const timerFile = fileURLToPath(new URL(timerName, kit));
+const serviceFile = fileURLToPath(new URL(serviceName, kit));
+const unit = readFileSync(timerFile, 'utf8'), service = readFileSync(serviceFile, 'utf8');
 const day = 86400, step = 300, end = 1_800_000_000; // UTC five-minute boundary
 const next = (t: number) => (Math.floor(t / step) + 1) * step;
 
-test('one calendar source; same enrollment guard and service', () => {
-  const options = unit.split('[Timer]')[1].split('[Install]')[0].split('\n')
-    .filter(line => line.trim() && !line.startsWith('#')).sort();
-  assert.deepEqual(options, [
-    'AccuracySec=1s', 'DeferReactivation=yes', 'OnCalendar=*-*-* *:00/5:00 UTC',
-    'Persistent=no', 'RandomizedDelaySec=0', 'Unit=infra-pilot.service',
-  ]);
-  assert.match(unit, /^ConditionPathExists=\/etc\/infra-pilot\/enrolled$/m);
+test('repo pair: one UTC trigger, enrollment on both units, locked bounded oneshot', () => {
+  checkPair(unit, service);
 });
 
-test('installed calendar parser crosses UTC midnight on the configured schedule', t => {
-  const expr = unit.match(/^OnCalendar=(.*)$/m)?.[1];
-  assert.ok(expr);
-  const run = spawnSync('systemd-analyze', ['calendar', '--iterations=3',
-    '--base-time=2026-12-21 23:59:59 UTC', expr], {
-    encoding: 'utf8', env: {...process.env, TZ: 'UTC', LC_ALL: 'C'},
-  });
-  if (run.error && 'code' in run.error && run.error.code === 'ENOENT') {
-    t.skip('no systemd-analyze; parser not verified here');
-    return;
+test('repo pair: reject extra activation, wrong service/guard and weakened execution', () => {
+  function changed(text: string, from: string, to: string) {
+    assert.ok(text.includes(from));
+    return text.replace(from, to);
   }
+  for (const [before, after] of [
+    ['[Timer]', '[Timer]\nOnBootSec=1min'],
+    ['[Install]', '[Timer]\nOnActiveSec=1s\n[Install]'],
+    ['[Timer]', '[Timer]\nOnCalendar=hourly'],
+    ['Unit=infra-pilot.service', 'Unit=other.service'],
+    ['ConditionPathExists=', '#ConditionPathExists='],
+    ['ConditionPathExists=', 'ConditionPathExists=|'],
+    ['WantedBy=timers.target', 'WantedBy=timers.target\nAlso=other.timer'],
+  ]) {
+    const bad = changed(unit, before, after);
+    assert.throws(() => checkPair(bad, service));
+  }
+  for (const [before, after] of [
+    ['ConditionPathExists=', '#ConditionPathExists='],
+    ['Type=oneshot', 'Type=simple'],
+    [' -n ', ' '],
+    ['tick.lock', 'other.lock'],
+    ['ExecStart=/usr/bin/flock -n /var/lib/infra-pilot/tick.lock ', 'ExecStart='],
+    ['TimeoutStartSec=120', '#TimeoutStartSec=120'],
+    ['TimeoutStartSec=120', 'TimeoutStartSec=infinity'],
+    ['[Service]', '[Service]\nRestart=on-success'],
+    ['[Service]', '[Service]\nExecStart=/usr/bin/true'],
+    ['[Service]', '[Service]\nExecStartPost=/usr/bin/true'],
+    ['[Service]', '[Install]\nWantedBy=multi-user.target\n[Service]'],
+  ]) {
+    const bad = changed(service, before, after);
+    assert.throws(() => checkPair(unit, bad));
+  }
+  for (const [name, regular] of [
+    ['second.timer', true], ['infra-pilot.path', true], ['infra-pilot.socket', true],
+    ['infra-pilot.service.d', false], ['infra-alias.service', false],
+  ] as const) {
+    assert.throws(() => checkKit([...kitEntries, {name, isFile: () => regular}]));
+  }
+});
+
+const analyzeEnv = {PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC', SYSTEMD_COLORS: '0'};
+function analyze(args: string[], tmp?: string) {
+  return spawnSync('systemd-analyze', args, {
+    encoding: 'utf8', timeout: 30_000, env: tmp ? {...analyzeEnv, TMPDIR: tmp} : analyzeEnv,
+  });
+}
+function missingOnMac(err?: Error) {
+  return process.platform === 'darwin' && (err as NodeJS.ErrnoException)?.code === 'ENOENT';
+}
+
+test('actual calendar parser: three dated UTC ticks across midnight', t => {
+  const expr = unit.match(/^OnCalendar=(.*)$/m)?.[1];
+  assert.equal(expr, expression);
+  const run = analyze(['calendar', '--iterations=3', '--base-time=2026-12-21 23:59:59 UTC', expr]);
+  if (missingOnMac(run.error)) return t.skip('NOT RUN: macOS without systemd-analyze calendar');
+  assert.ifError(run.error); // ENOENT on Linux or any other launch error is a failure
   assert.equal(run.status, 0, run.stderr);
-  const elapsed = [...run.stdout.matchAll(/(?:Next elapse|Iteration #\d+): .*? (\d\d:\d\d:\d\d) UTC/g)];
-  assert.deepEqual(elapsed.map(m => m[1]), ['00:00:00', '00:05:00', '00:10:00']);
+  const elapsed = [...run.stdout.matchAll(/(?:Next elapse|Iteration #\d+): \w+ ([\d-]+ [\d:]+ UTC)/g)];
+  assert.deepEqual(elapsed.map(m => m[1]), [
+    '2026-12-22 00:00:00 UTC', '2026-12-22 00:05:00 UTC', '2026-12-22 00:10:00 UTC',
+  ]);
+});
+
+test('actual 257+ verifier: both repository units (not the target manager)', t => {
+  const version = analyze(['--version']);
+  if (missingOnMac(version.error)) return t.skip('NOT RUN: macOS without systemd-analyze verify');
+  assert.ifError(version.error);
+  assert.equal(version.status, 0, version.stderr);
+  const major = /^systemd (\d+)\b/m.exec(version.stdout);
+  assert.ok(major, 'unrecognized systemd-analyze version');
+  if (Number(major[1]) < 257) return t.skip('NOT RUN: unit pair requires 257+, found ' + major[1]);
+  // System-scope verify initializes manager state. In a minimal container it may
+  // try to create /run/systemd even with --root; do not create host directories.
+  const runtime = statSync('/run/systemd', {throwIfNoEntry: false});
+  if (!runtime) {
+    const why = '257+ pair verification needs a provisioned system-scope /run/systemd';
+    assert.ok(!process.env.CI && !process.env.GITHUB_ACTIONS, why);
+    return t.skip('NOT RUN: ' + why);
+  }
+  assert.ok(runtime.isDirectory(), 'invalid systemd runtime directory');
+  const local = fileURLToPath(new URL('../.local/', import.meta.url));
+  mkdirSync(local, {recursive: true});
+  const tmp = mkdtempSync(join(local, 'thinkpad-verify-'));
+  try {
+    // Fail on warnings in the named units; do not run generators, man checks or services.
+    const run = analyze(['--generators=no', '--man=no', '--recursive-errors=no', 'verify',
+      timerFile, serviceFile], tmp);
+    assert.ifError(run.error);
+    assert.equal(run.status, 0, run.stderr);
+    t.diagnostic('systemd-analyze ' + major[1] + ' verified the repository pair only');
+  } finally { rmSync(tmp, {recursive: true, force: true}); }
 });
 
 // Synthetic seconds only. DeferReactivation: after dispatch and completion,

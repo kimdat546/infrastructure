@@ -27,8 +27,31 @@ change. A successful timer start is not evidence of delivery.
   Clock steps/load are not covered by a hard jitter bound.
   See [systemd.timer(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.timer.html).
 
-**Offline reproduction:** run `node --test scripts/thinkpad-timer.test.ts`
-(Node 24 with built-in SQLite; the calendar-parser case needs systemd-analyze).
+**Offline reproduction (INFRA-28):** `node --test scripts/thinkpad-timer.test.ts`
+(Node 24, built-in SQLite). The existing Edge CI runs this command in
+`bash scripts/validate_edge.sh`; no new workflow or permissions.
+
+1. **Repository contract:** check the checked-in flat ThinkPad kit, not
+   installed units or the entire system. Check one UTC source and the service
+   link, both enrollment guards, fixed locked oneshot command and 120s timeout.
+   Reject extra activation directives/units, resets or unreviewed syntax.
+   Negative cases use mutated strings and directory entries, never a service.
+2. **Calendar parser:** `systemd-analyze calendar` must run on Linux and return
+   the three expected dated ticks across UTC midnight. A missing or failing
+   parser fails the test. A Mac without the binary explicitly skips only the
+   systemd-dependent checks; static checks and the SQL sweep still run.
+3. **Unit verifier:** when local `systemd-analyze` is 257+, pass **both** files
+   to `verify`, without generators or activation; warnings about either named
+   unit fail. Older tools report **NOT RUN** for pair verification, not a
+   parser failure or 257+ proof. A non-CI sandbox lacking `/run/systemd`
+   also reports **NOT RUN**: the verifier can try to create that host directory
+   even with an alternate root. Do not create it or substitute user-mode
+   verification. On CI with 257+, missing runtime or failed verification is
+   an error. Recheck both files on a provisioned 257+ Linux system.
+   Even a passing 257+ offline check says nothing
+   about the ThinkPad's running manager, effective units/drop-ins, enrollment,
+   clock or accepted telemetry. The separate pre-rollout checks below remain.
+
 The test queries the actual M6 SQL and DDL with artificial ThinkPad timestamps.
 For a 4s run plus 7s delay, the old 311s repeat gives 277–278 samples per
 rolling day. The replacement with a constant 1s delay gives 288 distinct

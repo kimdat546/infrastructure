@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-28:** On `7cf502a8`, run `node --test scripts/thinkpad-timer.test.ts` (Node 24), now part of Edge validation. Check actual parser and 257+ verifier results separately from the fixture sweep. Before any rollout, follow the [ThinkPad runbook](runbooks/THINKPAD_PILOT.md); no host or schedule changed.
+
 **INFRA-27:** On `9ae84e41`, [replay the fixture and read its local recovery alerts](runbooks/TELEMETRY_RECOVERY.md). Source, backup image and empty restore target are isolated; Mac Rust/toolchain QA remains separate from the SQLite replay. No live target, data, schedule or policy changed.
 
 **INFRA-26:** [M5 release scope and recovery](runbooks/RELEASE.md#infra-26-release-scope-and-recovery-journal-v2-offline-change). Patch 01 on `783368de`: owner Mac QA reported 227/227 tests, Clippy and Wasm passed; formatting and incident-path corrections follow in patch 02 on `4c9785b3`. Patch 02's Rust toolchain QA is pending. Legacy plans cannot authorize writes. No real release, secret, account or private evidence was accessed.

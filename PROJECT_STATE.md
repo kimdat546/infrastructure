@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-28:** Edge validation includes the [offline ThinkPad unit/SQL checks](runbooks/THINKPAD_PILOT.md). Calendar parsing and 257+ file verification are separate from static contract tests. Target manager, effective units and rollout remain unverified.
+
 **INFRA-27:** [Telemetry recovery](runbooks/TELEMETRY_RECOVERY.md) covers a synthetic SQLite image and local alert projection only. There is no production backup or delivery evidence.
 
 **INFRA-26:** M5 v2 adds a target-scoped staging gate, deployment-generation checks and non-overwriting local evidence. This is source and fake-test coverage, not a live rollout or verification. The last observed production state below is unchanged.
