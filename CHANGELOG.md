@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-32-02: require the exact four name/runner pairs in the M3 main-push CI receipt. Three-job receipts no longer qualify; historical records remain unchanged.
+
 - INFRA-32: add a bounded read-only CI job to verify both Linux timer/service pairs and four negative controls; no timer or deployment change.
 
 - INFRA-31: distinguish ThinkPad sample POST failures locally without changing audit records, delivery cadence or transport policy.

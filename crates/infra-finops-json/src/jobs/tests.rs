@@ -21,6 +21,8 @@ struct Fake {
     log: Vec<(Method, String, Option<String>)>,
     visibility: &'static str,
     workflow: Vec<u8>,
+    ci_runs: Value,
+    ci_jobs: Value,
     foreign_active: bool,
     dispatch: Result<u16, NetError>,
     private_logs: bool,
@@ -47,6 +49,23 @@ impl Fake {
             log: vec![],
             visibility: "public",
             workflow: WORKFLOW.to_vec(),
+            ci_runs: json!({
+                "total_count":1,"workflow_runs":[{"id":99,"run_attempt":1,"repository":{"id":REPO_ID},
+                "path":".github/workflows/ci.yml","workflow_id":460112882,"head_branch":"main",
+                "event":"push","head_sha":HEAD,"status":"completed","conclusion":"success"}]
+            }),
+            ci_jobs: json!({
+                "total_count":4,
+                "jobs":([
+                    ("systemd-timers", "ubuntu-26.04"),
+                    ("edge", "ubuntu-24.04"),
+                    ("dashboard", "ubuntu-24.04"),
+                    ("rust", "ubuntu-24.04"),
+                ].map(|(name, label)| json!({
+                    "name":name,"status":"completed","conclusion":"success","head_sha":HEAD,
+                    "head_branch":"main","labels":[label],"run_attempt":1,"run_id":99
+                })))
+            }),
             foreign_active: false,
             dispatch: Ok(200),
             private_logs: true, // simulated protected log sink, unavailable on GitHub public
@@ -149,9 +168,9 @@ impl Http for Fake {
             (Method::Get, "/actions/workflows/m3-probe.yml") => {
                 json!({"id":WF_ID,"path":".github/workflows/m3-probe.yml","state":"active"})
             }
-            (Method::Get, p) if p.starts_with("/actions/workflows/ci.yml/runs?") => json!({
-                "total_count":1,"workflow_runs":[{"id":99,"run_attempt":1,"repository":{"id":REPO_ID},"path":".github/workflows/ci.yml","workflow_id":460112882,"head_branch":"main","event":"push","head_sha":HEAD,"status":"completed","conclusion":"success"}]
-            }),
+            (Method::Get, p) if p.starts_with("/actions/workflows/ci.yml/runs?") => {
+                self.ci_runs.clone()
+            }
             (Method::Get, p)
                 if p.starts_with("/actions/workflows/m3-probe.yml/runs?per_page=25&page=") =>
             {
@@ -179,13 +198,7 @@ impl Http for Fake {
                     body: serde_json::to_vec(&result).unwrap(),
                 });
             }
-            (Method::Get, "/actions/runs/99/attempts/1/jobs?per_page=4") => json!({
-                "total_count":3,
-                "jobs":(["rust","dashboard","edge"].map(|name| json!({
-                    "name":name,"status":"completed","conclusion":"success","head_sha":HEAD,
-                    "head_branch":"main","labels":["ubuntu-24.04"],"run_attempt":1,"run_id":99
-                })))
-            }),
+            (Method::Get, "/actions/runs/99/attempts/1/jobs?per_page=5") => self.ci_jobs.clone(),
             (Method::Get, "/actions/runs/77") => {
                 let (status, conclusion) = if self.cancelled {
                     ("completed", Some("cancelled"))
@@ -294,6 +307,130 @@ impl Harness {
         self.engine()
             .dispatch(&job, "main", inputs, Some(5), cid, true)
     }
+}
+
+// Exercise the same preflight as `job check`, with the checked-in paused
+// policy (not simulated_job), read-only journal and an in-memory transport.
+fn ci_check(fake: &mut Fake) -> Result<u64, JobError> {
+    let task = policy::load(POLICY, "m3-core-test").unwrap();
+    assert!(!task.execution_enabled);
+    let journal = Journal::read_only(std::path::Path::new(".local/unused-ci-receipt"));
+    let mut clock = FakeClock(1_797_670_000);
+    let result = Engine {
+        http: fake,
+        clock: &mut clock,
+        journal: &journal,
+    }
+    .preflight(&task, &[])
+    .map(|proof| proof.quota["ci_run_id"].as_u64().unwrap());
+    assert!(
+        fake.log
+            .iter()
+            .all(|(method, _, body)| *method == Method::Get && body.is_none())
+    );
+    result
+}
+
+const INVALID_CI: JobError = JobError::Preflight("missing unique green main CI for commit");
+
+#[test]
+fn ci_receipt_requires_exact_cardinality_and_all_four_distinct_names() {
+    let mut fake = Fake::new();
+    // Mock order is reversed relative to the pinned workflow.
+    assert_eq!(ci_check(&mut fake), Ok(99));
+    let page = format!("{REPO}/actions/runs/99/attempts/1/jobs?per_page=5");
+    assert!(fake.log.iter().any(|(_, path, _)| path == &page));
+
+    for (length, total) in [(3, 3), (3, 4), (4, 3), (4, 5), (5, 4), (5, 5)] {
+        let mut fake = Fake::new();
+        let rows = fake.ci_jobs["jobs"].as_array_mut().unwrap();
+        if length == 3 {
+            rows.remove(0); // The legacy three jobs are no longer sufficient.
+        } else if length == 5 {
+            let mut extra = rows[0].clone();
+            extra["name"] = "extra".into();
+            rows.push(extra);
+        }
+        fake.ci_jobs["total_count"] = json!(total);
+        assert_eq!(ci_check(&mut fake), Err(INVALID_CI), "{length}/{total}");
+    }
+    for name in ["edge", "substitute"] {
+        let mut fake = Fake::new();
+        fake.ci_jobs["jobs"][3]["name"] = name.into(); // Replace rust, keep its label.
+        assert_eq!(ci_check(&mut fake), Err(INVALID_CI), "{name}");
+    }
+}
+
+#[test]
+fn ci_receipt_binds_each_successful_job_to_its_label_run_and_attempt() {
+    for index in 0..4 {
+        let wrong = if index == 0 {
+            "ubuntu-24.04"
+        } else {
+            "ubuntu-26.04"
+        };
+        for (field, value) in [
+            ("labels", json!([wrong])),
+            ("labels", json!([])),
+            ("labels", json!(null)),
+            ("status", json!("in_progress")),
+            ("conclusion", json!("skipped")),
+            ("conclusion", json!("failure")),
+            ("head_sha", json!("f".repeat(40))),
+            ("head_branch", json!("review")),
+            ("run_id", json!(98)),
+            ("run_attempt", json!(2)),
+        ] {
+            let mut fake = Fake::new();
+            fake.ci_jobs["jobs"][index][field] = value;
+            assert_eq!(ci_check(&mut fake), Err(INVALID_CI), "{index}/{field}");
+        }
+        let mut fake = Fake::new();
+        let labels = &mut fake.ci_jobs["jobs"][index]["labels"];
+        labels.as_array_mut().unwrap().push(json!("self-hosted"));
+        assert_eq!(ci_check(&mut fake), Err(INVALID_CI));
+    }
+    let mut fake = Fake::new();
+    fake.ci_jobs["jobs"][0]["labels"] = json!(["ubuntu-24.04"]);
+    fake.ci_jobs["jobs"][1]["labels"] = json!(["ubuntu-26.04"]);
+    assert_eq!(ci_check(&mut fake), Err(INVALID_CI));
+}
+
+#[test]
+fn ci_receipt_requires_the_pinned_workflow_and_unique_green_main_push() {
+    for (field, value) in [
+        ("id", json!(0)),
+        ("run_attempt", json!(0)),
+        ("workflow_id", json!(1)),
+        ("repository", json!({"id":1})),
+        ("path", json!(".github/workflows/other.yml")),
+        ("head_sha", json!("0".repeat(40))),
+        ("head_branch", json!("other")),
+        ("event", json!("pull_request")),
+        ("status", json!("queued")),
+        ("conclusion", json!("failure")),
+    ] {
+        let mut fake = Fake::new();
+        fake.ci_runs["workflow_runs"][0][field] = value;
+        assert_eq!(ci_check(&mut fake), Err(INVALID_CI), "{field}");
+    }
+    let mut fake = Fake::new();
+    fake.ci_runs["total_count"] = json!(2);
+    assert_eq!(ci_check(&mut fake), Err(INVALID_CI));
+    let mut fake = Fake::new();
+    let runs = fake.ci_runs["workflow_runs"].as_array_mut().unwrap();
+    runs.push(runs[0].clone());
+    assert_eq!(ci_check(&mut fake), Err(INVALID_CI));
+    let mut fake = Fake::new();
+    fake.edit = |path, v| {
+        if path.starts_with("/contents/.github/workflows/ci.yml?") {
+            v["content"] = json!("e30=");
+        }
+    };
+    assert_eq!(
+        ci_check(&mut fake),
+        Err(JobError::Preflight("CI digest mismatch"))
+    );
 }
 
 #[test]
