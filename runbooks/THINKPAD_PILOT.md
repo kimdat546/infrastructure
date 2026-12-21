@@ -98,6 +98,38 @@ This demonstrates why we remove intentional jitter; actual observation times
 need not match dispatch. A six-tick outage leaves 282 slots. These are
 single-node timing fixtures, not a full M6 pass or a diagnosis of failed sends.
 
+### Required CI verifier for both Linux kits (INFRA-32)
+
+The separate `systemd-timers` job is for this **public repository** on the
+standard `ubuntu-26.04` hosted runner (12-minute timeout). The three existing
+jobs keep their original images; the older Edge check above is not this gate.
+`bash scripts/verify_systemd_timers.sh` uses the installed analyzer, requires
+a recognized stable **257+** release and an existing host `/run/systemd`, and
+fails rather than skipping verification if prerequisites or checks fail.
+
+For each timer and service, it checks the regular Git blob at checkout HEAD,
+name, hash and unmodified on-disk bytes. It checks the explicit timer link and
+fixed ExecStart, prints the four SHA-256s, and checks three successive UTC
+elapses across midnight with the real calendar parser. A disposable
+`.local/` image contains only the two pairs, selected vendor target files,
+OS release metadata, the runner's flock and the real infra-agent and
+infra-updater from a locked Cargo build of that same Git tree. A cold hosted
+build may fetch the existing locked crates; it installs no packages, uses no
+Actions cache and publishes no artifact. No key or enrollment file is needed.
+
+`systemd-analyze --system --generators=no --man=no --recursive-errors=no`
+with `--root` must verify each timer **and its named service together** with
+no warnings. Four independent checks alter one copied unit at a time: a
+unique unknown timer key or a missing service executable. Each must fail
+the clean-pair gate with the expected diagnostic naming that unit and marker;
+a warning counts even if the analyzer exits zero. A generic failure
+is not evidence. Originals are restored and checked again. Nothing boots,
+enables or starts a service, queries a manager or changes host files.
+This verifies source in a runner image, **not** an installed timer, manager
+version, runtime dependencies, effective drop-ins, delivery or M6 coverage.
+A calendar-only pass is not a pair pass. Require the job result for the exact
+CI SHA; do not treat this runbook or patch as a recorded runner result.
+
 **Before any separately approved rollout:** confirm the installed manager
 supports the directive, clock sync is healthy, enrollment is unchanged, and
 only one effective timer targets this service (review drop-ins). Verify the

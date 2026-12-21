@@ -118,6 +118,12 @@ systemctl show infra-vps.service -p Result -p ExecMainStatus -p ExecMainExitTime
     -p CPUUsageNSec -p MemoryPeak -p CPUQuotaPerSecUSec -p MemoryMax
 ```
 
+**Offline CI:** the [required 257+ timer-pair job](THINKPAD_PILOT.md#required-ci-verifier-for-both-linux-kits-infra-32)
+validates the Git VPS pair in an isolated root using a real locked build of
+infra-agent, the UTC calendar parser and targeted negative controls. It does
+not verify the VPS manager, credentials, installed drop-ins or delivery, and
+does not replace the rollout checks below.
+
 **Existing installation, separately approved change only:** do not run staging.
 Check actual running manager version (not just the installed binary), analyzer
 version, calendar preview and `systemd-analyze --generators=no --man=no

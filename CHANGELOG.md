@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-32: add a bounded read-only CI job to verify both Linux timer/service pairs and four negative controls; no timer or deployment change.
+
 - INFRA-31: distinguish ThinkPad sample POST failures locally without changing audit records, delivery cadence or transport policy.
 
 - INFRA-30: add a versioned, read-only local JSON projection of M6 aggregate evidence without exposing raw rows or selecting a machine.

@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-32:** Proposed standard Ubuntu 26.04 CI verification of both Linux timer pairs with real executables. No hosted job or target validation is claimed by the source change.
+
 **INFRA-31:** Source-only ThinkPad sample delivery diagnostics. Existing audit transitions and hourly summaries are unchanged; no field evidence from a running updater.
 
 **INFRA-30:** Local Rust placement export describes M6 machine observations for an external adviser; it does not rank, reserve, certify costs or authorize a workload.
