@@ -11,10 +11,7 @@ fn fixture() -> Value {
 }
 
 fn replay(mode: &str) -> Value {
-    let out = Command::new("sh")
-        .args([SCRIPT, mode])
-        .output()
-        .unwrap();
+    let out = Command::new("sh").args([SCRIPT, mode]).output().unwrap();
     assert!(out.status.success(), "SQLite fixture harness unavailable");
     serde_json::from_slice(&out.stdout).unwrap()
 }

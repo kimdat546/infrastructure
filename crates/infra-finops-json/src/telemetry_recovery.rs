@@ -127,14 +127,18 @@ pub fn fixture_report() -> Value {
 /// Stdin is synthetic diagnostic data, never a new source of authority.
 pub fn diagnostic(input: &[u8]) -> Value {
     let canonical: Value = serde_json::from_str(RECEIPT).unwrap_or(Value::Null);
-    let input: Value = if input.len() <= 4096 {
-        serde_json::from_slice(input).unwrap_or(Value::Null)
+    let parsed = if input.len() <= 4096 {
+        serde_json::from_slice::<unique_keys::UniqueKeys>(input)
+            .ok()
+            .and_then(|_| serde_json::from_slice::<Value>(input).ok())
     } else {
-        Value::Null
+        None
     };
-    let mut report = review(&input, NOW);
+    let mut report = review(parsed.as_ref().unwrap_or(&Value::Null), NOW);
     report["input_kind"] = json!("supplied_unattested_fixture");
-    if input != canonical && report["status"] == "fixture_pass" {
+    if parsed.is_none() {
+        report["local_alerts"] = json!(["invalid_fixture_json"]);
+    } else if parsed.as_ref() != Some(&canonical) && report["status"] == "fixture_pass" {
         report["status"] = json!("hold");
         report["local_alerts"] = json!(["unrecognized_fixture"]);
     }
@@ -143,3 +147,4 @@ pub fn diagnostic(input: &[u8]) -> Value {
 
 #[cfg(test)]
 mod tests;
+mod unique_keys;

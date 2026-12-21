@@ -40,10 +40,12 @@ fn checks_consumed_fixture_on_stdin_but_never_promotes_other_clean_packets() {
             .args(["telemetry", "recovery", "--fixture-stdin"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap();
         child.stdin.take().unwrap().write_all(bytes).unwrap();
         let out = child.wait_with_output().unwrap();
+        assert!(out.stderr.is_empty());
         let r: Value = serde_json::from_slice(&out.stdout).unwrap();
         (out.status.code().unwrap(), r)
     };
@@ -51,6 +53,47 @@ fn checks_consumed_fixture_on_stdin_but_never_promotes_other_clean_packets() {
     let (code, r) = check(bytes);
     assert_eq!(code, 0);
     assert_eq!(r["input_kind"], "supplied_unattested_fixture");
+    let raw = std::str::from_utf8(bytes).unwrap();
+    let err = r#""sqlite_error": false"#;
+    let scope = r#""scope": "infrastructure/telemetry""#;
+    let integrity = r#""integrity": true"#;
+    let escaped = r#""\u0069ntegrity": true"#;
+    let array = r#""extra":[{"x":0,"\u0078":1}]"#;
+    let other = r#""scope": "private_probe""#;
+    let invalid = serde_json::json!(["invalid_fixture_json"]);
+    for (needle, pair) in [
+        (err, format!(r#""sqlite_error": true, {err}"#)),
+        (err, format!(r#"{err}, "sqlite_error": true"#)),
+        (err, format!("{err}, {err}")),
+        (scope, format!("{other}, {scope}")),
+        (scope, format!("{scope}, {other}")),
+        (integrity, format!(r#""integrity": false, {integrity}"#)),
+        (integrity, format!(r#"{integrity}, "integrity": false"#)),
+        (integrity, format!("{escaped}, {integrity}")),
+        (err, format!("{err}, {array}")),
+    ] {
+        assert_eq!(raw.matches(needle).count(), 1);
+        let (code, r) = check(raw.replacen(needle, &pair, 1).as_bytes());
+        assert_eq!(code, 2);
+        assert_eq!(r["status"], "hold");
+        assert_eq!(r["authority"], "none");
+        assert_eq!(r["live_recovery"], "unknown");
+        assert_eq!(r["local_alerts"], invalid);
+        assert!(r["source"].is_null());
+        assert!(!r.to_string().contains("private_probe"));
+    }
+
+    // Move the first member to the end. Whitespace counts towards the byte cap.
+    let tail = raw.strip_prefix("{\n  \"version\": 1,\n").unwrap();
+    let tail = tail.trim_end().strip_suffix('}').unwrap();
+    let mut reordered = format!("{{ {tail}, \"version\" : 1 }}").into_bytes();
+    reordered.resize(4096, b' ');
+    let (code, r) = check(&reordered);
+    assert_eq!(code, 0);
+    assert_eq!(r["status"], "fixture_pass");
+    reordered.push(b' ');
+    assert_eq!(check(&reordered).0, 2);
+
     let mut modified: Value = serde_json::from_slice(bytes).unwrap();
     modified["simulated_free_bytes"] = 2_000_000.into();
     let (code, r) = check(&serde_json::to_vec(&modified).unwrap());
