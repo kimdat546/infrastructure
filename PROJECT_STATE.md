@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-35:** The offline VPS guard now compares bounded clock brackets instead of exact nanosecond deltas. Completion must agree with each prior capture before it can be saved. Monotonic lower bounds alone can prove spacing; deployment assumptions remain unverified.
+
 **INFRA-34:** Native fixture-only VPS spacing guard. No durable sender journal is provisioned by the VPS unit; no runtime integration, rollout or recovery approval.
 
 **INFRA-32-02:** Owner reports four green jobs on both the push and draft PR #50, including systemd 259 on the timer job. This is not a main push receipt. The offline M3 compatibility change requires all four jobs; no M3 dispatch or target verification.

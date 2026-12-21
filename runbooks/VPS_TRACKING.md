@@ -189,18 +189,50 @@ timestamp and cannot emit again after reporting completion. The guard:
 3. Only after the one synchronous operation has positively finished, reads
    both clocks again. This **post-completion upper bound**, not the reservation
    time or nominal timeout, conservatively bounds any local observation/send
-   in that attempt. Publishes and syncs this bound before releasing the writer.
+   in that attempt. Before publishing it, check completion against each of
+   the prior bound, admission and observation. Passing the adjacent pair is
+   not transitive across uncertain brackets. A conflict after the callback
+   returns Clock and retains both Pending and the writer; no retry. Only
+   publish and sync a consistent bound before releasing the writer.
    It does not establish remote receipt or the time of D1 ingestion.
 
-The fixture uses full-resolution nanoseconds: both monotonic elapsed time
-and UTC advancement must agree exactly, with the same nonzero boot identity.
-Missing clocks, regressions or inconsistent advancement hold; a forward UTC
-step cannot buy an early send. These synthetic, coherent pairs are **not** a
-host clock adapter. Integration needs independent same-boot monotonic readings,
-verified observation timestamps and conservative bounds on clock sampling,
-steps/slew and resolution. Agreement at two endpoints cannot detect an
-intervening step and reversal. Never substitute rounded uptime/wall seconds
-or a process-relative `Instant`.
+**Clock evidence (INFRA-35, experiment only).** Capture boot → monotonic
+before → UTC → monotonic after → boot. Require a single nonzero boot, ordered
+readings and trusted error bounds for both clocks; the fixture treats each
+reported resolution as a conservative ±error in nanoseconds (1 ns to 1 ms).
+Nominal resolution alone does not establish accuracy on a host. Reject on a
+missing read, changed boot or monotonic resolution within a capture, reversed
+time, overflow, or expanded bracket wider than 10 ms. The UTC read occurred
+somewhere in the monotonic interval `[before − mono_res, after + mono_res]`.
+Persist the entire **post-completion** capture as v2; do not reinterpret,
+migrate or auto-seed from a v1 point record.
+
+* Physical spacing uses **only monotonic time**. Assume monotonic advances no
+  faster than 1.000500 times physical elapsed time. Require the **lower** edge
+  of the new bracket minus the **upper** edge of the saved completion bracket
+  to be at least 60,030,000,000 monotonic ns (exactly 60 s at that maximum
+  rate). Check at admission and again at observation before the callback.
+  Waiting after reservation never makes reservation time a completion bound.
+* UTC can only veto. Compare elapsed intervals from both expanded captures:
+  the possible UTC delta must intersect the possible monotonic delta scaled
+  by [0.999, 1.001]. Use integer cross-products; no nearest rounding. A
+  detected clock step/regression holds, including a bad final clock after
+  the callback (Pending stays). Steps hidden inside measurement uncertainty
+  or undone between reads cannot be identified by endpoints. These rate,
+  resolution and latency assumptions are test inputs, **not host guarantees**.
+* On x86_64/aarch64 64-bit Linux an optional, ignored-by-default clock-only
+  smoke reads `CLOCK_MONOTONIC` around `CLOCK_REALTIME` with `clock_getres`,
+  using one process and a synthetic boot label. No state or network, sleep,
+  target probe or validation of oscillator rate. Run the command above with
+  `linux_clock_bracket_smoke -- --ignored` appended. Failure to obtain
+  qualifying bounds is not evidence for rollout.
+
+Owner-reported #52 VM evidence: no early send seen over 22 interruption points,
+but the old exact equality rejected 22/24 sequential-read cases over 61 s;
+three post-callback clock refusals left Pending. Replaying an old valid
+same-boot record allowed another attempt after 1 ns outside the storage
+assumptions. These are lab results, not production incidents. V2 does **not**
+detect rollback of a valid v2 record, repair I/O faults or reclaim Busy.
 
 **Storage and recovery assumptions:** one trusted local filesystem and stable
 private directory for every writer, exclusive create, same-filesystem rename,
