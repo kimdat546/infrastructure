@@ -1318,7 +1318,7 @@ mod tests {
         let a = json!({"name":"A","type":"secret_text","value":opaque});
         let b = json!({"name":"B","type":"d1","id":opaque});
         assert!(bindings_of(&json!([])).unwrap().is_empty());
-        let good = bindings_of(&json!([b,a])).unwrap();
+        let good = bindings_of(&json!([b, a])).unwrap();
         let projected = json!([{"name":"B","type":"d1"},{"name":"A","type":"secret_text"}]);
         assert_eq!(serde_json::to_value(good).unwrap(), projected);
         for bad in [
@@ -1329,7 +1329,7 @@ mod tests {
             json!([a,{"name":"B","value":opaque}]),
             json!([{"name":5,"type":"d1"}]),
             json!([{"name":"B","type":""}]),
-            json!([a,a]),
+            json!([a, a]),
             json!([a,{"name":"A","type":"d1"}]),
         ] {
             assert!(!bindings_of(&bad).unwrap_err().contains(opaque));
