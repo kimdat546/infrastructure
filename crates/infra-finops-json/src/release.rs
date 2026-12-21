@@ -15,6 +15,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 
 pub const PLAN_SCHEMA: &str = "infra-release-plan-v2";
 pub const EVIDENCE_SCHEMA: &str = "infra-release-evidence-v2";
@@ -334,6 +335,7 @@ pub fn check_artifacts(target: &Target, modules: &[Artifact]) -> Result<(), Stri
 /// Live bindings: every required one present with its type, nothing outside
 /// required + optional. Only names and types are compared.
 pub fn check_bindings(target: &Target, live: &[Binding]) -> Result<(), String> {
+    binding_map(live)?;
     for r in &target.required_bindings {
         if !live.contains(r) {
             return Err(format!(
@@ -344,7 +346,7 @@ pub fn check_bindings(target: &Target, live: &[Binding]) -> Result<(), String> {
     }
     for b in live {
         if !target.required_bindings.contains(b) && !target.optional_bindings.contains(b) {
-            return Err(format!("unexpected binding or type: {}", b.name));
+            return Err("unexpected binding or type".into());
         }
     }
     Ok(())
@@ -551,8 +553,10 @@ fn close_window(
             );
             return Ok(());
         }
-        log.push(json!({"step":"close_unconfirmed","attempt":attempt,"write_ack":sent.is_ok(),
-            "observed":observed.ok()}));
+        log.push(
+            json!({"step":"close_unconfirmed","attempt":attempt,"write_ack":sent.is_ok(),
+            "observed":observed.ok()}),
+        );
         if attempt < CLOSE_ATTEMPTS {
             probe.sleep(3);
         }
@@ -574,7 +578,7 @@ fn at_rest(api: &mut dyn Api, target: &Target) -> Result<(), String> {
 struct Expect<'a> {
     id: &'a str,
     modules: &'a [Value],
-    bindings: Option<&'a [Binding]>,
+    bindings: &'a [Binding],
 }
 
 fn verify_version(
@@ -595,9 +599,7 @@ fn verify_version(
     let v = pinned_version(api, target, id)?;
     check_runtime(target, &v)?;
     check_bindings(target, &v.bindings)?;
-    if let Some(b) = expected_bindings
-        && !same_set(b, &v.bindings)
-    {
+    if !same_set(expected_bindings, &v.bindings) {
         return Err("bindings differ from the previous version".into());
     }
     compare_live(expected, &api.content(&target.script, id)?)?;
@@ -606,8 +608,28 @@ fn verify_version(
     expect_current(api, target, &head)
 }
 
+// A Worker has one binding per name. Equal cardinality + membership is
+// insufficient: [A,A] must not attest [A,B], or even another [A,A].
+fn binding_map(rows: &[Binding]) -> Result<BTreeMap<&str, &str>, &'static str> {
+    let mut map = BTreeMap::new();
+    for b in rows {
+        if !ident(&b.name, 64) || !ident(&b.kind, 32) {
+            return Err("invalid binding name or type");
+        }
+        if map.insert(b.name.as_str(), b.kind.as_str()).is_some() {
+            return Err("duplicate binding name");
+        }
+    }
+    Ok(map)
+}
+
+pub(crate) fn checked_bindings(rows: Vec<Binding>) -> Result<Vec<Binding>, String> {
+    binding_map(&rows)?;
+    Ok(rows)
+}
+
 fn same_set(a: &[Binding], b: &[Binding]) -> bool {
-    a.len() == b.len() && a.iter().all(|x| b.contains(x))
+    matches!((binding_map(a), binding_map(b)), (Ok(x), Ok(y)) if x == y)
 }
 
 fn bindings_json(b: &[Binding]) -> Value {
@@ -619,7 +641,8 @@ fn bindings_json(b: &[Binding]) -> Value {
 }
 
 fn bindings_from(v: &Value) -> Result<Vec<Binding>, String> {
-    serde_json::from_value(v.clone()).map_err(|_| "invalid bindings in plan".to_string())
+    let rows = serde_json::from_value(v.clone()).map_err(|_| "invalid recorded bindings")?;
+    checked_bindings(rows)
 }
 
 pub struct Inputs<'a> {
@@ -994,7 +1017,7 @@ pub fn apply(
         let want = Expect {
             id: candidate,
             modules: &planned,
-            bindings: prev.as_ref().map(|p| p.1.as_slice()),
+            bindings: prev.as_ref().map_or(&[], |p| p.1.as_slice()),
         };
         expect_current(api, t, &head)
             .and_then(|()| verify_version(api, probe, &base, t, want, &mut log))
@@ -1023,7 +1046,7 @@ pub fn apply(
                         let want = Expect {
                             id: prev_id,
                             modules: &expected,
-                            bindings: Some(prev_bindings),
+                            bindings: prev_bindings,
                         };
                         verify_version(api, probe, &base, t, want, &mut log)?;
                         expect_current(api, t, &back)
@@ -1103,17 +1126,23 @@ pub fn verify(
         Some("released") if evidence["command"] == "apply" && evidence["ok"] == true => (
             evidence["candidate"].as_str(),
             &evidence["modules"],
-            None::<Vec<Binding>>,
+            match evidence.get("previous") {
+                Some(Value::Null) if target.bootstrap_allowed => vec![],
+                Some(p) => bindings_from(&p["bindings"])?,
+                None => return Err("missing recorded binding source".into()),
+            },
         ),
-        Some("restored") if evidence["command"] == "rollback" && evidence["ok"] == true => (
-            evidence["restored"].as_str(),
-            &evidence["modules"],
-            Some(bindings_from(&evidence["bindings"])?),
-        ),
+        Some("restored") if evidence["command"] == "rollback" && evidence["ok"] == true => {
+            let b = bindings_from(&evidence["bindings"])?;
+            if !same_set(&b, &bindings_from(&evidence["previous"]["bindings"])?) {
+                return Err("restored bindings differ from the recovery record".into());
+            }
+            (evidence["restored"].as_str(), &evidence["modules"], b)
+        }
         Some("rolled_back") if evidence["command"] == "apply" => (
             evidence["previous"]["version_id"].as_str(),
             &evidence["previous"]["modules"],
-            Some(bindings_from(&evidence["previous"]["bindings"])?),
+            bindings_from(&evidence["previous"]["bindings"])?,
         ),
         _ => return Err("evidence has no verified live version".into()),
     };
@@ -1135,7 +1164,7 @@ pub fn verify(
     let want = Expect {
         id: &id,
         modules: &modules,
-        bindings: bindings.as_deref(),
+        bindings: &bindings,
     };
     let r = verify_version(api, probe, &base, target, want, &mut log)
         .and_then(|()| expect_current(api, target, &head));
@@ -1203,6 +1232,10 @@ pub fn rollback(
     let candidate_modules = evidence["modules"]
         .as_array()
         .ok_or("missing candidate digests")?;
+    let live = pinned_version(api, target, candidate)?;
+    if !same_set(&live.bindings, &bindings) {
+        return Err("active candidate bindings differ from the recovery record".into());
+    }
     compare_live(candidate_modules, &api.content(&target.script, candidate)?)?;
     recovery_bytes(api, target, prev)?;
     let msg = format!("infra release rollback {}", target.name);
@@ -1216,7 +1249,7 @@ pub fn rollback(
         let want = Expect {
             id: prev_id,
             modules: &modules,
-            bindings: Some(&bindings),
+            bindings: &bindings,
         };
         let r = verify_version(api, probe, &base, target, want, &mut log)
             .and_then(|()| expect_current(api, target, &back));
@@ -1309,6 +1342,7 @@ mod tests {
         lose_enable_ack: bool,
         lose_close_ack: bool,
         preview_lingers: bool,
+        uploaded_bindings: Option<Vec<Binding>>,
         reject_http: bool,
         unreachable: bool,
     }
@@ -1385,8 +1419,9 @@ mod tests {
                 .iter()
                 .map(|m| (m.name.clone(), m.bytes.clone()))
                 .collect();
+            let inherited = w.uploaded_bindings.take().unwrap_or(prev.bindings);
             w.versions
-                .push((version(&id, prev.number + 1, prev.bindings), content));
+                .push((version(&id, prev.number + 1, inherited), content));
             Ok(id)
         }
         fn create_script(
@@ -1518,6 +1553,62 @@ mod tests {
         f.w().account_ok = false;
         let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
         assert!(err.contains("expected account"));
+    }
+
+    #[test]
+    fn binding_identity_is_symmetric_unique_and_order_independent() {
+        let t = target(Kind::Staging);
+        let a = t.required_bindings[0].clone();
+        let b = t.optional_bindings[0].clone();
+        let prior = vec![a.clone(), b.clone()];
+        let duplicate = vec![a.clone(), a.clone()];
+        let mut conflict = a.clone();
+        conflict.kind = b.kind.clone();
+        for bad in [duplicate, vec![a.clone(), conflict]] {
+            assert!(!same_set(&bad, &prior));
+            assert!(!same_set(&prior, &bad));
+            assert!(!same_set(&bad, &bad));
+            assert!(check_bindings(&t, &bad).is_err());
+            assert!(bindings_from(&bindings_json(&bad)).is_err());
+        }
+        assert!(same_set(&[b, a], &prior));
+    }
+
+    #[test]
+    fn uploaded_bindings_must_preserve_optional_as_well_as_required_slots() {
+        let t = target(Kind::Staging);
+        let a = t.required_bindings[0].clone();
+        let b = t.optional_bindings[0].clone();
+        let mods = worker("request_denied");
+        let i = inputs(&t, &mods, None);
+        let f = healthy();
+        f.w().versions[0].0.bindings = vec![a.clone(), b.clone()];
+        let pl = run_plan(&f, &i).unwrap();
+        f.w().uploaded_bindings = Some(vec![a.clone(), a.clone()]);
+        let err = run_apply(&f, &i, &pl).unwrap_err();
+        assert!(err.contains("inherited bindings differ"));
+        assert!(f.w().calls.contains(&"upload:v2".to_string()));
+        assert_eq!(deploys(&f), 0);
+        assert_eq!(f.w().active, [("v1".to_string(), 100)]);
+
+        // An independent release with reordered fields is valid end to end.
+        let f = healthy();
+        let prior = vec![a.clone(), b.clone()];
+        f.w().versions[0].0.bindings = prior.clone();
+        f.w().uploaded_bindings = Some(vec![b, a.clone()]);
+        let pl = run_plan(&f, &i).unwrap();
+        let ev = run_apply(&f, &i, &pl).unwrap();
+        assert_eq!(ev["ok"], true);
+        let verify_live = || verify(&t, ACCOUNT, &ev, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(verify_live()["ok"], true);
+        // Even losing only an optional binding is drift against this receipt.
+        f.w().versions[1].0.bindings = vec![a];
+        assert_eq!(verify_live()["ok"], false);
+        let back = || rollback(&t, ACCOUNT, &ev, false, &mut f.clone(), &mut f.clone());
+        assert!(back().is_err());
+        assert_eq!(deploys(&f), 1);
+        f.w().versions[1].0.bindings = prior;
+        assert_eq!(back().unwrap()["outcome"], "restored");
     }
 
     #[test]

@@ -292,19 +292,20 @@ pub fn version_modules(result: &Value) -> Result<Vec<(String, Vec<u8>)>, String>
         .collect()
 }
 
-fn bindings_of(v: &Value) -> Vec<Binding> {
-    v.as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|b| {
-                    Some(Binding {
-                        name: b["name"].as_str()?.to_string(),
-                        kind: b["type"].as_str()?.to_string(),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default()
+fn bindings_of(v: &Value) -> Result<Vec<Binding>, String> {
+    let entries = v.as_array().ok_or("missing or invalid binding list")?;
+    let mut rows = Vec::new();
+    for entry in entries {
+        // Provider descriptors may contain other fields. Project only the
+        // two required strings; never serialize a full entry in an error.
+        let name = entry["name"].as_str().ok_or("invalid binding name")?;
+        let kind = entry["type"].as_str().ok_or("invalid binding type")?;
+        rows.push(Binding {
+            name: name.into(),
+            kind: kind.into(),
+        });
+    }
+    release::checked_bindings(rows)
 }
 
 // Fixed UTC calendar seconds and nanoseconds compare chronologically even
@@ -394,7 +395,7 @@ impl Api for CloudflareApi {
         Ok(VersionInfo {
             id: r["id"].as_str().ok_or("version malformed")?.to_string(),
             number: r["number"].as_u64().unwrap_or_default(),
-            bindings: bindings_of(&r["resources"]["bindings"]),
+            bindings: bindings_of(&r["resources"]["bindings"])?,
             compatibility_date: rt["compatibility_date"]
                 .as_str()
                 .unwrap_or_default()
@@ -1308,6 +1309,30 @@ mod tests {
             let mut altered = row.clone();
             altered["versions"][0]["percentage"] = bad;
             assert!(deployment_head(&json!({"deployments":[altered]})).is_err());
+        }
+    }
+
+    #[test]
+    fn binding_metadata_is_all_or_nothing_and_never_returns_provider_values() {
+        let opaque = "private-synthetic-value";
+        let a = json!({"name":"A","type":"secret_text","value":opaque});
+        let b = json!({"name":"B","type":"d1","id":opaque});
+        assert!(bindings_of(&json!([])).unwrap().is_empty());
+        let good = bindings_of(&json!([b,a])).unwrap();
+        let projected = json!([{"name":"B","type":"d1"},{"name":"A","type":"secret_text"}]);
+        assert_eq!(serde_json::to_value(good).unwrap(), projected);
+        for bad in [
+            Value::Null,
+            json!({}),
+            json!([null]),
+            json!([a,{"type":"d1","value":opaque}]),
+            json!([a,{"name":"B","value":opaque}]),
+            json!([{"name":5,"type":"d1"}]),
+            json!([{"name":"B","type":""}]),
+            json!([a,a]),
+            json!([a,{"name":"A","type":"d1"}]),
+        ] {
+            assert!(!bindings_of(&bad).unwrap_err().contains(opaque));
         }
     }
 
