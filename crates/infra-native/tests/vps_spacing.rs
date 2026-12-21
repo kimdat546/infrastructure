@@ -1,10 +1,12 @@
-//! Synthetic clock/transport only. The deployed binaries do not link this code.
+//! Fake transport only. An opt-in smoke uses real Linux clocks, never a sender.
 #![cfg(unix)]
 
 #[path = "support/vps_spacing.rs"]
 mod guard;
 
-use guard::{Hold, Mark, PENDING, REQUIRED_TICKS, attempt, capture};
+use guard::{
+    Clock, Hold, Mark, Op, PENDING, REQUIRED_TICKS, Source, attempt, boot_id, capture, clock_mark,
+};
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::Write;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -431,9 +433,161 @@ fn legacy_point_checkpoint_is_not_an_interval() {
     assert_eq!(fs::read(dir.join("bound")).unwrap(), old);
 }
 
-// Manual clock-only smoke for the native 64-bit Linux timespec ABI. No
-// persistent host identity, state, sender or 60-second wait. CI relies on
-// deterministic injected traces, not scheduler latency or host time sync.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Call {
+    Boot,
+    Read(Source, Op),
+}
+
+const CAPTURE: [Call; 8] = [
+    Call::Boot,
+    Call::Read(Source::Monotonic, Op::Resolution),
+    Call::Read(Source::Monotonic, Op::Time),
+    Call::Read(Source::Utc, Op::Resolution),
+    Call::Read(Source::Utc, Op::Time),
+    Call::Read(Source::Monotonic, Op::Resolution),
+    Call::Read(Source::Monotonic, Op::Time),
+    Call::Boot,
+];
+
+#[derive(Clone, Copy)]
+enum Fault {
+    Missing,
+    ChangedBoot,
+    Raw(i64, i64),
+}
+
+struct Script {
+    calls: std::cell::Cell<usize>,
+    fault: Option<(usize, Fault)>,
+}
+
+impl Script {
+    fn next(&self, call: Call) -> (Mark, Option<Fault>) {
+        let i = self.calls.get();
+        assert!(i < 3 * CAPTURE.len());
+        assert_eq!(call, CAPTURE[i % CAPTURE.len()]);
+        self.calls.set(i + 1);
+        let m = mark(GAP + (i / CAPTURE.len()) as u64 * 1_000_000);
+        (m, self.fault.filter(|(at, _)| *at == i).map(|(_, f)| f))
+    }
+}
+
+impl Clock for Script {
+    fn boot(&self) -> Option<u128> {
+        match self.next(Call::Boot) {
+            (_, Some(Fault::Missing)) => None,
+            (m, Some(Fault::ChangedBoot)) => Some(m.boot + 1),
+            (m, None) => Some(m.boot),
+            _ => unreachable!(),
+        }
+    }
+
+    fn read(&self, source: Source, op: Op) -> Option<(i64, i64)> {
+        match self.next(Call::Read(source, op)) {
+            (_, Some(Fault::Missing)) => None,
+            (_, Some(Fault::Raw(s, n))) => Some((s, n)),
+            (m, None) => {
+                let ns = match (op, source) {
+                    (Op::Resolution, _) => 1,
+                    (Op::Time, Source::Monotonic) => m.before,
+                    (Op::Time, Source::Utc) => m.utc_ns,
+                };
+                Some(((ns / 1_000_000_000) as i64, (ns % 1_000_000_000) as i64))
+            }
+            _ => unreachable!(),
+        }
+    }
+}
+
+fn scripted_attempt(fault: Option<(usize, Fault)>) {
+    let (dir, _) = seeded();
+    let c = Script {
+        calls: 0.into(),
+        fault,
+    };
+    let mut callbacks = 0;
+    let result = attempt(
+        &dir,
+        || clock_mark(&c),
+        |observed| {
+            assert_eq!(observed, mark(GAP + 1_000_000));
+            assert_eq!(fs::read(dir.join("bound")).unwrap(), PENDING);
+            callbacks += 1;
+            true // fake sender only
+        },
+    );
+    let bound = fs::read(dir.join("bound")).unwrap();
+    if let Some((i, _)) = fault {
+        assert!(c.calls.get() > i); // fault was reached
+        assert_eq!(result, Err(Hold::Clock));
+        let phase = i / CAPTURE.len();
+        assert_eq!(callbacks, usize::from(phase == 2));
+        if phase == 0 {
+            assert_eq!(bound, mark(0).record());
+        } else {
+            assert_eq!(bound, PENDING);
+        }
+        assert!(dir.join("writer").is_file());
+        let retry = attempt(&dir, || panic!("busy"), |_| panic!("no retry"));
+        assert_eq!(retry, Err(Hold::Busy));
+    } else {
+        assert_eq!(result, Ok(()));
+        assert_eq!(c.calls.get(), 3 * CAPTURE.len());
+        assert_eq!(callbacks, 1);
+        assert_eq!(bound, mark(GAP + 2_000_000).record());
+        assert!(!dir.join("writer").exists());
+    }
+}
+
+#[test]
+fn adapter_faults_at_every_read_hold_through_the_guard() {
+    scripted_attempt(None);
+    for phase in 0..3 {
+        for (step, call) in CAPTURE.into_iter().enumerate() {
+            let at = phase * CAPTURE.len() + step;
+            let check = |fault| scripted_attempt(Some((at, fault)));
+            check(Fault::Missing); // each boot read, getres and gettime
+            match call {
+                Call::Boot => check(Fault::ChangedBoot),
+                Call::Read(_, op) => {
+                    for raw in [
+                        // Negative or unnormalized fields.
+                        (-1, 0),
+                        (0, -1),
+                        (0, 1_000_000_000),
+                        // Overflow in seconds multiplication, then addition by 1 ns.
+                        (18_446_744_074, 0),
+                        (18_446_744_073, 709_551_616),
+                    ] {
+                        check(Fault::Raw(raw.0, raw.1));
+                    }
+                    if op == Op::Resolution {
+                        check(Fault::Raw(0, 0));
+                        check(Fault::Raw(0, 1_000_001));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn kernel_boot_line_is_exact_and_nonzero() {
+    let valid = "00000000-0000-0000-0000-00000000000f\n";
+    assert_eq!(boot_id(valid), Some(15));
+    for line in [
+        "",
+        "00000000-0000-0000-0000-000000000000\n",
+        "00000000-0000-0000-0000-00000000000f",
+        "00000000-0000-0000-0000-00000000000z\n",
+        "0000000000000-0000-0000-00000000000f\n",
+    ] {
+        assert_eq!(boot_id(line), None);
+    }
+}
+
+// Manual, ABI-gated smoke; scheduler latency and clock rate are not CI promises.
 #[cfg(all(
     target_os = "linux",
     target_pointer_width = "64",
@@ -442,44 +596,44 @@ fn legacy_point_checkpoint_is_not_an_interval() {
 #[test]
 #[ignore = "manual Linux clock smoke; bounded latency/rate are not CI guarantees"]
 fn linux_clock_bracket_smoke() {
-    use std::ffi::{c_int, c_long};
+    use guard::linux::LinuxClock;
 
-    #[repr(C)]
-    #[derive(Default)]
-    struct Timespec {
-        sec: c_long,
-        nsec: c_long,
-    }
-    impl Timespec {
-        fn ns(self) -> Option<u64> {
-            if !(0..1_000_000_000).contains(&self.nsec) {
-                return None;
-            }
-            u64::try_from(self.sec)
-                .ok()?
-                .checked_mul(1_000_000_000)?
-                .checked_add(self.nsec as u64)
-        }
-    }
-    unsafe extern "C" {
-        fn clock_gettime(clock: c_int, ts: *mut Timespec) -> c_int;
-        fn clock_getres(clock: c_int, ts: *mut Timespec) -> c_int;
-    }
-    fn read(id: c_int) -> Option<(u64, u64)> {
-        let mut t = Timespec::default();
-        let mut r = Timespec::default();
-        // SAFETY: on the gated 64-bit Linux ABIs both outputs have the native
-        // timespec layout, are exclusively writable and live for the call.
-        let resolution = unsafe { clock_getres(id, &mut r) };
-        let reading = unsafe { clock_gettime(id, &mut t) };
-        if resolution != 0 || reading != 0 {
-            return None;
-        }
-        Some((t.ns()?, r.ns()?))
-    }
-    let take = || capture(|| Some(21), || read(1), || read(0)); // MONOTONIC, REALTIME
+    let (dir, id) = folder();
+    let c = LinuxClock::fixture(u128::from(id)).expect("boot not qualified");
+    let take = || clock_mark(&c);
     let a = take().expect("first clock bracket unqualified");
     let b = take().expect("second clock bracket unqualified");
     let low = b.since(a).expect("inconsistent Linux clock observations");
     assert!(low <= b.before - a.after);
+
+    // Synthetic prior completion for this new scratch dir ONLY. Avoid a 60s
+    // sleep; a young boot or a clock discontinuity must not be treated as OK.
+    const OFFSET: u64 = 61_000_000_000;
+    let prior = Mark {
+        before: b.before.checked_sub(OFFSET).expect("young boot"),
+        after: b.after.checked_sub(OFFSET).expect("young boot"),
+        utc_ns: b.utc_ns.checked_sub(OFFSET).expect("UTC not qualified"),
+        ..b
+    };
+    seed(&dir, &prior.record());
+    let mut marks = Vec::new();
+    let mut sent = 0;
+    let result = attempt(
+        &dir,
+        || {
+            let m = take()?;
+            marks.push(m);
+            Some(m)
+        },
+        |_| {
+            assert_eq!(fs::read(dir.join("bound")).unwrap(), PENDING);
+            assert!(dir.join("writer").is_file());
+            sent += 1;
+            true
+        },
+    );
+    assert_eq!(result, Ok(()), "Linux guard did not qualify");
+    assert_eq!((sent, marks.len()), (1, 3));
+    assert_eq!(fs::read(dir.join("bound")).unwrap(), marks[2].record());
+    assert!(!dir.join("writer").exists());
 }
