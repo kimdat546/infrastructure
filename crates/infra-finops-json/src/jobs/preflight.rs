@@ -13,6 +13,12 @@ pub(super) const OWNER: u64 = 71895607;
 pub(super) const REPO: u64 = 1500336467;
 pub(super) const WORKFLOW: u64 = 460229634;
 const CI: u64 = 460112882;
+const CI_JOBS: [(&str, &str); 4] = [
+    ("rust", "ubuntu-24.04"),
+    ("dashboard", "ubuntu-24.04"),
+    ("edge", "ubuntu-24.04"),
+    ("systemd-timers", "ubuntu-26.04"),
+];
 const PAGE: usize = 25;
 const MAX_RUNS: usize = 1000;
 const FRESH_SECONDS: u64 = 60;
@@ -133,21 +139,23 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
             .ok_or_else(err)?;
         let jobs = self
             .get_json(&format!(
-                "/repos/{}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=4",
+                "/repos/{}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=5",
                 job.repo
             ))
             .map_err(|_| err())?;
         let rows = jobs["jobs"].as_array().ok_or_else(err)?;
-        if jobs["total_count"] != 3
-            || rows.len() != 3
-            || !["rust", "dashboard", "edge"].iter().all(|name| {
+        // Exact cardinality plus a match for every distinct name excludes
+        // duplicates, substitutions and extra jobs regardless of API order.
+        if jobs["total_count"].as_u64() != Some(CI_JOBS.len() as u64)
+            || rows.len() != CI_JOBS.len()
+            || !CI_JOBS.iter().all(|&(name, label)| {
                 rows.iter().any(|j| {
-                    j["name"] == *name
+                    j["name"] == name
                         && j["status"] == "completed"
                         && j["conclusion"] == "success"
                         && j["head_branch"] == "main"
                         && j["head_sha"] == sha
-                        && j["labels"] == json!(["ubuntu-24.04"])
+                        && j["labels"] == json!([label])
                         && j["run_attempt"] == attempt
                         && j["run_id"] == id
                 })
