@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-34:** Review the [VPS sender spacing experiment](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) with the native offline fixture command. Neither sender is wired; the #51 calendar gate stays HOLD.
+
 **INFRA-32-02:** After integrating the fourth CI job, the M3 [GET-only preflight](runbooks/M3_JOBS.md) checks its exact name and runner label alongside the three existing jobs. Core-test stays paused. A review-branch push or PR run is not main evidence.
 
 **INFRA-32:** Review the [isolated Linux timer CI job](runbooks/THINKPAD_PILOT.md#required-ci-verifier-for-both-linux-kits-infra-32) at the exact CI SHA. Both Git pairs and four negative controls require a provisioned stable systemd 257+ runner. No rollout or target evidence.

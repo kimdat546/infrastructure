@@ -161,3 +161,67 @@ the other nodes. D1 stores device observation time. The successful process exit
 bounds the time of the HTTP acknowledgement. Compare host and service health
 to baseline during both runs. On regression, immediately follow the pause
 procedure and recheck health. Keep raw evidence out of Git.
+
+### Offline sender-spacing prototype (INFRA-34)
+
+**Cutover and rollback remain HOLD.** This is a Unix integration-test module
+in `infra-native`, not a CLI, startup path, installer or runtime option.
+The checked-in `infra-agent push vps` still runs `observe` then `push`; no
+deployed sender uses a spacing guard. Replay from the repo root:
+
+```sh
+CARGO_TARGET_DIR="$PWD/.local/target" cargo test --locked --offline -p infra-native --test vps_spacing
+```
+
+The test seeds a **synthetic previous completion**, never a live DB row or an
+assumption that a first send is safe. Fixtures live only in new subdirectories
+of `.local/vps-spacing-tests/`. A synchronous fake sender consumes one observed
+timestamp and cannot emit again after reporting completion. The guard:
+
+1. Exclusively creates a fixed writer file (nonblocking interprocess lock),
+   syncs it and its directory, and reads a versioned, checksummed bound.
+   Missing, malformed or in-flight history never bootstraps a new sender.
+2. Checks both clocks on the same boot against that bound. Less than 60 actual
+   seconds is a clean refusal; no polling, retries or backfill. Writes and
+   syncs an in-flight record via exclusive temporary file, atomic rename and
+   parent directory sync **before** an observation/send can occur. Rechecks
+   the clock at observation; arbitrary reservation delay is not send time.
+3. Only after the one synchronous operation has positively finished, reads
+   both clocks again. This **post-completion upper bound**, not the reservation
+   time or nominal timeout, conservatively bounds any local observation/send
+   in that attempt. Publishes and syncs this bound before releasing the writer.
+   It does not establish remote receipt or the time of D1 ingestion.
+
+The fixture uses full-resolution nanoseconds: both monotonic elapsed time
+and UTC advancement must agree exactly, with the same nonzero boot identity.
+Missing clocks, regressions or inconsistent advancement hold; a forward UTC
+step cannot buy an early send. These synthetic, coherent pairs are **not** a
+host clock adapter. Integration needs independent same-boot monotonic readings,
+verified observation timestamps and conservative bounds on clock sampling,
+steps/slew and resolution. Agreement at two endpoints cannot detect an
+intervening step and reversal. Never substitute rounded uptime/wall seconds
+or a process-relative `Instant`.
+
+**Storage and recovery assumptions:** one trusted local filesystem and stable
+private directory for every writer, exclusive create, same-filesystem rename,
+durable file *and directory* sync. No hostile/cooperating-process bypass,
+restored old snapshots, unsynchronised filesystem replicas or out-of-band
+unlink/replacement. The digest detects damage, not replay of a valid old
+checkpoint. Unknown transport completion, process death or an I/O fault can
+leave a writer, in-flight record or temporary file indefinitely. **Do not
+clear them, infer expiry or re-seed on error.** A torn release can leave an
+old writer blocking progress; a release can only follow a durable final bound
+(or a refusal before observation). Availability is deliberately sacrificed.
+Recovery/migration would require quiescing **all** senders and descendants,
+establishing a trusted upper bound and clock continuity, and separately
+reviewing a recovery protocol; none exists in this change.
+
+The Git VPS unit uses `DynamicUser=yes`, `ProtectSystem=strict`, private temp
+and no `StateDirectory=` or approved persistent writable path. Neither its
+key on standard input nor temp space can serve as this journal. No access or
+unit change is proposed here. Integration still needs reviewed storage and
+ownership, bootstrap/recovery, an actual clock adapter, exact ordering around
+the real observation and bounded transport (including child quiescence), and
+power-loss/integration testing on the intended filesystem. Timer revision
+reconciliation, interruption-safe rollback, manager-wide reload and M6
+coverage are separate unsolved gates.

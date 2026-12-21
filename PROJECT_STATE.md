@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-34:** Native fixture-only VPS spacing guard. No durable sender journal is provisioned by the VPS unit; no runtime integration, rollout or recovery approval.
+
 **INFRA-32-02:** Owner reports four green jobs on both the push and draft PR #50, including systemd 259 on the timer job. This is not a main push receipt. The offline M3 compatibility change requires all four jobs; no M3 dispatch or target verification.
 
 **INFRA-32:** Proposed standard Ubuntu 26.04 CI verification of both Linux timer pairs with real executables. No hosted job or target validation is claimed by the source change.
