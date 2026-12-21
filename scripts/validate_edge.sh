@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$PWD/apps/dashboard/node_modules/.bin:$PATH"
 # Edge CI already provisions Node 24. No unit activation or network for this test.
+node --test scripts/mac-vps-cadence.test.ts
 node --test scripts/thinkpad-timer.test.ts
 node apps/edge/miniflare-qa.ts
 cargo build --offline --locked -p infra-api --bin infra-api
