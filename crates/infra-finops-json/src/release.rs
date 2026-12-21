@@ -12,19 +12,21 @@
 //! - a failed post-check deploys the previous version recorded and verified at
 //!   plan time, then verifies it the same way. No automatic retry beyond that.
 //! - errors and evidence carry fixed messages only, never API bodies or tokens.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
 
-pub const PLAN_SCHEMA: &str = "infra-release-plan-v1";
-pub const EVIDENCE_SCHEMA: &str = "infra-release-evidence-v1";
+pub const PLAN_SCHEMA: &str = "infra-release-plan-v2";
+pub const EVIDENCE_SCHEMA: &str = "infra-release-evidence-v2";
+const PROJECT: &str = "kimdat546/infrastructure";
 /// Staging-only fault injection: a real, deployable candidate whose denial body
 /// differs, so the body post-check must fail and trigger the automatic rollback.
 pub const DRILL_BROKEN: &str = "broken-candidate";
 const DRILL_FROM: &str = "request_denied";
 const DRILL_TO: &str = "release_drill_broken";
 
-#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Binding {
     pub name: String,
@@ -32,7 +34,7 @@ pub struct Binding {
     pub kind: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModuleSpec {
     pub name: String,
@@ -40,7 +42,7 @@ pub struct ModuleSpec {
     pub source: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Check {
     pub name: String,
@@ -59,14 +61,14 @@ pub struct Check {
     pub cache_control_contains: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     Staging,
     Production,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
 pub enum WorkersDev {
     /// workers.dev and previews must stay off (production custom domain).
@@ -76,7 +78,7 @@ pub enum WorkersDev {
     DuringProbes,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Timing {
     pub settle_seconds: u64,
@@ -85,7 +87,7 @@ pub struct Timing {
     pub confirm_rounds: u32,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Target {
     pub name: String,
@@ -252,11 +254,13 @@ pub struct Reply {
 
 /// Cloudflare Workers API surface used by the tool. Implementations must map
 /// failures to fixed strings and never include response bodies or tokens.
+pub type Deployment = (String, Vec<(String, u32)>);
+
 pub trait Api {
     fn account_matches(&mut self) -> Result<bool, String>;
     fn script_exists(&mut self, script: &str) -> Result<bool, String>;
     /// Versions of the latest deployment with their traffic percentage.
-    fn active(&mut self, script: &str) -> Result<Vec<(String, u32)>, String>;
+    fn active(&mut self, script: &str) -> Result<Deployment, String>;
     fn version(&mut self, script: &str, id: &str) -> Result<VersionInfo, String>;
     fn content(&mut self, script: &str, id: &str) -> Result<Vec<(String, Vec<u8>)>, String>;
     /// (workers.dev enabled, previews enabled)
@@ -275,7 +279,7 @@ pub trait Api {
         metadata: &Value,
         modules: &[Artifact],
     ) -> Result<(), String>;
-    fn deploy(&mut self, script: &str, version: &str, message: &str) -> Result<(), String>;
+    fn deploy(&mut self, script: &str, version: &str, message: &str) -> Result<String, String>;
 }
 
 /// Unauthenticated HTTP probes plus the wait between rounds.
@@ -331,6 +335,7 @@ pub fn check_artifacts(target: &Target, modules: &[Artifact]) -> Result<(), Stri
 /// Live bindings: every required one present with its type, nothing outside
 /// required + optional. Only names and types are compared.
 pub fn check_bindings(target: &Target, live: &[Binding]) -> Result<(), String> {
+    binding_map(live)?;
     for r in &target.required_bindings {
         if !live.contains(r) {
             return Err(format!(
@@ -341,7 +346,7 @@ pub fn check_bindings(target: &Target, live: &[Binding]) -> Result<(), String> {
     }
     for b in live {
         if !target.required_bindings.contains(b) && !target.optional_bindings.contains(b) {
-            return Err(format!("unexpected binding or type: {}", b.name));
+            return Err("unexpected binding or type".into());
         }
     }
     Ok(())
@@ -368,8 +373,12 @@ pub fn compare_live(expected: &[Value], live: &[(String, Vec<u8>)]) -> Result<()
     if expected.len() != live.len() {
         return Err("live module count differs".into());
     }
+    let mut names = std::collections::BTreeSet::new();
     for e in expected {
-        let name = e["name"].as_str().unwrap_or_default();
+        let name = e["name"].as_str().ok_or("missing module name")?;
+        if !names.insert(name) {
+            return Err("duplicate module name".into());
+        }
         let Some((_, bytes)) = live.iter().find(|(n, _)| n == name) else {
             return Err(format!("live module missing: {name}"));
         };
@@ -388,10 +397,11 @@ pub fn evaluate(check: &Check, reply: &Reply) -> Result<(), String> {
         return Err(format!("{}: status {}", check.name, reply.status));
     }
     if let Some(prefix) = &check.location_prefix
-        && !reply
-            .location
-            .as_deref()
-            .is_some_and(|l| l.starts_with(prefix.as_str()))
+        && !reply.location.as_deref().is_some_and(|url| {
+            url.strip_prefix(prefix.as_str()).is_some_and(|tail| {
+                prefix.ends_with('/') || tail.is_empty() || tail.starts_with('?')
+            })
+        })
     {
         return Err(format!("{}: redirect target differs", check.name));
     }
@@ -401,10 +411,10 @@ pub fn evaluate(check: &Check, reply: &Reply) -> Result<(), String> {
         return Err(format!("{}: body differs", check.name));
     }
     if let Some(cc) = &check.cache_control_contains
-        && !reply
-            .cache_control
-            .as_deref()
-            .is_some_and(|v| v.contains(cc.as_str()))
+        && !reply.cache_control.as_deref().is_some_and(|v| {
+            v.split(',')
+                .any(|directive| directive.trim().eq_ignore_ascii_case(cc))
+        })
     {
         return Err(format!("{}: cache-control differs", check.name));
     }
@@ -460,7 +470,9 @@ pub fn run_checks(
     Ok(())
 }
 
-/// Probe base URL; for staging this enables workers.dev (previews off).
+pub(crate) const WINDOW_INCIDENT: &str = "probe_window_unconfirmed";
+pub(crate) const CLOSE_UNCONFIRMED: &str = "cannot confirm workers.dev and previews both disabled";
+
 /// Probe base URL. For staging this enables workers.dev (previews off) and
 /// waits until it answers consistently: right after enabling, some edges
 /// still return 404 (observed 2026-12-19). Any failure closes the window again.
@@ -473,13 +485,16 @@ fn open_window(
     match (&target.base_url, target.workers_dev) {
         (Some(u), WorkersDev::Disabled) => Ok(u.clone()),
         (None, WorkersDev::DuringProbes) => {
-            api.set_workers_dev(&target.script, true)?;
-            log.push(json!({"step":"workers_dev","enabled":true}));
+            // A failed response is not proof that the enable write was rejected.
             let opened = api
-                .workers_dev_base(&target.script)
+                .set_workers_dev(&target.script, true)
+                .and_then(|()| {
+                    log.push(json!({"step":"workers_dev","enabled":true}));
+                    api.workers_dev_base(&target.script)
+                })
                 .and_then(|base| warm_up(probe, &base, target, log).map(|()| base));
             if opened.is_err() {
-                let _ = close_window(api, probe, target, log);
+                close_window(api, probe, target, log)?;
             }
             opened
         }
@@ -527,22 +542,26 @@ fn close_window(
     if target.workers_dev != WorkersDev::DuringProbes {
         return Ok(());
     }
-    let mut state = (true, true);
     for attempt in 1..=CLOSE_ATTEMPTS {
-        api.set_workers_dev(&target.script, false)?;
-        state = api.workers_dev(&target.script)?;
-        if state == (false, false) {
+        // The write may have succeeded even when its response is lost. Only
+        // the independent read of BOTH flags confirms closure.
+        let sent = api.set_workers_dev(&target.script, false);
+        let observed = api.workers_dev(&target.script);
+        if observed == Ok((false, false)) {
             log.push(
                 json!({"step":"workers_dev","enabled":false,"previews":false,"attempt":attempt}),
             );
             return Ok(());
         }
-        probe.sleep(3);
+        log.push(
+            json!({"step":"close_unconfirmed","attempt":attempt,"write_ack":sent.is_ok(),
+            "observed":observed.ok()}),
+        );
+        if attempt < CLOSE_ATTEMPTS {
+            probe.sleep(3);
+        }
     }
-    log.push(
-        json!({"step":"workers_dev","enabled":state.0,"previews":state.1,"attempt":CLOSE_ATTEMPTS}),
-    );
-    Err("workers.dev still enabled after probes".into())
+    Err(CLOSE_UNCONFIRMED.into())
 }
 
 const CLOSE_ATTEMPTS: u32 = 5;
@@ -559,7 +578,7 @@ fn at_rest(api: &mut dyn Api, target: &Target) -> Result<(), String> {
 struct Expect<'a> {
     id: &'a str,
     modules: &'a [Value],
-    bindings: Option<&'a [Binding]>,
+    bindings: &'a [Binding],
 }
 
 fn verify_version(
@@ -571,26 +590,46 @@ fn verify_version(
     log: &mut Vec<Value>,
 ) -> Result<(), String> {
     let (id, expected, expected_bindings) = (want.id, want.modules, want.bindings);
-    let active = single_active(&api.active(&target.script)?)?;
+    let head = current(api, target)?;
+    let active = head.version.as_str();
     if active != id {
         log.push(json!({"step":"active","ok":false,"expected":id,"active":active}));
         return Err("active version is not the expected one".into());
     }
-    let v = api.version(&target.script, id)?;
+    let v = pinned_version(api, target, id)?;
     check_runtime(target, &v)?;
     check_bindings(target, &v.bindings)?;
-    if let Some(b) = expected_bindings
-        && !same_set(b, &v.bindings)
-    {
+    if !same_set(expected_bindings, &v.bindings) {
         return Err("bindings differ from the previous version".into());
     }
     compare_live(expected, &api.content(&target.script, id)?)?;
     log.push(json!({"step":"live_digests","ok":true,"version":id,"number":v.number}));
-    run_checks(probe, base, target, log)
+    run_checks(probe, base, target, log)?;
+    expect_current(api, target, &head)
+}
+
+// A Worker has one binding per name. Equal cardinality + membership is
+// insufficient: [A,A] must not attest [A,B], or even another [A,A].
+fn binding_map(rows: &[Binding]) -> Result<BTreeMap<&str, &str>, &'static str> {
+    let mut map = BTreeMap::new();
+    for b in rows {
+        if !ident(&b.name, 64) || !ident(&b.kind, 32) {
+            return Err("invalid binding name or type");
+        }
+        if map.insert(b.name.as_str(), b.kind.as_str()).is_some() {
+            return Err("duplicate binding name");
+        }
+    }
+    Ok(map)
+}
+
+pub(crate) fn checked_bindings(rows: Vec<Binding>) -> Result<Vec<Binding>, String> {
+    binding_map(&rows)?;
+    Ok(rows)
 }
 
 fn same_set(a: &[Binding], b: &[Binding]) -> bool {
-    a.len() == b.len() && a.iter().all(|x| b.contains(x))
+    matches!((binding_map(a), binding_map(b)), (Ok(x), Ok(y)) if x == y)
 }
 
 fn bindings_json(b: &[Binding]) -> Value {
@@ -602,7 +641,8 @@ fn bindings_json(b: &[Binding]) -> Value {
 }
 
 fn bindings_from(v: &Value) -> Result<Vec<Binding>, String> {
-    serde_json::from_value(v.clone()).map_err(|_| "invalid bindings in plan".to_string())
+    let rows = serde_json::from_value(v.clone()).map_err(|_| "invalid recorded bindings")?;
+    checked_bindings(rows)
 }
 
 pub struct Inputs<'a> {
@@ -612,9 +652,22 @@ pub struct Inputs<'a> {
     pub modules: &'a [Artifact],
     pub drill: Option<&'a str>,
     pub allow_production: bool,
+    /// A recorded, successful staging apply from the operator's local journal.
+    pub staging: Option<(&'a Target, &'a Value)>,
 }
 
-fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
+// No account access or probing is needed to know that this lane is closed.
+pub(crate) fn rollout_lane(command: &str, target: &Target) -> Result<(), String> {
+    if matches!(command, "plan" | "apply")
+        && target.kind == Kind::Production
+        && (target.name != "dashboard" || target.script != "infra-dashboard")
+    {
+        return Err("hold: no approved staging lane for this production target".into());
+    }
+    Ok(())
+}
+
+fn preflight(command: &str, i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
     if i.target.kind == Kind::Production && !i.allow_production {
         return Err(
             "production target requires separate owner authorization (--allow-production)".into(),
@@ -623,7 +676,12 @@ fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
     if !account_hash_ok(i.target, i.account_id) {
         return Err("account does not match the target".into());
     }
-    if i.commit.len() != 40 || !i.commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+    if i.commit.len() != 40
+        || !i
+            .commit
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
         return Err("commit must be a full 40-hex SHA".into());
     }
     match i.drill {
@@ -631,6 +689,7 @@ fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
         Some(DRILL_BROKEN) if i.target.drill_allowed => {}
         Some(_) => return Err("drill not allowed for this target".into()),
     }
+    rollout_lane(command, i.target)?;
     check_artifacts(i.target, i.modules)?;
     if !api.account_matches()? {
         return Err("credential cannot read the expected account".into());
@@ -638,38 +697,171 @@ fn preflight(i: &Inputs<'_>, api: &mut dyn Api) -> Result<(), String> {
     Ok(())
 }
 
+// Identity and record boundaries are shared by every command. The hash detects
+// copying/editing mistakes. It is not a signature by an independent publisher.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Head {
+    deployment: String,
+    version: String,
+}
+
+fn provider_id(value: &str) -> bool {
+    ident(value, 64)
+        && !(matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+fn current(api: &mut dyn Api, target: &Target) -> Result<Head, String> {
+    let (deployment, traffic) = api.active(&target.script)?;
+    let version = single_active(&traffic)?;
+    if !provider_id(&deployment) || !provider_id(&version) {
+        return Err("missing or invalid platform identity".into());
+    }
+    Ok(Head {
+        deployment,
+        version,
+    })
+}
+
+fn expect_current(api: &mut dyn Api, target: &Target, head: &Head) -> Result<(), String> {
+    if current(api, target)? != *head {
+        return Err("live state changed since plan or evidence".into());
+    }
+    Ok(())
+}
+
+fn previous_head(previous: &Value) -> Result<Head, String> {
+    let deployment = plan_field(previous, "deployment")?;
+    let version = plan_field(previous, "version_id")?;
+    if previous["verified"] != true || !provider_id(deployment) || !provider_id(version) {
+        return Err("invalid verified recovery identity".into());
+    }
+    Ok(Head {
+        deployment: deployment.into(),
+        version: version.into(),
+    })
+}
+
+fn pinned_version(api: &mut dyn Api, target: &Target, id: &str) -> Result<VersionInfo, String> {
+    if !provider_id(id) {
+        return Err("expected platform version, not a Git revision".into());
+    }
+    let version = api.version(&target.script, id)?;
+    if version.id != id || version.number == 0 {
+        return Err("wrong version detail or missing platform number".into());
+    }
+    Ok(version)
+}
+
+pub(crate) fn scope(t: &Target) -> Value {
+    json!({
+        "project": PROJECT, "target": t.name, "worker": t.script, "stage": t.kind,
+        "account_sha256": t.account_sha256, "policy_sha256": sha256_hex(json!(t).to_string().as_bytes())
+    })
+}
+
+fn record(t: &Target, mut doc: Value) -> Value {
+    doc["scope"] = scope(t);
+    let hash = sha256_hex(doc.to_string().as_bytes());
+    doc["record_sha256"] = json!(hash);
+    doc
+}
+
+pub(crate) fn validate_record(t: &Target, doc: &Value, schema: &str) -> Result<(), String> {
+    if doc["schema"] != schema || doc["scope"] != scope(t) || doc["target"] != t.name {
+        return Err("unbound, legacy or wrong-scope release record".into());
+    }
+    let commit = plan_field(doc, "commit")?;
+    let mut copy = doc.clone();
+    let sum = copy.as_object_mut().and_then(|o| o.remove("record_sha256"));
+    if commit.len() != 40
+        || !commit
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+        || sum != Some(json!(sha256_hex(copy.to_string().as_bytes())))
+    {
+        return Err("invalid release record or source revision".into());
+    }
+    Ok(())
+}
+
+// Production evidence must describe the *same* reviewed build, not a green
+// check for another Worker. Telemetry has no approved paired staging target.
+fn staging_gate(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<Value, String> {
+    match (i.target.kind, i.staging) {
+        (Kind::Staging, None) => Ok(Value::Null),
+        (Kind::Production, Some((stage, proof)))
+            if i.target.name == "dashboard"
+                && i.target.script == "infra-dashboard"
+                && stage.name == "dashboard-staging"
+                && stage.script == "infra-dashboard-staging"
+                && stage.kind == Kind::Staging
+                && stage.account_sha256 == i.target.account_sha256
+                && stage.build == i.target.build =>
+        {
+            validate_record(stage, proof, EVIDENCE_SCHEMA)?;
+            if proof["command"] != "apply"
+                || proof["outcome"] != "released"
+                || proof["ok"] != true
+                || !proof["drill"].is_null()
+                || proof["commit"] != i.commit
+                || proof["modules"] != json!(digests(i.modules))
+            {
+                return Err("staging release does not cover this candidate".into());
+            }
+            let checked = verify(stage, i.account_id, proof, api, probe)?;
+            if checked["outcome"] == WINDOW_INCIDENT {
+                return Err(CLOSE_UNCONFIRMED.into());
+            }
+            if checked["ok"] != true {
+                return Err("current staging checks did not pass".into());
+            }
+            Ok(proof.clone())
+        }
+        _ => Err("required matched staging evidence unavailable for this target".into()),
+    }
+}
+
 /// Read-only plan. Verifies the current version (the rollback target) is
 /// healthy before anything changes.
 pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<Value, String> {
-    preflight(i, api)?;
+    preflight("plan", i, api)?;
     let t = i.target;
     let mut log = vec![];
     let previous = if api.script_exists(&t.script)? {
         at_rest(api, t)?;
-        let id = single_active(&api.active(&t.script)?)?;
-        let v = api.version(&t.script, &id)?;
+        let head = current(api, t)?;
+        let id = &head.version;
+        let v = pinned_version(api, t, id)?;
         check_runtime(t, &v)?;
         check_bindings(t, &v.bindings)?;
-        let live = api.content(&t.script, &id)?;
+        let live = api.content(&t.script, id)?;
         let mods: Vec<Value> = live
             .iter()
             .map(|(n, b)| json!({"name": n, "bytes": b.len(), "sha256": sha256_hex(b)}))
             .collect();
+        if mods.is_empty() {
+            return Err("no recovery module evidence".into());
+        }
+        compare_live(&mods, &live)?;
         let base = open_window(api, probe, t, &mut log)?;
         let checked = run_checks(probe, &base, t, &mut log);
         close_window(api, probe, t, &mut log)?;
         checked.map_err(|e| {
             format!("current version failed its post-checks; not a verified rollback target: {e}")
         })?;
-        json!({"version_id": id, "number": v.number, "modules": mods,
+        expect_current(api, t, &head)?;
+        json!({"version_id": id, "deployment": head.deployment, "number": v.number, "modules": mods,
                "bindings": bindings_json(&v.bindings), "verified": true})
     } else if t.bootstrap_allowed {
         Value::Null
     } else {
         return Err("script does not exist and bootstrap is not allowed".into());
     };
-    Ok(json!({
+    let staging = staging_gate(i, api, probe)?;
+    let doc = json!({
         "schema": PLAN_SCHEMA,
+        "staging": staging,
         "target": t.name,
         "production": t.kind == Kind::Production,
         "script": t.script,
@@ -681,13 +873,54 @@ pub fn plan(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<
         "compatibility_date": t.compatibility_date,
         "previous": previous,
         "log": log,
-    }))
+    });
+    Ok(record(t, doc))
 }
 
 fn plan_field<'a>(plan: &'a Value, key: &str) -> Result<&'a str, String> {
     plan[key]
         .as_str()
         .ok_or_else(|| format!("plan field missing: {key}"))
+}
+
+fn recovery_bytes(api: &mut dyn Api, t: &Target, previous: &Value) -> Result<Vec<Binding>, String> {
+    let head = previous_head(previous)?;
+    let v = pinned_version(api, t, &head.version)?;
+    check_runtime(t, &v)?;
+    check_bindings(t, &v.bindings)?;
+    let bindings = bindings_from(&previous["bindings"])?;
+    if previous["number"] != v.number || !same_set(&bindings, &v.bindings) {
+        return Err("recovery version or bindings changed since plan".into());
+    }
+    let modules = previous["modules"]
+        .as_array()
+        .ok_or("missing recovery digests")?;
+    if modules.is_empty() {
+        return Err("empty recovery digests".into());
+    }
+    compare_live(modules, &api.content(&t.script, &head.version)?)?;
+    Ok(bindings)
+}
+
+fn guarded_deploy(
+    api: &mut dyn Api,
+    t: &Target,
+    from: &Head,
+    to: &str,
+    message: &str,
+) -> Result<Head, String> {
+    if from.version == to || !provider_id(to) {
+        return Err("invalid platform transition".into());
+    }
+    expect_current(api, t, from)?;
+    let deployment = api.deploy(&t.script, to, message)?;
+    if !provider_id(&deployment) || deployment == from.deployment {
+        return Err("deployment returned no new platform identity".into());
+    }
+    Ok(Head {
+        deployment,
+        version: to.into(),
+    })
 }
 
 /// Upload, deploy and verify; roll back automatically on a failed post-check.
@@ -699,14 +932,17 @@ pub fn apply(
     probe: &mut dyn Probe,
 ) -> Result<Value, String> {
     let t = i.target;
-    if plan_doc["schema"] != PLAN_SCHEMA
+    validate_record(t, plan_doc, PLAN_SCHEMA)?;
+    if plan_doc["script"] != t.script
+        || plan_doc["account_sha256"] != t.account_sha256
+        || plan_doc["production"] != (t.kind == Kind::Production)
         || plan_field(plan_doc, "target")? != t.name
         || plan_field(plan_doc, "commit")? != i.commit
         || plan_doc["drill"].as_str() != i.drill
     {
         return Err("plan does not match target/commit/drill".into());
     }
-    preflight(i, api)?;
+    preflight("apply", i, api)?;
     let planned = plan_doc["modules"]
         .as_array()
         .ok_or("plan modules missing")?
@@ -714,12 +950,15 @@ pub fn apply(
     if Value::Array(digests(i.modules)) != Value::Array(planned.clone()) {
         return Err("rebuilt artifacts do not reproduce the planned digests".into());
     }
+    if staging_gate(i, api, probe)? != plan_doc["staging"] {
+        return Err("staging proof differs from the plan".into());
+    }
     let previous = &plan_doc["previous"];
     let mut log = vec![];
     let tag = &i.commit[..12];
     let message = format!("infra release {} {}", t.name, i.commit);
     let annotations = json!({"workers/message": message, "workers/tag": tag});
-    let (candidate, prev) = if previous.is_null() {
+    let (head, prev) = if previous.is_null() {
         if !t.bootstrap_allowed || api.script_exists(&t.script)? {
             return Err("live state changed since plan (script now exists)".into());
         }
@@ -727,25 +966,17 @@ pub fn apply(
             "compatibility_flags": t.compatibility_flags, "bindings": [], "annotations": annotations});
         api.create_script(&t.script, &meta, i.modules)?;
         log.push(json!({"step":"create_script","ok":true}));
-        let id = single_active(&api.active(&t.script)?)?;
-        (id, None)
+        (current(api, t)?, None)
     } else {
-        let prev_id = previous["version_id"]
-            .as_str()
-            .ok_or("plan previous missing")?;
-        let prev_bindings = bindings_from(&previous["bindings"])?;
-        if previous["verified"] != true {
-            return Err("previous version was not verified at plan time".into());
-        }
+        let prev_head = previous_head(previous)?;
         at_rest(api, t)?;
-        let now = single_active(&api.active(&t.script)?)?;
-        if now != prev_id {
-            return Err("live state changed since plan (active version differs)".into());
-        }
-        let v = api.version(&t.script, prev_id)?;
-        if !same_set(&v.bindings, &prev_bindings) {
-            return Err("live bindings changed since plan".into());
-        }
+        expect_current(api, t, &prev_head)?;
+        let prev_bindings = recovery_bytes(api, t, previous)?;
+        let base = open_window(api, probe, t, &mut log)?;
+        let checked = run_checks(probe, &base, t, &mut log);
+        close_window(api, probe, t, &mut log)?;
+        checked?;
+        expect_current(api, t, &prev_head)?;
         let inherit: Vec<Value> = prev_bindings
             .iter()
             .map(|b| json!({"name": b.name, "type": "inherit"}))
@@ -754,13 +985,28 @@ pub fn apply(
             "compatibility_flags": t.compatibility_flags, "bindings": inherit, "annotations": annotations});
         let id = api.upload_version(&t.script, &meta, i.modules)?;
         log.push(json!({"step":"upload_version","ok":true,"version":id}));
-        api.deploy(&t.script, &id, &message)?;
+        let uploaded = pinned_version(api, t, &id)?;
+        check_runtime(t, &uploaded)?;
+        if uploaded.number
+            <= previous["number"]
+                .as_u64()
+                .ok_or("invalid previous number")?
+            || !same_set(&uploaded.bindings, &prev_bindings)
+        {
+            return Err("uploaded version number or inherited bindings differ".into());
+        }
+        compare_live(&planned, &api.content(&t.script, &id)?)?;
+        let head = guarded_deploy(api, t, &prev_head, &id, &message)?;
         log.push(json!({"step":"deploy","ok":true,"version":id,"percentage":100}));
-        (id, Some((prev_id.to_string(), prev_bindings)))
+        (head, Some((prev_head.version, prev_bindings)))
     };
+    let candidate = &head.version;
+    let mut restored = Value::Null;
+    let mut window_incident = false;
     let base = match open_window(api, probe, t, &mut log) {
         Ok(b) => b,
         Err(e) => {
+            window_incident = e == CLOSE_UNCONFIRMED;
             log.push(json!({"step":"probe_window","ok":false,"error":e}));
             String::new()
         }
@@ -769,11 +1015,13 @@ pub fn apply(
         Err("probe window unavailable".to_string())
     } else {
         let want = Expect {
-            id: &candidate,
+            id: candidate,
             modules: &planned,
-            bindings: prev.as_ref().map(|p| p.1.as_slice()),
+            bindings: prev.as_ref().map_or(&[], |p| p.1.as_slice()),
         };
-        verify_version(api, probe, &base, t, want, &mut log)
+        expect_current(api, t, &head)
+            .and_then(|()| verify_version(api, probe, &base, t, want, &mut log))
+            .and_then(|()| expect_current(api, t, &head))
     };
     let mut outcome = "released";
     let mut failure = Value::Null;
@@ -783,13 +1031,14 @@ pub fn apply(
             None => "failed_no_rollback_target",
             Some((prev_id, prev_bindings)) => {
                 log.push(json!({"step":"rollback","reason":e,"to":prev_id}));
-                let back = api
-                    .deploy(
-                        &t.script,
-                        prev_id,
-                        &format!("infra release rollback {}", t.name),
-                    )
-                    .and_then(|()| {
+                let back = recovery_bytes(api, t, previous)
+                    .and_then(|_| {
+                        let msg = format!("infra release rollback {}", t.name);
+                        guarded_deploy(api, t, &head, prev_id, &msg)
+                    })
+                    .and_then(|back| {
+                        restored = json!(back);
+                        expect_current(api, t, &back)?;
                         let expected = previous["modules"].as_array().cloned().unwrap_or_default();
                         if base.is_empty() {
                             return Err("probe window unavailable".into());
@@ -797,9 +1046,10 @@ pub fn apply(
                         let want = Expect {
                             id: prev_id,
                             modules: &expected,
-                            bindings: Some(prev_bindings),
+                            bindings: prev_bindings,
                         };
-                        verify_version(api, probe, &base, t, want, &mut log)
+                        verify_version(api, probe, &base, t, want, &mut log)?;
+                        expect_current(api, t, &back)
                     });
                 match back {
                     Ok(()) => "rolled_back",
@@ -811,15 +1061,25 @@ pub fn apply(
             }
         };
     }
-    if let Err(e) = close_window(api, probe, t, &mut log) {
+    if !base.is_empty()
+        && let Err(e) = close_window(api, probe, t, &mut log)
+    {
         log.push(json!({"step":"close_window","ok":false,"error":e}));
-        if outcome == "released" {
-            outcome = "released_window_open";
-        }
+        window_incident = true;
     }
-    Ok(json!({
+    // Keep the traffic/recovery verdict even if the probe-window incident
+    // takes precedence. A prior close failure is never silently downgraded.
+    let traffic_outcome = outcome;
+    if window_incident {
+        outcome = WINDOW_INCIDENT;
+    }
+    let doc = json!({
         "schema": EVIDENCE_SCHEMA,
         "command": "apply",
+        "plan_sha256": plan_doc["record_sha256"],
+        "staging_sha256": plan_doc["staging"]["record_sha256"],
+        "candidate_head": head,
+        "restored_head": restored,
         "target": t.name,
         "script": t.script,
         "account_sha256": t.account_sha256,
@@ -829,10 +1089,22 @@ pub fn apply(
         "candidate": candidate,
         "previous": previous,
         "outcome": outcome,
+        "traffic_outcome": traffic_outcome,
+        "window_failure": if window_incident { Some(CLOSE_UNCONFIRMED) } else { None },
         "ok": outcome == "released",
         "failure": failure,
         "log": log,
-    }))
+    });
+    Ok(record(t, doc))
+}
+
+fn evidence_head(evidence: &Value, field: &str, id: &str) -> Result<Head, String> {
+    let head: Head = serde_json::from_value(evidence[field].clone())
+        .map_err(|_| "missing verified deployment identity")?;
+    if head.version != id || !provider_id(&head.version) || !provider_id(&head.deployment) {
+        return Err("recorded deployment/version mismatch".into());
+    }
+    Ok(head)
 }
 
 /// Re-verify that the version recorded in evidence is live and healthy.
@@ -843,31 +1115,45 @@ pub fn verify(
     api: &mut dyn Api,
     probe: &mut dyn Probe,
 ) -> Result<Value, String> {
-    if !account_hash_ok(target, account_id) || evidence["target"] != target.name.as_str() {
+    validate_record(target, evidence, EVIDENCE_SCHEMA)?;
+    if !account_hash_ok(target, account_id) || evidence["script"] != target.script {
         return Err("evidence/account does not match the target".into());
     }
     if !api.account_matches()? {
         return Err("credential cannot read the expected account".into());
     }
     let (id, modules, bindings) = match evidence["outcome"].as_str() {
-        Some("released") => (
+        Some("released") if evidence["command"] == "apply" && evidence["ok"] == true => (
             evidence["candidate"].as_str(),
             &evidence["modules"],
-            None::<Vec<Binding>>,
+            match evidence.get("previous") {
+                Some(Value::Null) if target.bootstrap_allowed => vec![],
+                Some(p) => bindings_from(&p["bindings"])?,
+                None => return Err("missing recorded binding source".into()),
+            },
         ),
-        Some("restored") if evidence["command"] == "rollback" => (
-            evidence["restored"].as_str(),
-            &evidence["modules"],
-            Some(bindings_from(&evidence["bindings"])?),
-        ),
-        Some("rolled_back") => (
+        Some("restored") if evidence["command"] == "rollback" && evidence["ok"] == true => {
+            let b = bindings_from(&evidence["bindings"])?;
+            if !same_set(&b, &bindings_from(&evidence["previous"]["bindings"])?) {
+                return Err("restored bindings differ from the recovery record".into());
+            }
+            (evidence["restored"].as_str(), &evidence["modules"], b)
+        }
+        Some("rolled_back") if evidence["command"] == "apply" => (
             evidence["previous"]["version_id"].as_str(),
             &evidence["previous"]["modules"],
-            Some(bindings_from(&evidence["previous"]["bindings"])?),
+            bindings_from(&evidence["previous"]["bindings"])?,
         ),
         _ => return Err("evidence has no verified live version".into()),
     };
     let id = id.ok_or("evidence version missing")?.to_string();
+    let field = if evidence["outcome"] == "released" {
+        "candidate_head"
+    } else {
+        "restored_head"
+    };
+    let head = evidence_head(evidence, field, &id)?;
+    expect_current(api, target, &head)?;
     let modules = modules
         .as_array()
         .ok_or("evidence modules missing")?
@@ -878,15 +1164,21 @@ pub fn verify(
     let want = Expect {
         id: &id,
         modules: &modules,
-        bindings: bindings.as_deref(),
+        bindings: &bindings,
     };
-    let r = verify_version(api, probe, &base, target, want, &mut log);
+    let r = verify_version(api, probe, &base, target, want, &mut log)
+        .and_then(|()| expect_current(api, target, &head));
     let closed = close_window(api, probe, target, &mut log);
-    Ok(
-        json!({"schema": EVIDENCE_SCHEMA, "command": "verify", "target": target.name,
+    let doc = json!({"schema": EVIDENCE_SCHEMA, "command": "verify", "target": target.name,
+        "script": target.script, "commit": evidence["commit"], "modules": modules,
+        "candidate": evidence["candidate"], "previous": evidence["previous"], "head": head,
+        "candidate_modules": evidence.get("candidate_modules").unwrap_or(&evidence["modules"]),
+        "staging_sha256": evidence["staging_sha256"],
+        "source_sha256": evidence["record_sha256"], "plan_sha256": evidence["plan_sha256"],
         "version": id, "ok": r.is_ok() && closed.is_ok(),
-        "failure": r.err().or(closed.err()), "log": log}),
-    )
+        "outcome": if closed.is_err() { WINDOW_INCIDENT } else if r.is_ok() { "ok" } else { "failed" },
+        "probe_failure": r.as_ref().err(), "failure": closed.err().or(r.err()), "log": log});
+    Ok(record(target, doc))
 }
 
 /// Manual rollback to the previous version recorded (and verified) in an
@@ -904,8 +1196,10 @@ pub fn rollback(
             "production target requires separate owner authorization (--allow-production)".into(),
         );
     }
+    validate_record(target, evidence, EVIDENCE_SCHEMA)?;
     if !account_hash_ok(target, account_id)
-        || evidence["target"] != target.name.as_str()
+        || evidence["script"] != target.script
+        || evidence["account_sha256"] != target.account_sha256
         || evidence["command"] != "apply"
     {
         return Err("evidence/account does not match the target".into());
@@ -924,31 +1218,59 @@ pub fn rollback(
         return Err("credential cannot read the expected account".into());
     }
     at_rest(api, target)?;
-    let superseded = single_active(&api.active(&target.script)?)?;
+    let candidate = plan_field(evidence, "candidate")?;
+    let head = evidence_head(evidence, "candidate_head", candidate)?;
+    let active = current(api, target)?;
+    let superseded = &active.version;
     let mut log = vec![json!({"step":"superseded","version":superseded})];
     if superseded == prev_id {
         return Err("previous version is already active; nothing to roll back".into());
     }
+    if active != head {
+        return Err("active candidate or deployment differs; refusing stale rollback".into());
+    }
+    let candidate_modules = evidence["modules"]
+        .as_array()
+        .ok_or("missing candidate digests")?;
+    let live = pinned_version(api, target, candidate)?;
+    if !same_set(&live.bindings, &bindings) {
+        return Err("active candidate bindings differ from the recovery record".into());
+    }
+    compare_live(candidate_modules, &api.content(&target.script, candidate)?)?;
+    recovery_bytes(api, target, prev)?;
     let msg = format!("infra release rollback {}", target.name);
-    api.deploy(&target.script, prev_id, &msg)?;
-    log.push(json!({"step":"deploy","ok":true,"version":prev_id,"percentage":100}));
-    let base = open_window(api, probe, target, &mut log)?;
-    let want = Expect {
-        id: prev_id,
-        modules: &modules,
-        bindings: Some(&bindings),
-    };
-    let r = verify_version(api, probe, &base, target, want, &mut log);
-    let closed = close_window(api, probe, target, &mut log);
-    Ok(
-        json!({"schema": EVIDENCE_SCHEMA, "command": "rollback", "target": target.name,
+    let restore = guarded_deploy(api, target, &head, prev_id, &msg);
+    let mut restored = Value::Null;
+    let checked = restore.and_then(|back| {
+        restored = json!(back);
+        expect_current(api, target, &back)?;
+        log.push(json!({"step":"deploy","ok":true,"version":prev_id,"percentage":100}));
+        let base = open_window(api, probe, target, &mut log)?;
+        let want = Expect {
+            id: prev_id,
+            modules: &modules,
+            bindings: &bindings,
+        };
+        let r = verify_version(api, probe, &base, target, want, &mut log)
+            .and_then(|()| expect_current(api, target, &back));
+        let closed = close_window(api, probe, target, &mut log);
+        closed.and(r)
+    });
+    let doc = json!({"schema": EVIDENCE_SCHEMA, "command": "rollback", "target": target.name,
+        "source_sha256": evidence["record_sha256"], "plan_sha256": evidence["plan_sha256"],
+        "commit": evidence["commit"], "candidate": candidate, "candidate_head": head,
+        "previous": prev, "restored_head": restored, "candidate_modules": candidate_modules,
+        "staging_sha256": evidence["staging_sha256"],
         "script": target.script, "account_sha256": target.account_sha256,
         "superseded": superseded, "restored": prev_id,
-        "outcome": if r.is_ok() && closed.is_ok() { "restored" } else { "restore_failed" },
+        "outcome": match &checked {
+            Err(e) if e == CLOSE_UNCONFIRMED => WINDOW_INCIDENT,
+            Ok(()) => "restored",
+            Err(_) => "restore_failed",
+        },
         "modules": modules, "bindings": bindings_json(&bindings),
-        "ok": r.is_ok() && closed.is_ok(),
-        "failure": r.err().or(closed.err()), "log": log}),
-    )
+        "ok": checked.is_ok(), "failure": checked.err(), "log": log});
+    Ok(record(target, doc))
 }
 
 #[cfg(test)]
@@ -1005,6 +1327,8 @@ mod tests {
 
     #[derive(Default)]
     struct World {
+        generation: u64,
+        drift_after_deploy: bool,
         exists: bool,
         account_ok: bool,
         active: Vec<(String, u32)>,
@@ -1015,6 +1339,11 @@ mod tests {
         sleeps: u64,
         stale_wd_reads: u32,
         lag_after_close: u32,
+        lose_enable_ack: bool,
+        lose_close_ack: bool,
+        preview_lingers: bool,
+        uploaded_bindings: Option<Vec<Binding>>,
+        reject_http: bool,
         unreachable: bool,
     }
 
@@ -1035,8 +1364,9 @@ mod tests {
         fn script_exists(&mut self, _: &str) -> Result<bool, String> {
             Ok(self.w().exists)
         }
-        fn active(&mut self, _: &str) -> Result<Vec<(String, u32)>, String> {
-            Ok(self.w().active.clone())
+        fn active(&mut self, _: &str) -> Result<Deployment, String> {
+            let w = self.w();
+            Ok((format!("deployment-{}", w.generation), w.active.clone()))
         }
         fn version(&mut self, _: &str, id: &str) -> Result<VersionInfo, String> {
             let w = self.w();
@@ -1059,7 +1389,10 @@ mod tests {
         fn set_workers_dev(&mut self, _: &str, enabled: bool) -> Result<(), String> {
             let mut w = self.w();
             w.calls.push(format!("wd:{enabled}"));
-            w.wd = (enabled, false);
+            w.wd = (enabled, !enabled && w.preview_lingers);
+            if (enabled && w.lose_enable_ack) || (!enabled && w.lose_close_ack) {
+                return Err("synthetic lost response".into());
+            }
             if !enabled && w.stale_wd_reads == 0 {
                 // Status reads lag the write once per close.
                 w.stale_wd_reads = std::mem::take(&mut w.lag_after_close);
@@ -1086,8 +1419,9 @@ mod tests {
                 .iter()
                 .map(|m| (m.name.clone(), m.bytes.clone()))
                 .collect();
+            let inherited = w.uploaded_bindings.take().unwrap_or(prev.bindings);
             w.versions
-                .push((version(&id, prev.number + 1, prev.bindings), content));
+                .push((version(&id, prev.number + 1, inherited), content));
             Ok(id)
         }
         fn create_script(
@@ -1106,14 +1440,19 @@ mod tests {
             w.active = vec![("v1".into(), 100)];
             Ok(())
         }
-        fn deploy(&mut self, _: &str, id: &str, _: &str) -> Result<(), String> {
+        fn deploy(&mut self, _: &str, id: &str, _: &str) -> Result<String, String> {
             let mut w = self.w();
             w.calls.push(format!("deploy:{id}"));
             if w.fail_deploy_of.as_deref() == Some(id) {
                 return Err("deploy failed".into());
             }
             w.active = vec![(id.to_string(), 100)];
-            Ok(())
+            w.generation += 1;
+            let deployment = format!("deployment-{}", w.generation);
+            if w.drift_after_deploy {
+                w.generation += 1;
+            }
+            Ok(deployment)
         }
     }
 
@@ -1128,7 +1467,8 @@ mod tests {
             }
             let id = &w.active[0].0;
             let src = &w.versions.iter().find(|v| &v.0.id == id).unwrap().1[0].1;
-            let body = if String::from_utf8_lossy(src).contains("request_denied") {
+            let denied = String::from_utf8_lossy(src).contains("request_denied");
+            let body = if denied && !w.reject_http {
                 "{\"error\":\"request_denied\"}"
             } else {
                 "{\"error\":\"release_drill_broken\"}"
@@ -1181,6 +1521,7 @@ mod tests {
             modules: mods,
             drill,
             allow_production: false,
+            staging: None,
         }
     }
 
@@ -1212,6 +1553,62 @@ mod tests {
         f.w().account_ok = false;
         let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
         assert!(err.contains("expected account"));
+    }
+
+    #[test]
+    fn binding_identity_is_symmetric_unique_and_order_independent() {
+        let t = target(Kind::Staging);
+        let a = t.required_bindings[0].clone();
+        let b = t.optional_bindings[0].clone();
+        let prior = vec![a.clone(), b.clone()];
+        let duplicate = vec![a.clone(), a.clone()];
+        let mut conflict = a.clone();
+        conflict.kind = b.kind.clone();
+        for bad in [duplicate, vec![a.clone(), conflict]] {
+            assert!(!same_set(&bad, &prior));
+            assert!(!same_set(&prior, &bad));
+            assert!(!same_set(&bad, &bad));
+            assert!(check_bindings(&t, &bad).is_err());
+            assert!(bindings_from(&bindings_json(&bad)).is_err());
+        }
+        assert!(same_set(&[b, a], &prior));
+    }
+
+    #[test]
+    fn uploaded_bindings_must_preserve_optional_as_well_as_required_slots() {
+        let t = target(Kind::Staging);
+        let a = t.required_bindings[0].clone();
+        let b = t.optional_bindings[0].clone();
+        let mods = worker("request_denied");
+        let i = inputs(&t, &mods, None);
+        let f = healthy();
+        f.w().versions[0].0.bindings = vec![a.clone(), b.clone()];
+        let pl = run_plan(&f, &i).unwrap();
+        f.w().uploaded_bindings = Some(vec![a.clone(), a.clone()]);
+        let err = run_apply(&f, &i, &pl).unwrap_err();
+        assert!(err.contains("inherited bindings differ"));
+        assert!(f.w().calls.contains(&"upload:v2".to_string()));
+        assert_eq!(deploys(&f), 0);
+        assert_eq!(f.w().active, [("v1".to_string(), 100)]);
+
+        // An independent release with reordered fields is valid end to end.
+        let f = healthy();
+        let prior = vec![a.clone(), b.clone()];
+        f.w().versions[0].0.bindings = prior.clone();
+        f.w().uploaded_bindings = Some(vec![b, a.clone()]);
+        let pl = run_plan(&f, &i).unwrap();
+        let ev = run_apply(&f, &i, &pl).unwrap();
+        assert_eq!(ev["ok"], true);
+        let verify_live = || verify(&t, ACCOUNT, &ev, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(verify_live()["ok"], true);
+        // Even losing only an optional binding is drift against this receipt.
+        f.w().versions[1].0.bindings = vec![a];
+        assert_eq!(verify_live()["ok"], false);
+        let back = || rollback(&t, ACCOUNT, &ev, false, &mut f.clone(), &mut f.clone());
+        assert!(back().is_err());
+        assert_eq!(deploys(&f), 1);
+        f.w().versions[1].0.bindings = prior;
+        assert_eq!(back().unwrap()["outcome"], "restored");
     }
 
     #[test]
@@ -1364,6 +1761,277 @@ mod tests {
     }
 
     #[test]
+    fn scope_corruption_and_legacy_cannot_authorize_traffic() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let pl = run_plan(&f, &i).unwrap();
+        let ev = run_apply(&f, &i, &pl).unwrap();
+        for field in [
+            "project",
+            "target",
+            "stage",
+            "worker",
+            "account_sha256",
+            "policy_sha256",
+        ] {
+            let mut bad = pl.clone();
+            bad["scope"][field] = json!("other");
+            assert!(run_apply(&f, &i, &bad).is_err());
+            let mut bad = ev.clone();
+            bad["scope"][field] = json!("other");
+            assert!(verify(&t, ACCOUNT, &bad, &mut f.clone(), &mut f.clone()).is_err());
+            assert!(rollback(&t, ACCOUNT, &bad, false, &mut f.clone(), &mut f.clone()).is_err());
+        }
+        let fields = [
+            "schema",
+            "commit",
+            "candidate",
+            "previous",
+            "modules",
+            "plan_sha256",
+        ];
+        for field in fields {
+            let mut bad = ev.clone();
+            bad[field] = Value::Null;
+            assert!(rollback(&t, ACCOUNT, &bad, false, &mut f.clone(), &mut f.clone()).is_err());
+        }
+        let mut bad = pl;
+        bad["schema"] = json!("infra-release-plan-v1");
+        assert!(run_apply(&f, &i, &bad).is_err());
+        assert_eq!(deploys(&f), 1);
+    }
+
+    #[test]
+    fn newer_deployment_or_same_version_reactivation_refuses_rollback() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let pl = run_plan(&f, &i).unwrap();
+        let ev = run_apply(&f, &i, &pl).unwrap();
+        f.w().active = vec![("v3".into(), 100)];
+        assert!(rollback(&t, ACCOUNT, &ev, false, &mut f.clone(), &mut f.clone()).is_err());
+        // ABA: a later deployment put exactly the same candidate back.
+        f.w().active = vec![("v2".into(), 100)];
+        f.w().generation += 1;
+        assert!(rollback(&t, ACCOUNT, &ev, false, &mut f.clone(), &mut f.clone()).is_err());
+        assert!(verify(&t, ACCOUNT, &ev, &mut f.clone(), &mut f.clone()).is_err());
+        f.w().active = vec![("v1".into(), 100)];
+        assert!(run_apply(&f, &i, &pl).is_err());
+        assert_eq!(deploys(&f), 1);
+    }
+
+    #[test]
+    fn drift_during_postcheck_never_auto_restores_over_a_later_deployment() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let pl = run_plan(&f, &i).unwrap();
+        f.w().drift_after_deploy = true;
+        let ev = run_apply(&f, &i, &pl).unwrap();
+        assert_eq!(ev["outcome"], "rollback_failed");
+        assert_eq!(deploys(&f), 1);
+    }
+
+    #[test]
+    fn changed_recovery_artifact_or_version_detail_refuses_before_write() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let pl = run_plan(&f, &i).unwrap();
+        f.w().versions[0].1[0].1.push(0);
+        assert!(run_apply(&f, &i, &pl).is_err());
+        assert_eq!(deploys(&f), 0);
+        assert!(!provider_id(COMMIT));
+    }
+
+    #[test]
+    fn matching_stage_required_and_rechecked_before_production() {
+        let mut s = target(Kind::Staging);
+        s.name = "dashboard-staging".into();
+        s.script = "infra-dashboard-staging".into();
+        let mut p = target(Kind::Production);
+        p.name = "dashboard".into();
+        p.script = "infra-dashboard".into();
+        let mods = worker("request_denied");
+        let stage = healthy();
+        let si = inputs(&s, &mods, None);
+        let ready = run_apply(&stage, &si, &run_plan(&stage, &si).unwrap()).unwrap();
+        let mut i = inputs(&p, &mods, None);
+        i.allow_production = true;
+        assert!(staging_gate(&i, &mut stage.clone(), &mut stage.clone()).is_err());
+        i.staging = Some((&s, &ready));
+        assert!(staging_gate(&i, &mut stage.clone(), &mut stage.clone()).is_ok());
+        i.commit = "0123456789abcdef0123456789abcdef01234567";
+        assert!(staging_gate(&i, &mut stage.clone(), &mut stage.clone()).is_err());
+        i.commit = COMMIT;
+        stage.w().generation += 1;
+        assert!(staging_gate(&i, &mut stage.clone(), &mut stage.clone()).is_err());
+        assert_eq!(deploys(&stage), 1);
+    }
+
+    struct ReleaseWorld {
+        staging: Fake,
+        production: Fake,
+    }
+
+    impl ReleaseWorld {
+        fn worker(&self, script: &str) -> Fake {
+            match script {
+                "infra-dashboard-staging" => self.staging.clone(),
+                "infra-dashboard" => self.production.clone(),
+                _ => panic!("unexpected Worker"),
+            }
+        }
+    }
+
+    impl Api for ReleaseWorld {
+        fn account_matches(&mut self) -> Result<bool, String> {
+            Ok(true)
+        }
+        fn script_exists(&mut self, script: &str) -> Result<bool, String> {
+            self.worker(script).script_exists(script)
+        }
+        fn active(&mut self, script: &str) -> Result<Deployment, String> {
+            self.worker(script).active(script)
+        }
+        fn version(&mut self, script: &str, id: &str) -> Result<VersionInfo, String> {
+            self.worker(script).version(script, id)
+        }
+        fn content(&mut self, script: &str, id: &str) -> Result<Content, String> {
+            self.worker(script).content(script, id)
+        }
+        fn workers_dev(&mut self, script: &str) -> Result<(bool, bool), String> {
+            self.worker(script).workers_dev(script)
+        }
+        fn set_workers_dev(&mut self, script: &str, on: bool) -> Result<(), String> {
+            self.worker(script).set_workers_dev(script, on)
+        }
+        fn workers_dev_base(&mut self, script: &str) -> Result<String, String> {
+            self.worker(script).workers_dev_base(script)
+        }
+        fn upload_version(
+            &mut self,
+            script: &str,
+            meta: &Value,
+            m: &[Artifact],
+        ) -> Result<String, String> {
+            self.worker(script).upload_version(script, meta, m)
+        }
+        fn create_script(&mut self, _: &str, _: &Value, _: &[Artifact]) -> Result<(), String> {
+            panic!("no production bootstrap")
+        }
+        fn deploy(&mut self, script: &str, id: &str, message: &str) -> Result<String, String> {
+            self.worker(script).deploy(script, id, message)
+        }
+    }
+
+    struct ReleaseProbe {
+        staging: Fake,
+        access_ok: bool,
+    }
+
+    impl Probe for ReleaseProbe {
+        fn send(&mut self, base: &str, check: &Check) -> Result<Reply, String> {
+            if base == "https://staging.example" {
+                return self.staging.send(base, check);
+            }
+            assert_eq!(base, "https://infra.example");
+            Ok(Reply {
+                status: if self.access_ok { 302 } else { 200 },
+                location: Some("https://access.example/login/dashboard?next=%2F".into()),
+                ..Reply::default()
+            })
+        }
+        fn sleep(&mut self, _: u64) {}
+    }
+
+    #[test]
+    fn production_uses_its_own_access_gate_and_exact_staged_artifact() {
+        let mut s = target(Kind::Staging);
+        s.name = "dashboard-staging".into();
+        s.script = "infra-dashboard-staging".into();
+        let mut p = target(Kind::Production);
+        p.name = "dashboard".into();
+        p.script = "infra-dashboard".into();
+        p.checks[0].expect_status = vec![302];
+        p.checks[0].location_prefix = Some("https://access.example/login/dashboard".into());
+        p.checks[0].body_equals = None;
+        p.checks[0].cache_control_contains = None;
+        let mut api = ReleaseWorld {
+            staging: healthy(),
+            production: healthy(),
+        };
+        let mut probe = ReleaseProbe {
+            staging: api.staging.clone(),
+            access_ok: true,
+        };
+        let mods = worker("request_denied");
+        let si = inputs(&s, &mods, None);
+        let sp = plan(&si, &mut api, &mut probe).unwrap();
+        let proof = apply(&si, &sp, &mut api, &mut probe).unwrap();
+        let mut pi = inputs(&p, &mods, None);
+        pi.allow_production = true;
+        pi.staging = Some((&s, &proof));
+        let pp = plan(&pi, &mut api, &mut probe).unwrap();
+        for cmd in ["plan", "apply"] {
+            api.staging.w().lag_after_close = 99;
+            let blocked = match cmd {
+                "plan" => plan(&pi, &mut api, &mut probe),
+                _ => apply(&pi, &pp, &mut api, &mut probe),
+            };
+            assert_eq!(blocked.unwrap_err(), CLOSE_UNCONFIRMED);
+            assert!(api.production.w().calls.is_empty());
+            // Reset the simulated lag between the independent cases.
+            api.staging.w().stale_wd_reads = 0;
+        }
+        probe.access_ok = false;
+        assert!(apply(&pi, &pp, &mut api, &mut probe).is_err());
+        assert_eq!(deploys(&api.production), 0);
+        probe.access_ok = true;
+        let ev = apply(&pi, &pp, &mut api, &mut probe).unwrap();
+        assert_eq!(ev["staging_sha256"], proof["record_sha256"]);
+        assert_eq!(ev["ok"], true);
+        assert_eq!(
+            verify(&p, ACCOUNT, &ev, &mut api, &mut probe).unwrap()["ok"],
+            true
+        );
+        let rb = rollback(&p, ACCOUNT, &ev, true, &mut api, &mut probe).unwrap();
+        assert_eq!(rb["outcome"], "restored");
+        assert_eq!(
+            verify(&p, ACCOUNT, &rb, &mut api, &mut probe).unwrap()["ok"],
+            true
+        );
+    }
+
+    #[test]
+    fn target_specific_health_and_access_rules_are_not_interchangeable() {
+        let bytes = include_bytes!("../../../deploy/release/targets.json");
+        let targets = parse_targets(bytes).unwrap();
+        let checks = |name: &str| &targets.iter().find(|t| t.name == name).unwrap().checks;
+        let reply = |status| Reply {
+            status,
+            ..Reply::default()
+        };
+        for c in checks("dashboard") {
+            assert!(evaluate(c, &reply(200)).is_err());
+            assert!(evaluate(c, &reply(302)).is_err());
+        }
+        let health = checks("telemetry")
+            .iter()
+            .find(|c| c.path.starts_with("/v1/stable/"))
+            .unwrap();
+        assert!(evaluate(health, &reply(204)).is_err());
+        for c in checks("dashboard-staging") {
+            assert!(evaluate(c, &reply(403)).is_err());
+        }
+    }
+
+    #[test]
     fn manual_rollback_restores_and_verifies_previous() {
         let t = target(Kind::Staging);
         let mods = worker("request_denied");
@@ -1394,6 +2062,8 @@ mod tests {
         let ev = run_apply(&f, &inputs(&t, &mods, None), &pl).unwrap();
         assert_eq!(ev["outcome"], "released", "{ev}");
         let mut prod = target(Kind::Production);
+        prod.name = "dashboard".into();
+        prod.script = "infra-dashboard".into();
         prod.bootstrap_allowed = false;
         let mut i = inputs(&prod, &mods, None);
         i.allow_production = true;
@@ -1490,7 +2160,43 @@ mod tests {
         f.w().lag_after_close = 99;
         let v = verify(&t, ACCOUNT, &rb, &mut f.clone(), &mut f.clone()).unwrap();
         assert_eq!(v["ok"], false);
-        assert_eq!(v["failure"], "workers.dev still enabled after probes");
+        assert_eq!(v["failure"], CLOSE_UNCONFIRMED);
+        assert_eq!(v["outcome"], WINDOW_INCIDENT);
+    }
+
+    #[test]
+    fn lost_enable_response_still_closes_and_confirms_even_without_close_ack() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        f.w().lose_enable_ack = true;
+        f.w().lose_close_ack = true;
+        let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
+        assert_eq!(err, "synthetic lost response");
+        assert_eq!(f.w().calls, ["wd:true", "wd:false"]);
+        assert_eq!(f.w().wd, (false, false));
+        f.w().preview_lingers = true;
+        let err = run_plan(&f, &inputs(&t, &mods, None)).unwrap_err();
+        assert_eq!(err, CLOSE_UNCONFIRMED);
+        assert_eq!(f.w().wd, (false, true));
+        assert_eq!(deploys(&f), 0);
+    }
+
+    #[test]
+    fn verify_preserves_probe_error_but_escalates_unconfirmed_preview_closure() {
+        let t = target(Kind::Staging);
+        let mods = worker("request_denied");
+        let f = healthy();
+        let i = inputs(&t, &mods, None);
+        let ev = run_apply(&f, &i, &run_plan(&f, &i).unwrap()).unwrap();
+        f.w().reject_http = true;
+        f.w().preview_lingers = true;
+        let v = verify(&t, ACCOUNT, &ev, &mut f.clone(), &mut f.clone()).unwrap();
+        assert_eq!(v["ok"], false);
+        assert_eq!(v["outcome"], WINDOW_INCIDENT);
+        assert_eq!(v["failure"], CLOSE_UNCONFIRMED);
+        assert!(v["probe_failure"].as_str().unwrap().contains("post-check"));
+        assert_eq!(deploys(&f), 1);
     }
 
     #[test]

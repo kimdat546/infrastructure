@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-26:** M5 v2 adds a target-scoped staging gate, deployment-generation checks and non-overwriting local evidence. This is source and fake-test coverage, not a live rollout or verification. The last observed production state below is unchanged.
+
 **INFRA-25:** One scoped Rust view of a dated public inventory row is wired to native CLI/API and an in-process MCP profile. Fixture replay, historical inventory and live health are distinct. No live acceptance or change to deployed Access/MCP.
 
 **INFRA-24:** The Mac CLI now distinguishes project-bound receipts from historical unbound results, including old parity passes on the same pin. This is an offline code change, not evidence that a new job ran.

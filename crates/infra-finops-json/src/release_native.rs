@@ -9,7 +9,7 @@
 use crate::release::{self, Api, Artifact, Binding, Check, Probe, Reply, Target, VersionInfo};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
@@ -70,6 +70,9 @@ pub struct CloudflareApi {
     account: String,
     work: PathBuf,
     seq: u32,
+    publication_attempted: bool,
+    probe_worker: Option<String>,
+    last_deploy_request: Option<String>,
 }
 
 struct Raw {
@@ -87,6 +90,9 @@ impl CloudflareApi {
             account: account.into(),
             work: work.into(),
             seq: 0,
+            publication_attempted: false,
+            probe_worker: None,
+            last_deploy_request: None,
         })
     }
 
@@ -251,7 +257,12 @@ fn script_path(script: &str) -> Result<String, String> {
 }
 
 fn version_id(id: &str) -> Result<&str, String> {
-    if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+    if id.len() != 36
+        || !id.bytes().enumerate().all(|(i, b)| match i {
+            8 | 13 | 18 | 23 => b == b'-',
+            _ => b.is_ascii_hexdigit(),
+        })
+    {
         return Err("invalid version id".into());
     }
     Ok(id)
@@ -281,19 +292,80 @@ pub fn version_modules(result: &Value) -> Result<Vec<(String, Vec<u8>)>, String>
         .collect()
 }
 
-fn bindings_of(v: &Value) -> Vec<Binding> {
-    v.as_array()
-        .map(|a| {
-            a.iter()
-                .filter_map(|b| {
-                    Some(Binding {
-                        name: b["name"].as_str()?.to_string(),
-                        kind: b["type"].as_str()?.to_string(),
-                    })
-                })
-                .collect()
+fn bindings_of(v: &Value) -> Result<Vec<Binding>, String> {
+    let entries = v.as_array().ok_or("missing or invalid binding list")?;
+    let mut rows = Vec::new();
+    for entry in entries {
+        // Provider descriptors may contain other fields. Project only the
+        // two required strings; never serialize a full entry in an error.
+        let name = entry["name"].as_str().ok_or("invalid binding name")?;
+        let kind = entry["type"].as_str().ok_or("invalid binding type")?;
+        rows.push(Binding {
+            name: name.into(),
+            kind: kind.into(),
+        });
+    }
+    release::checked_bindings(rows)
+}
+
+// Fixed UTC calendar seconds and nanoseconds compare chronologically even
+// when two API rows use different fractional precision or no fraction at all.
+fn utc_key(raw: &str) -> Option<(&str, u32)> {
+    let time = raw.strip_suffix('Z')?;
+    let (second, fraction) = match time.split_once('.') {
+        Some((_, "")) => return None,
+        Some(parts) => parts,
+        None => (time, ""),
+    };
+    if second.len() != 19
+        || !second.bytes().enumerate().all(|(i, b)| match i {
+            4 | 7 => b == b'-',
+            10 => b == b'T',
+            13 | 16 => b == b':',
+            _ => b.is_ascii_digit(),
         })
-        .unwrap_or_default()
+        || fraction.len() > 9
+        || !fraction.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let nanos = fraction
+        .bytes()
+        .fold(0, |n, b| n * 10 + u32::from(b - b'0'));
+    Some((second, nanos * 10u32.pow(9 - fraction.len() as u32)))
+}
+
+// Read version and deployment generation from the same response. Accept only
+// the single 100% deployment used by this tool; never round traffic.
+fn deployment_head(r: &Value) -> Result<release::Deployment, String> {
+    let deployments = r["deployments"]
+        .as_array()
+        .ok_or("deployment list malformed")?;
+    let mut latest = None;
+    let mut stamps = std::collections::BTreeSet::new();
+    for d in deployments {
+        let ts = d["created_on"]
+            .as_str()
+            .and_then(utc_key)
+            .ok_or("missing or invalid deployment timestamp")?;
+        if !stamps.insert(ts) {
+            return Err("ambiguous deployment timestamp".into());
+        }
+        if latest.is_none_or(|(last, _)| ts > last) {
+            latest = Some((ts, d));
+        }
+    }
+    let (_, d) = latest.ok_or("no deployment")?;
+    let id = version_id(d["id"].as_str().ok_or("missing deployment id")?)?;
+    let versions = d["versions"].as_array().ok_or("deployment malformed")?;
+    let [v] = versions.as_slice() else {
+        return Err("expected exactly one version at 100%".into());
+    };
+    if v["percentage"].as_f64() != Some(100.0) {
+        return Err("expected exactly one version at 100%".into());
+    }
+    let vid = version_id(v["version_id"].as_str().ok_or("missing active version")?)?;
+    Ok((id.into(), vec![(vid.into(), 100)]))
 }
 
 impl Api for CloudflareApi {
@@ -310,30 +382,10 @@ impl Api for CloudflareApi {
         Ok(list.iter().any(|s| s["id"].as_str() == Some(script)))
     }
 
-    fn active(&mut self, script: &str) -> Result<Vec<(String, u32)>, String> {
+    fn active(&mut self, script: &str) -> Result<release::Deployment, String> {
         let p = format!("{}/deployments", script_path(script)?);
         let r = self.json("GET", &p, &[], "deployment list")?;
-        let deployments = r["deployments"]
-            .as_array()
-            .ok_or("deployment list malformed")?;
-        let latest = deployments
-            .iter()
-            .max_by_key(|d| d["created_on"].as_str().unwrap_or_default().to_string())
-            .ok_or("no deployment")?;
-        latest["versions"]
-            .as_array()
-            .ok_or("deployment malformed")?
-            .iter()
-            .map(|v| {
-                Ok((
-                    v["version_id"]
-                        .as_str()
-                        .ok_or("deployment malformed")?
-                        .to_string(),
-                    v["percentage"].as_f64().ok_or("deployment malformed")? as u32,
-                ))
-            })
-            .collect()
+        deployment_head(&r)
     }
 
     fn version(&mut self, script: &str, id: &str) -> Result<VersionInfo, String> {
@@ -343,7 +395,7 @@ impl Api for CloudflareApi {
         Ok(VersionInfo {
             id: r["id"].as_str().ok_or("version malformed")?.to_string(),
             number: r["number"].as_u64().unwrap_or_default(),
-            bindings: bindings_of(&r["resources"]["bindings"]),
+            bindings: bindings_of(&r["resources"]["bindings"])?,
             compatibility_date: rt["compatibility_date"]
                 .as_str()
                 .unwrap_or_default()
@@ -379,12 +431,20 @@ impl Api for CloudflareApi {
     fn workers_dev(&mut self, script: &str) -> Result<(bool, bool), String> {
         let p = format!("{}/subdomain", script_path(script)?);
         let r = self.json("GET", &p, &[], "workers.dev status")?;
-        Ok((r["enabled"] == true, r["previews_enabled"] == true))
+        Ok((
+            r["enabled"].as_bool().ok_or("missing workers.dev status")?,
+            r["previews_enabled"]
+                .as_bool()
+                .ok_or("missing previews status")?,
+        ))
     }
 
     fn set_workers_dev(&mut self, script: &str, enabled: bool) -> Result<(), String> {
         let p = format!("{}/subdomain", script_path(script)?);
         let body = self.json_body(&json!({"enabled": enabled, "previews_enabled": false}))?;
+        if enabled {
+            self.probe_worker = Some(script.into());
+        }
         self.json("POST", &p, &body, "workers.dev update")
             .map(|_| ())
     }
@@ -406,6 +466,7 @@ impl Api for CloudflareApi {
     ) -> Result<String, String> {
         let p = format!("{}/versions", script_path(script)?);
         let form = self.multipart(metadata, modules)?;
+        self.publication_attempted = true;
         let r = self.json("POST", &p, &form, "version upload")?;
         Ok(version_id(r["id"].as_str().ok_or("upload result malformed")?)?.to_string())
     }
@@ -418,17 +479,21 @@ impl Api for CloudflareApi {
     ) -> Result<(), String> {
         let p = script_path(script)?;
         let form = self.multipart(metadata, modules)?;
+        self.publication_attempted = true;
         self.json("PUT", &p, &form, "script create").map(|_| ())
     }
 
-    fn deploy(&mut self, script: &str, version: &str, message: &str) -> Result<(), String> {
+    fn deploy(&mut self, script: &str, version: &str, message: &str) -> Result<String, String> {
         let p = format!("{}/deployments", script_path(script)?);
         let body = self.json_body(&json!({
             "strategy": "percentage",
             "versions": [{"version_id": version_id(version)?, "percentage": 100}],
             "annotations": {"workers/message": message},
         }))?;
-        self.json("POST", &p, &body, "deployment").map(|_| ())
+        self.publication_attempted = true;
+        self.last_deploy_request = Some(version.into());
+        let r = self.json("POST", &p, &body, "deployment")?;
+        Ok(version_id(r["id"].as_str().ok_or("missing deployment confirmation")?)?.into())
     }
 }
 
@@ -588,25 +653,112 @@ fn now() -> u64 {
         .unwrap_or_default()
 }
 
-fn save(root: &Path, target: &str, command: &str, mut doc: Value) -> Result<PathBuf, String> {
-    let dir = root.join(".local/release").join(target);
-    std::fs::create_dir_all(&dir).map_err(|_| "cannot create .local/release")?;
-    doc["created_at_unix"] = json!(now());
-    let path = dir.join(format!("{}-{command}.json", now()));
-    let text = serde_json::to_string_pretty(&doc).map_err(|_| "cannot encode evidence")?;
-    write_private(&path, text.as_bytes())?;
-    Ok(path)
+fn journal(root: &Path) -> PathBuf {
+    root.join(".local/release")
 }
 
-fn load(path: &str) -> Result<Value, String> {
-    let bytes = read_capped(Path::new(path), 4 * 1024 * 1024)?;
-    serde_json::from_slice(&bytes).map_err(|_| format!("invalid JSON in {path}"))
+fn directory(path: &Path) -> Result<(), String> {
+    if !path.exists() {
+        match std::fs::DirBuilder::new().mode(0o700).create(path) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return Err("cannot create private release directory".into()),
+        }
+    }
+    if !std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir()) {
+        return Err("release directory is not an ordinary directory".into());
+    }
+    Ok(())
+}
+
+fn save(root: &Path, target: &str, command: &str, doc: &Value) -> Result<PathBuf, String> {
+    save_at(root, target, command, doc, now())
+}
+
+fn save_at(
+    root: &Path,
+    target: &str,
+    command: &str,
+    doc: &Value,
+    stamp: u64,
+) -> Result<PathBuf, String> {
+    let dir = journal(root).join(target);
+    directory(&dir)?;
+    let bytes = serde_json::to_vec_pretty(doc).map_err(|_| "cannot encode evidence")?;
+    let digest = release::sha256_hex(&bytes);
+    for slot in 0..4096 {
+        let path = dir.join(format!("{stamp}-{command}-{slot}-{digest}.json"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&path)
+        {
+            Ok(mut file) => {
+                file.write_all(&bytes)
+                    .and_then(|()| file.sync_all())
+                    .map_err(|_| "cannot persist release record")?;
+                std::fs::File::open(&dir)
+                    .and_then(|f| f.sync_all())
+                    .map_err(|_| "cannot persist release directory")?;
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(_) => return Err("cannot create private release record".into()),
+        }
+    }
+    Err("release record slots exhausted; no overwrite".into())
+}
+
+// Do not open arbitrary files from argv. Only mode-private records directly
+// below a reviewed target in this checkout can be used by a new command.
+fn load(root: &Path, path: &str, targets: &[Target]) -> Result<Value, String> {
+    let path = root.join(path);
+    let rel = path
+        .strip_prefix(journal(root))
+        .map_err(|_| "record outside journal")?;
+    let mut parts = rel.iter();
+    let name = parts
+        .next()
+        .and_then(|v| v.to_str())
+        .ok_or("invalid target")?;
+    let file = parts
+        .next()
+        .and_then(|v| v.to_str())
+        .ok_or("invalid record")?;
+    if parts.next().is_some() || !targets.iter().any(|t| t.name == name) {
+        return Err("unexpected release record location".into());
+    }
+    let hash = file
+        .strip_suffix(".json")
+        .and_then(|s| s.rsplit('-').next());
+    let hash = hash
+        .filter(|s| s.len() == 64)
+        .ok_or("unbound historical record")?;
+    let dir = journal(root).join(name);
+    if !std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+        return Err("invalid release record directory".into());
+    }
+    let meta = std::fs::symlink_metadata(&path).map_err(|_| "release record missing")?;
+    if !meta.is_file() || meta.permissions().mode() & 0o077 != 0 {
+        return Err("release record must be a private regular file".into());
+    }
+    let bytes = read_capped(&path, 4 * 1024 * 1024)?;
+    if release::sha256_hex(&bytes) != hash {
+        return Err("incomplete or changed release record".into());
+    }
+    let doc: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid release record")?;
+    if doc["target"] != name {
+        return Err("record belongs to a different target".into());
+    }
+    Ok(doc)
 }
 
 struct Args {
     target: Option<String>,
     commit: Option<String>,
     plan: Option<String>,
+    staging: Option<String>,
     evidence: Option<String>,
     drill: Option<String>,
     allow_production: bool,
@@ -617,6 +769,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
         target: None,
         commit: None,
         plan: None,
+        staging: None,
         evidence: None,
         drill: None,
         allow_production: false,
@@ -628,6 +781,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
             "--target" => a.target = Some(val()?),
             "--commit" => a.commit = Some(val()?),
             "--plan" => a.plan = Some(val()?),
+            "--staging-evidence" => a.staging = Some(val()?),
             "--evidence" => a.evidence = Some(val()?),
             "--drill" => a.drill = Some(val()?),
             "--allow-production" => a.allow_production = true,
@@ -637,58 +791,198 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
-pub const HELP: &str = "infra release plan --target NAME --commit SHA [--drill broken-candidate] [--allow-production]
-infra release apply --plan .local/release/NAME/<ts>-plan.json [--allow-production]
-infra release verify --evidence .local/release/NAME/<ts>-apply.json
-infra release rollback --evidence .local/release/NAME/<ts>-apply.json [--allow-production]
+pub const HELP: &str = "infra release plan --target NAME --commit SHA [--drill broken-candidate] [--staging-evidence FILE] [--allow-production]
+infra release apply --plan FILE [--allow-production]
+infra release verify --evidence FILE
+infra release rollback --evidence FILE [--allow-production]
 Env: INFRA_CF_ACCOUNT_ID (required), CLOUDFLARE_API_TOKEN (optional; else wrangler login),
 INFRA_WRANGLER (optional wrangler path). Evidence: .local/release/ (gitignored). See runbooks/RELEASE.md.";
 
-/// Entry point for `infra release ...`. Exit 0 ok, 1 refused/error,
-/// 3 post-check failed and rolled back, 4 rollback failed (act now).
+fn outcome(doc: &Value) -> &str {
+    doc["outcome"]
+        .as_str()
+        .unwrap_or(if doc["ok"] == false { "failed" } else { "ok" })
+}
+
+fn exit_status(doc: &Value) -> u8 {
+    match outcome(doc) {
+        "ok" | "released" | "restored" => 0,
+        "rolled_back" => 3,
+        "rollback_failed"
+        | "publication_unconfirmed"
+        | "restore_failed"
+        | "failed_no_rollback_target"
+        | "released_window_open"
+        | release::WINDOW_INCIDENT => 4,
+        _ => 1,
+    }
+}
+
+#[derive(Debug)]
+struct Failure {
+    code: u8,
+    detail: String,
+}
+
+impl From<String> for Failure {
+    fn from(detail: String) -> Self {
+        Self { code: 1, detail }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(detail: &str) -> Self {
+        detail.to_owned().into()
+    }
+}
+
+struct Completion<'a> {
+    target: &'a Target,
+    command: &'a str,
+    commit: Option<&'a str>,
+    source: Option<&'a Value>,
+    publication: bool,
+    probe_worker: Option<&'a str>,
+    last_deploy_request: Option<&'a str>,
+}
+
+impl Completion<'_> {
+    fn finish(
+        &self,
+        result: Result<Value, String>,
+        persist: impl FnOnce(&Value) -> Result<PathBuf, String>,
+    ) -> Result<(PathBuf, Value), Failure> {
+        let source = self.source.unwrap_or(&Value::Null);
+        let commit = self.commit.or_else(|| source["commit"].as_str());
+        let doc = match result {
+            Ok(doc) => doc,
+            Err(e) if e == release::CLOSE_UNCONFIRMED || self.publication => {
+                let status = if e == release::CLOSE_UNCONFIRMED {
+                    release::WINDOW_INCIDENT
+                } else {
+                    "publication_unconfirmed"
+                };
+                // Never an actionable plan or recovery receipt. A plan may
+                // have opened staging before producing any source document.
+                json!({"schema":"infra-release-incident-v1","command":self.command,
+                    "target":self.target.name,"scope":release::scope(self.target),
+                    "window_worker":self.probe_worker,"commit":commit,
+                    "source_sha256":source["record_sha256"],"previous":source["previous"]["version_id"],
+                    "previous_deployment":source["previous"]["deployment"],
+                    "last_deploy_request":self.last_deploy_request,
+                    "outcome":status,"ok":false,
+                    "failure":if e == release::CLOSE_UNCONFIRMED { release::CLOSE_UNCONFIRMED }
+                        else { "publication or subsequent verification unconfirmed" }})
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let path = match persist(&doc) {
+            Ok(path) => path,
+            Err(_) if self.publication || exit_status(&doc) == 4 => {
+                // No raw IO error, token, URLs, bindings, HTTP body, full
+                // evidence or fabricated version. Do not repeat publication.
+                let id = |v: Option<&str>| {
+                    v.and_then(|s| version_id(s).ok())
+                        .unwrap_or("unknown")
+                        .to_owned()
+                };
+                let candidate = id(doc["candidate"].as_str().or(source["candidate"].as_str()));
+                let previous = id(doc["previous"]["version_id"]
+                    .as_str()
+                    .or(source["previous"]["version_id"].as_str()));
+                let prior_head = id(doc["previous"]["deployment"]
+                    .as_str()
+                    .or(source["previous"]["deployment"].as_str()));
+                let last = id(self.last_deploy_request);
+                let commit = commit
+                    .filter(|s| s.len() == 40 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .unwrap_or("unknown");
+                let window = if outcome(&doc) == release::WINDOW_INCIDENT {
+                    self.probe_worker.unwrap_or("unknown")
+                } else {
+                    "not-reported"
+                };
+                return Err(Failure {
+                    code: 4,
+                    detail: format!(
+                        "evidence NOT saved durably; stop, inspect live state, do not republish; \
+                         {} {} worker={} commit={commit} window={window} candidate={candidate} \
+                         previous={previous} previous_deployment={prior_head} last_deploy_request={last}",
+                        self.command, self.target.name, self.target.script
+                    ),
+                });
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Ok((path, doc))
+    }
+}
+
+/// Entry point for `infra release ...`: unconfirmed closure, publication or
+/// journal durability after a possible change requires human intervention.
 pub fn main(root: &Path, args: &[String]) -> ExitCode {
     match run(root, args) {
         Ok((path, doc)) => {
-            let outcome =
-                doc["outcome"]
-                    .as_str()
-                    .unwrap_or(if doc["ok"] == false { "failed" } else { "ok" });
             println!(
-                "{} {outcome}: evidence {}",
+                "{} {}: evidence {}",
                 doc["command"].as_str().unwrap_or("plan"),
+                outcome(&doc),
                 path.display()
             );
-            match outcome {
-                "rolled_back" => ExitCode::from(3),
-                "rollback_failed"
-                | "restore_failed"
-                | "failed_no_rollback_target"
-                | "released_window_open" => ExitCode::from(4),
-                "failed" => ExitCode::from(1),
-                _ => ExitCode::SUCCESS,
-            }
+            ExitCode::from(exit_status(&doc))
         }
         Err(e) => {
-            eprintln!("infra release refused: {e}");
-            ExitCode::FAILURE
+            let label = if e.code == 4 { "INCIDENT" } else { "refused" };
+            eprintln!("infra release {label}: {}", e.detail);
+            ExitCode::from(e.code)
         }
     }
 }
 
-fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
+fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), Failure> {
+    run_with_token(root, args, Token::discover)
+}
+
+fn run_with_token(
+    root: &Path,
+    args: &[String],
+    discover: impl FnOnce() -> Result<Token, String>,
+) -> Result<(PathBuf, Value), Failure> {
     let (cmd, rest) = args.split_first().ok_or(HELP)?;
     let a = parse_args(rest)?;
-    let targets = release::parse_targets(&read_capped(
-        &root.join("deploy/release/targets.json"),
-        1 << 20,
-    )?)?;
-    let account =
-        std::env::var("INFRA_CF_ACCOUNT_ID").map_err(|_| "INFRA_CF_ACCOUNT_ID is required")?;
+    const MANIFEST: &[u8] = include_bytes!("../../../deploy/release/targets.json");
+    if read_capped(&root.join("deploy/release/targets.json"), 1 << 20)? != MANIFEST {
+        return Err("checkout release targets differ from this binary".into());
+    }
+    let targets = release::parse_targets(MANIFEST)?;
+    directory(&root.join(".local"))?;
+    directory(&journal(root))?;
+    let lock = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(journal(root).join("publisher.lock"))
+        .map_err(|_| "cannot open local publisher lock")?;
+    lock.try_lock()
+        .map_err(|_| "another release command is active")?;
+    if (cmd != "apply" && a.plan.is_some())
+        || (!matches!(cmd.as_str(), "verify" | "rollback") && a.evidence.is_some())
+    {
+        return Err("unexpected release input role".into());
+    }
     let source_doc = match cmd.as_str() {
         "plan" => None,
-        "apply" => Some(load(a.plan.as_deref().ok_or("--plan is required")?)?),
+        "apply" => Some(load(
+            root,
+            a.plan.as_deref().ok_or("--plan is required")?,
+            &targets,
+        )?),
         "verify" | "rollback" => Some(load(
+            root,
             a.evidence.as_deref().ok_or("--evidence is required")?,
+            &targets,
         )?),
         _ => return Err(HELP.into()),
     };
@@ -699,20 +993,74 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
             .to_string(),
         None => a.target.clone().ok_or("--target is required")?,
     };
+    if a.target.as_ref().is_some_and(|n| n != &target_name)
+        || (cmd != "plan" && (a.commit.is_some() || a.drill.is_some() || a.staging.is_some()))
+    {
+        return Err("command scope conflicts with recorded input".into());
+    }
     let target = targets
         .iter()
         .find(|t| t.name == target_name)
         .ok_or("unknown target")?;
+    release::rollout_lane(cmd, target)?;
+    let account =
+        std::env::var("INFRA_CF_ACCOUNT_ID").map_err(|_| "INFRA_CF_ACCOUNT_ID is required")?;
     if !release::account_hash_ok(target, &account) {
         return Err("INFRA_CF_ACCOUNT_ID does not match the target".into());
     }
-    let work = root
-        .join(".local/release/work")
-        .join(format!("{}-{}-{cmd}", target.name, now()));
-    std::fs::create_dir_all(&work).map_err(|_| "cannot create work directory")?;
-    let mut api = CloudflareApi::new(Token::discover()?, &account, &work)?;
+    if let Some(doc) = &source_doc {
+        let schema = if cmd == "apply" {
+            release::PLAN_SCHEMA
+        } else {
+            release::EVIDENCE_SCHEMA
+        };
+        release::validate_record(target, doc, schema)?;
+        if !matches!(
+            (cmd.as_str(), doc["command"].as_str()),
+            ("apply", None) | ("verify" | "rollback", Some("apply")) | ("verify", Some("rollback"))
+        ) {
+            return Err("unexpected release record role".into());
+        }
+        pin(
+            root,
+            doc["commit"].as_str().ok_or("missing source revision")?,
+        )?;
+    }
+    let supplied = a
+        .staging
+        .as_deref()
+        .map(|p| load(root, p, &targets))
+        .transpose()?;
+    let staged = supplied.as_ref().or_else(|| {
+        source_doc
+            .as_ref()
+            .and_then(|p| p.get("staging"))
+            .filter(|v| !v.is_null())
+    });
+    let staging = staged
+        .map(|proof| {
+            let t = targets
+                .iter()
+                .find(|t| t.name == "dashboard-staging")
+                .ok_or("no approved staging target")?;
+            Ok::<_, String>((t, proof))
+        })
+        .transpose()?;
+    let work_root = journal(root).join("work");
+    directory(&work_root)?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| "invalid work clock")?
+        .as_nanos();
+    let pid = std::process::id();
+    let work = work_root.join(format!("{}-{stamp}-{pid}-{cmd}", target.name));
+    std::fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&work)
+        .map_err(|_| "cannot reserve fresh work directory")?;
+    let mut api = CloudflareApi::new(discover()?, &account, &work)?;
     let mut probe = CurlProbe::new(&work);
-    let doc = match cmd.as_str() {
+    let result = match cmd.as_str() {
         "plan" | "apply" => {
             let (commit, drill) = match &source_doc {
                 Some(p) => (
@@ -739,10 +1087,11 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
                 modules: &modules,
                 drill: drill.as_deref(),
                 allow_production: a.allow_production,
+                staging,
             };
             match &source_doc {
-                None => release::plan(&inputs, &mut api, &mut probe)?,
-                Some(p) => release::apply(&inputs, p, &mut api, &mut probe)?,
+                None => release::plan(&inputs, &mut api, &mut probe),
+                Some(p) => release::apply(&inputs, p, &mut api, &mut probe),
             }
         }
         "verify" => release::verify(
@@ -751,7 +1100,7 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
             source_doc.as_ref().ok_or("missing")?,
             &mut api,
             &mut probe,
-        )?,
+        ),
         _ => release::rollback(
             target,
             &account,
@@ -759,15 +1108,233 @@ fn run(root: &Path, args: &[String]) -> Result<(PathBuf, Value), String> {
             a.allow_production,
             &mut api,
             &mut probe,
-        )?,
+        ),
     };
-    let path = save(root, &target.name, cmd, doc.clone())?;
-    Ok((path, doc))
+    Completion {
+        target,
+        command: cmd,
+        commit: a.commit.as_deref(),
+        source: source_doc.as_ref(),
+        publication: api.publication_attempted,
+        probe_worker: api.probe_worker.as_deref(),
+        last_deploy_request: api.last_deploy_request.as_deref(),
+    }
+    .finish(result, |doc| save(root, &target.name, cmd, doc))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture_root(tag: &str) -> PathBuf {
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let local = repo.join(".local");
+        directory(&local).unwrap();
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = local.join(format!("m5-{tag}-{stamp}-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        directory(&root.join(".local")).unwrap();
+        directory(&journal(&root)).unwrap();
+        root
+    }
+
+    #[test]
+    fn save_collision_does_not_replace_or_truncate_either_record() {
+        let root = fixture_root("journal");
+        let doc = json!({"target":"dashboard-staging","synthetic":true});
+        let save = || save_at(&root, "dashboard-staging", "apply", &doc, 123).unwrap();
+        let first = save();
+        let before = std::fs::read(&first).unwrap();
+        let second = save();
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read(&first).unwrap(), before);
+        assert_eq!(std::fs::read(&second).unwrap(), before);
+        let mode = std::fs::metadata(&second).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        let bytes = include_bytes!("../../../deploy/release/targets.json");
+        let targets = release::parse_targets(bytes).unwrap();
+        assert_eq!(load(&root, first.to_str().unwrap(), &targets).unwrap(), doc);
+        let legacy = journal(&root).join("dashboard-staging/123-apply.json");
+        assert!(load(&root, legacy.to_str().unwrap(), &targets).is_err());
+        assert!(load(&root, "other/example", &targets).is_err());
+    }
+
+    const TARGETS: &[u8] = include_bytes!("../../../deploy/release/targets.json");
+    const PIN: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+    fn target(name: &str) -> Target {
+        release::parse_targets(TARGETS)
+            .unwrap()
+            .into_iter()
+            .find(|t| t.name == name)
+            .unwrap()
+    }
+
+    #[test]
+    fn telemetry_rollout_holds_before_credentials_build_or_probes() {
+        let root = fixture_root("telemetry");
+        let dir = root.join("deploy/release");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("targets.json"), TARGETS).unwrap();
+        let unrelated = json!({"target":"dashboard-staging","synthetic":true});
+        let proof = save_at(&root, "dashboard-staging", "apply", &unrelated, 7).unwrap();
+        let run = |args: Vec<String>| {
+            let err = run_with_token(&root, &args, || panic!("unexpected token discovery"));
+            assert_eq!(
+                err.unwrap_err().detail,
+                "hold: no approved staging lane for this production target"
+            );
+            assert!(!journal(&root).join("work").exists());
+        };
+        for with_proof in [false, true] {
+            let mut args = vec![
+                "plan".into(),
+                "--target".into(),
+                "telemetry".into(),
+                "--commit".into(),
+                PIN.into(),
+                "--allow-production".into(),
+            ];
+            if with_proof {
+                args.push("--staging-evidence".into());
+                args.push(proof.to_str().unwrap().into());
+            }
+            run(args);
+            let staged = with_proof.then_some(&unrelated);
+            let input = json!({"target":"telemetry","staging":staged,"commit":PIN});
+            let path = save_at(&root, "telemetry", "plan", &input, 7).unwrap();
+            run(vec![
+                "apply".into(),
+                "--plan".into(),
+                path.to_str().unwrap().into(),
+                "--allow-production".into(),
+            ]);
+        }
+        // This static prohibition is not imposed on target-bound recovery.
+        for cmd in ["verify", "rollback"] {
+            assert!(release::rollout_lane(cmd, &target("telemetry")).is_ok());
+        }
+    }
+
+    #[test]
+    fn cli_completion_persists_exit_four_for_nested_plan_window_without_source() {
+        let t = target("dashboard");
+        let c = Completion {
+            target: &t,
+            command: "plan",
+            commit: Some(PIN),
+            source: None,
+            publication: false,
+            probe_worker: Some("infra-dashboard-staging"),
+            last_deploy_request: None,
+        };
+        let result = Err(release::CLOSE_UNCONFIRMED.into());
+        let (_, doc) = c
+            .finish(result, |doc| {
+                assert_eq!(doc["schema"], "infra-release-incident-v1");
+                assert!(doc["source_sha256"].is_null());
+                assert_eq!(doc["target"], "dashboard");
+                assert_eq!(doc["window_worker"], "infra-dashboard-staging");
+                assert_eq!(doc["commit"], PIN);
+                Ok("synthetic".into())
+            })
+            .unwrap();
+        assert_eq!(exit_status(&doc), 4);
+        assert_eq!(exit_status(&json!({"ok":false})), 1);
+        let not_saved = c
+            .finish(Err(release::CLOSE_UNCONFIRMED.into()), |_| Err("io".into()))
+            .unwrap_err();
+        assert_eq!(not_saved.code, 4);
+        assert!(not_saved.detail.contains("evidence NOT saved durably"));
+        assert!(not_saved.detail.contains("window=infra-dashboard-staging"));
+    }
+
+    #[test]
+    fn journal_io_failure_after_possible_publication_is_an_unsaved_incident() {
+        let t = target("dashboard");
+        let prev = "a675f850-06e3-4e24-b21b-717cdd38506c";
+        let next = "f675f850-06e3-4e24-b21b-717cdd38506c";
+        let src = json!({"commit":PIN,"previous":{"version_id":prev}});
+        let c = Completion {
+            target: &t,
+            command: "apply",
+            commit: None,
+            source: Some(&src),
+            publication: true,
+            probe_worker: None,
+            last_deploy_request: Some(next),
+        };
+        let released = json!({"outcome":"released","candidate":next});
+        for result in [Ok(released), Err("synthetic lost response".into())] {
+            for phase in ["create", "write", "file sync", "directory sync"] {
+                let err = c
+                    .finish(result.clone(), |_| {
+                        Err(std::io::Error::other(format!("private {phase}")).to_string())
+                    })
+                    .unwrap_err();
+                assert_eq!(err.code, 4);
+                for text in ["evidence NOT saved", "do not republish", PIN, prev, next] {
+                    assert!(err.detail.contains(text));
+                }
+                assert!(!err.detail.contains("private"));
+                assert!(!err.detail.contains("synthetic lost response"));
+            }
+        }
+        let untouched = Completion {
+            publication: false,
+            ..c
+        };
+        let err = untouched
+            .finish(Err("ordinary hold".into()), |_| panic!("unexpected save"))
+            .unwrap_err();
+        assert_eq!(err.code, 1);
+    }
+
+    #[test]
+    fn deployment_confirmation_refuses_split_malformed_or_ambiguous_traffic() {
+        let id = "f675f850-06e3-4e24-b21b-717cdd38506c";
+        let row = json!({"created_on":"2026-12-19T03:04:00Z","id":id,
+            "versions":[{"version_id":id,"percentage":100}]});
+        let mut newer = row.clone();
+        newer["created_on"] = json!("2026-12-19T03:04:00.001Z");
+        let next = "a675f850-06e3-4e24-b21b-717cdd38506c";
+        newer["id"] = json!(next);
+        let head = deployment_head(&json!({"deployments":[row,newer]})).unwrap();
+        assert_eq!(head.0, next);
+        assert!(deployment_head(&json!({"deployments":[row,row]})).is_err());
+        for bad in [json!(99.9), json!(100.5), json!(null)] {
+            let mut altered = row.clone();
+            altered["versions"][0]["percentage"] = bad;
+            assert!(deployment_head(&json!({"deployments":[altered]})).is_err());
+        }
+    }
+
+    #[test]
+    fn binding_metadata_is_all_or_nothing_and_never_returns_provider_values() {
+        let opaque = "private-synthetic-value";
+        let a = json!({"name":"A","type":"secret_text","value":opaque});
+        let b = json!({"name":"B","type":"d1","id":opaque});
+        assert!(bindings_of(&json!([])).unwrap().is_empty());
+        let good = bindings_of(&json!([b, a])).unwrap();
+        let projected = json!([{"name":"B","type":"d1"},{"name":"A","type":"secret_text"}]);
+        assert_eq!(serde_json::to_value(good).unwrap(), projected);
+        for bad in [
+            Value::Null,
+            json!({}),
+            json!([null]),
+            json!([a,{"type":"d1","value":opaque}]),
+            json!([a,{"name":"B","value":opaque}]),
+            json!([{"name":5,"type":"d1"}]),
+            json!([{"name":"B","type":""}]),
+            json!([a, a]),
+            json!([a,{"name":"A","type":"d1"}]),
+        ] {
+            assert!(!bindings_of(&bad).unwrap_err().contains(opaque));
+        }
+    }
 
     #[test]
     fn version_modules_decodes_each_module() {
