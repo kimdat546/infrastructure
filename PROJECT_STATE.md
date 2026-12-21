@@ -1,5 +1,7 @@
 # Infrastructure — current state
 
+**INFRA-31:** Source-only ThinkPad sample delivery diagnostics. Existing audit transitions and hourly summaries are unchanged; no field evidence from a running updater.
+
 **INFRA-30:** Local Rust placement export describes M6 machine observations for an external adviser; it does not rank, reserve, certify costs or authorize a workload.
 
 **INFRA-29:** Mac local minute anchors and VPS UTC calendar are offline candidates only. VPS requires recognized stable 257+ versions of both running manager and parser. Timing simulations do not establish host behavior or placement eligibility.

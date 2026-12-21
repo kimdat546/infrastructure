@@ -1,5 +1,7 @@
 //! Linux pilot. One serialized tick per timer, no listener, shell or remote commands.
 #![forbid(unsafe_code)]
+#[cfg(any(target_os = "linux", all(test, unix)))]
+mod delivery;
 #[cfg(target_os = "linux")]
 mod pilot;
 #[cfg(target_os = "linux")]
