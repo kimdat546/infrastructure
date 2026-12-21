@@ -28,6 +28,32 @@ done
 for tool in base64 sha256sum openssl systemd-analyze getent; do
     command -v "$tool" >/dev/null
 done
+# An older PID 1 can ignore DeferReactivation even with newer tools.
+# Require both versions before writing any file. Unknown formats hold.
+supported_release() {
+    # Conservative stable upstream N[.patch...] or numeric Debian revision,
+    # optionally with its stable update suffix. Unknown packaging is a hold.
+    local re='^([1-9][0-9]{2})([.][0-9]+)*(-[0-9]+([+~]deb[0-9]+u[0-9]+)?)?$'
+    [[ $1 =~ $re ]] && (( BASH_REMATCH[1] >= 257 ))
+}
+compatible_versions() {
+    local header=${2%%$'\n'*} version package
+    local re='^systemd[[:blank:]]+([^()[:space:]]+)([[:blank:]]+\(([^()[:space:]]+)\))?$'
+    supported_release "$1" && [[ $header =~ $re ]] || return 1
+    version=${BASH_REMATCH[1]}
+    package=${BASH_REMATCH[3]:-}
+    supported_release "$version" || return 1
+    [[ -z $package ]] || {
+        supported_release "$package" && [[ ${version%%[.-]*} == "${package%%[.-]*}" ]]
+    }
+}
+manager_version=$(systemctl show -p Version --value)
+analyzer_version=$(systemd-analyze --version)
+if ! compatible_versions "$manager_version" "$analyzer_version"; then
+    echo "hold: calendar pilot requires verified systemd manager and analyzer 257+" >&2
+    exit 1
+fi
+systemd-analyze calendar --iterations=2 '*-*-* *:00/5:00 UTC' >/dev/null
 bin=/usr/local/lib/infra-vps
 keys=/etc/infra-vps
 unit=/etc/systemd/system/infra-vps
@@ -59,7 +85,7 @@ cat "$timer"
 printf 'TIMER\n'
 cat <<'REMOTE'
 chmod 0644 "$unit.service" "$unit.timer"
-systemd-analyze verify "$unit.service" "$unit.timer"
+systemd-analyze --generators=no --man=no --recursive-errors=no verify "$unit.service" "$unit.timer"
 mkdir -m 0700 "$keys"
 openssl rand -hex 32 > "$keys/device.key"
 chmod 0400 "$keys/device.key"

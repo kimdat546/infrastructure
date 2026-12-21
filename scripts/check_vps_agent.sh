@@ -19,9 +19,10 @@ unit_lines "$service" Type=oneshot DynamicUser=yes User=infra-vps \
     'Environment=INFRA_TELEMETRY_URL=https://telemetry.hypercoding.dev/v1/samples' \
     TimeoutStartSec=20s CPUQuota=10% MemoryMax=32M MemorySwapMax=0 \
     Nice=15 IOSchedulingClass=idle NoNewPrivileges=yes CapabilityBoundingSet= ProtectSystem=strict
-unit_lines "$timer" OnActiveSec=15s OnUnitActiveSec=5min Unit=infra-vps.service WantedBy=timers.target
+unit_lines "$timer" 'OnCalendar=*-*-* *:00/5:00 UTC' AccuracySec=1s Persistent=no \
+    DeferReactivation=yes RandomizedDelaySec=0 Unit=infra-vps.service WantedBy=timers.target
 [[ $(grep -c '^Exec' "$service") == 1 ]]
-if grep -Eiq 'updater|manifest|thinkpad|RemainAfterExit|OnCalendar|Restart=' "$timer" "$service"; then
+if grep -Eiq 'updater|manifest|thinkpad|RemainAfterExit|On(Active|Boot|Startup|UnitActive|UnitInactive)Sec|Restart=' "$timer" "$service"; then
     echo "unexpected trigger or update path" >&2
     exit 1
 fi

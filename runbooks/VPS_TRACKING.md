@@ -95,8 +95,18 @@ ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o UpdateHostKeys=no \
 
 ## Verify activation
 
-Enable only the [timer](../deploy/vps/infra-vps.timer). It fires after 15 seconds,
-then every five minutes from the last activation. A single [oneshot
+The previously installed timer fired after 15s and then relative to the last
+**activation**, not completion. INFRA-29 changes only the source [timer](../deploy/vps/infra-vps.timer)
+to one five-minute UTC grid with 1s coalescing, zero randomized delay, no
+startup/boot trigger and no persistent replay. `DeferReactivation=yes` needs
+**systemd 257+**: re-arm after completion, not per missed tick. The first-install
+stager checks the running manager version and analyzer's version header
+(including its parenthesized package version, if present) before writes.
+Both must be recognized stable releases: numeric upstream, or a numeric Debian
+revision optionally followed by a stable update suffix such as `~deb13u1`.
+A prerelease, unknown format, mismatched header/package major or old version
+on either side is a **hold**. Keep the old installed timer, do not remove
+the directive or upgrade packages as a workaround. A single [oneshot
 unit](../deploy/vps/infra-vps.service) serializes runs. Systemd supplies the
 root-owned seed on stdin to a dynamic user. Each run has a 20 second start
 timeout, 10% of one CPU, 32 MiB RAM, no swap, eight tasks, nice 15 and idle I/O.
@@ -108,7 +118,29 @@ systemctl show infra-vps.service -p Result -p ExecMainStatus -p ExecMainExitTime
     -p CPUUsageNSec -p MemoryPeak -p CPUQuotaPerSecUSec -p MemoryMax
 ```
 
+**Existing installation, separately approved change only:** do not run staging.
+Check actual running manager version (not just the installed binary), analyzer
+version, calendar preview and `systemd-analyze --generators=no --man=no
+--recursive-errors=no verify` for both files on a provisioned 257+ system.
+Inspect effective unit files/drop-ins, timer linkage, clock sync, service
+limits, sole activation source and last accepted observation. Save the old
+installed timer bytes/digest, owner/mode and enabled/active state. Stop just
+the timer and let the service finish. Replace only the timer after checks,
+reload and restore only its prior state; never start the service to prime it.
+If it was active, rearm mid-interval at least 60s after the last accepted
+observation and more than 60s before the next boundary; wait if uncertain.
+A fresh boot can put the first tick nearly at once or five minutes away.
+Restart with retained manager state, delayed dispatch, suspend/resume or clock
+corrections can produce a close pair. Persistent=no is not a minimum spacing
+guarantee. No retries, parallel unit or backfill; leave rejected observations
+missing. On failure stop and drain again, restore the saved timer/digest/mode,
+reload and restore prior state after a full period (old first tick is +15s).
+Keep existing key, user, service, binary, binding and history unchanged.
+
 Compare each successful exit to the timer trigger and read only timestamps in D1.
+See [offline timing evidence](MACHINE_TELEMETRY.md#cadence-evidence); follow up
+with accepted timestamps for a full rolling day. Two good samples do not
+establish M6 coverage.
 
 ```sql
 SELECT observed FROM machine_metrics WHERE node='vps' ORDER BY observed DESC LIMIT 2;

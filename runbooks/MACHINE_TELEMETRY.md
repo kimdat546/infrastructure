@@ -124,11 +124,57 @@ Steps (done 2026-12-19 by the agent under the owner's "deploy đi", 15:46 ICT; k
 
 **Installed and running since 2026-12-19 09:44 UTC (observed).** Staged earlier with `deploy/mac/install.sh install --no-load`; public key `9ed10cf72e4d0089181583f27d3f15df427ca37700c5b690a267cf3a0e93cc8e` registered as `MAC_KEY` on `infra-telemetry` (version `df63a70e`); loaded with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.hypercoding.infra-agent.plist`. Installed binary SHA-256 `98bdd204…dde79ed`. `launchctl print` showed `last exit code = 0`, `run interval = 300 seconds`; `~/Library/Logs/infra-agent.log` stayed empty; `mac` appeared in `machine_status` and `machine_metrics` within a minute. Remove: `deploy/mac/install.sh uninstall`, then `wrangler secret delete MAC_KEY --name infra-telemetry`; delete `device.key` only after that (ask the owner: key deletion).
 
-Files: [deploy/mac/install.sh](../deploy/mac/install.sh) and the template [deploy/mac/dev.hypercoding.infra-agent.plist](../deploy/mac/dev.hypercoding.infra-agent.plist). Per-user LaunchAgent, no root, nothing outside `$HOME`: binary and key in `~/Library/Application Support/infra-agent/` (directory 700, `device.key` 600), plist in `~/Library/LaunchAgents/`, stderr in `~/Library/Logs/infra-agent.log` (one line per failed run, roughly 30 KB/day if the receiver refuses every sample). launchd runs `infra-agent push mac` every 300 s and at load (`StartInterval`, `RunAtLoad`) as a background, low-priority, nice 10 process; the device seed reaches the agent on stdin via `StandardInPath`, never in arguments or environment. Each run takes about 2–3 s (`top` needs two readings one second apart).
+Files: [deploy/mac/install.sh](../deploy/mac/install.sh) and the template [deploy/mac/dev.hypercoding.infra-agent.plist](../deploy/mac/dev.hypercoding.infra-agent.plist). Per-user LaunchAgent, no root, nothing outside `$HOME`: binary and key in `~/Library/Application Support/infra-agent/` (directory 700, `device.key` 600), plist in `~/Library/LaunchAgents/`, stderr in `~/Library/Logs/infra-agent.log` (one line per failed run, roughly 30 KB/day if the receiver refuses every sample). the previously installed job ran `infra-agent push mac` every 300 s and at load. The INFRA-29 template instead schedules the same command at local minutes 00, 05, …, 55 only as a background, low-priority, nice 10 process; the device seed reaches the agent on stdin via `StandardInPath`, never in arguments or environment. Each run takes about 2–3 s (`top` needs two readings one second apart).
 
 The key uses the same Ed25519 flow as the ThinkPad: `openssl rand -hex 32` creates a 32-byte seed, `infra-agent public-key` derives the 64-hex public key; only the public key leaves the Mac. The Mac key must differ from every other device key (the receiver refuses duplicates).
 
-Offline check on the Mac: `bash scripts/check_mac_agent.sh` builds `aarch64-apple-darwin`, runs one real dry-run sample, lints the plist, then installs and uninstalls into a throwaway `HOME` under `target/` with `--no-load` (no `launchctl`). Passed on the owner's Mac on 2026-12-19. Linux CI prints nothing for it; it is a manual macOS gate.
+Offline check on the Mac: `bash scripts/check_mac_agent.sh` builds `aarch64-apple-darwin`, runs one real dry-run sample, lints the plist, then installs and uninstalls into a throwaway `HOME` under `.local/` with `--no-load` (no `launchctl`). The earlier relative template passed native QA on 2026-12-19; native QA of the calendar template remains a separate gate.
+
+**Calendar candidate (INFRA-29, not installed):** one label, twelve
+`StartCalendarInterval` dictionaries with only integer `Minute`. No
+`StartInterval`, `RunAtLoad`, `KeepAlive` or kickstart. The installer already
+renders the template; no change to launch domain, key, binary or priority is
+needed. Twelve nominal opportunities per normal hour, not a 300-second
+minimum between observations. launchd uses local civil time, not a UTC cron:
+DST or timezone/clock changes can skip or repeat local minutes. On sleep,
+calendar events can coalesce on wake, possibly right before another boundary.
+A logged-out user agent does not run, and a running instance/long observation
+can miss a tick. Do not assume launchd's handling of every array entry on
+every OS release or retry skipped/409 observations. No replay loop.
+
+**Owner checks before cutover:** run the [offline fixture](#cadence-evidence)
+and native no-load QA first. Inspect installed label, GUI domain, actual
+time zone, sole sender (no daemon/duplicate label) and effective schedule;
+confirm time sync. Save the prior **rendered plist** bytes/digest, owner/mode
+and loaded state privately; keep the binary and key untouched. Prepare/lint
+the candidate with the same existing paths and compare all non-trigger
+properties. Do not run the first-install/uninstall path to change a timer.
+Wait for an idle job; boot out only this label, confirm no instance remains,
+replace only the plist and restore the prior loaded state in the same domain.
+Choose a mid-interval cutover at least 60s after the last accepted observation
+and more than 60s before the next tick. If uncertain, wait another period;
+do not force a run. Verify effective calendar/absence of immediate or interval
+triggers, bounded sends and accepted spacing around login, wake and clock
+changes on the target. **Rollback** on regression: boot out that label while
+idle, restore the saved plist/digest/mode, restore only its prior state. The
+old `RunAtLoad` fires at bootstrap: wait a full period since the last sample.
+Do not revoke/recreate the key, replace the agent or touch another machine.
+
+### Cadence evidence
+
+`node --test scripts/mac-vps-cadence.test.ts` in Edge validation (Node 24,
+no extra dependencies) checks the template and a synthetic rendered plist with
+a strict TypeScript reader for this template's XML subset. Native no-load QA
+also runs `plutil` and checks the installer's actual output. Edge tests exercise version gates, real
+M6 SQL/DDL and all 300 integer cutoff phases with synthetic `mac` and `vps`
+rows. The 301s drift trace is a possible relative re-anchoring scenario,
+not proof either old scheduler adds process runtime. Constant +1s offsets
+on a five-minute grid occupy 288 slots throughout; alternating 0/7s can give
+only 144 despite 288 observations. Losing one row leaves 287 and a 600s gap.
+This is timing evidence, not a placement decision; no production metrics
+were queried. Check accepted (not just launched) samples and distinct slots
+over a full rolling day on each node. Never infer delivery failure cause from
+the timer alone; receiver 60s spacing and M6 criteria remain unchanged.
 
 Install steps (done 2026-12-19, kept for reinstall):
 

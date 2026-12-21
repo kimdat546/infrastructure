@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-29: propose one fixed five-minute calendar per Mac/VPS sender, keep the receiver and M6 intact, and gate templates/real rolling SQL in offline Edge QA. No host changes.
+
 - INFRA-28: gate the existing Edge validation on the offline ThinkPad pair contract, calendar parser and rolling SQL regressions; report 257+ unit verification separately. No unit or workflow changed.
 
 - INFRA-27: add an isolated telemetry SQLite backup/restore exercise and read-only Rust fixture review with local, non-delivering alerts. No live evidence or recovery guarantee.
