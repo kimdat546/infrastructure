@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-35:** See [VPS clock evidence](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) for v2 bracket fixtures and Linux smoke. INFRA-35-02 checks the final capture against all three earlier captures before saving it; the nine-case matrix covers a post-callback refusal with Pending and writer retained. No runtime wiring or journal recovery; calendar switch remains HOLD.
+
 **INFRA-34:** Review the [VPS sender spacing experiment](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) with the native offline fixture command. Neither sender is wired; the #51 calendar gate stays HOLD.
 
 **INFRA-32-02:** After integrating the fourth CI job, the M3 [GET-only preflight](runbooks/M3_JOBS.md) checks its exact name and runner label alongside the three existing jobs. Core-test stays paused. A review-branch push or PR run is not main evidence.

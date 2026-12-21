@@ -744,3 +744,5 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - **Isolated checks.** Fifteen local Git cases covered ancestry, unrelated edits and changes to each input. Separate fixtures verified upgrades, replay protection, unknown and mixed pairs, toolchain mismatch and missing sandbox evidence.
 
 2026-12-21 · INFRA-34: Added a fixture-only native VPS sender reservation/spacing guard and documented storage, clock and recovery limits. No runtime or timer change.
+
+2026-12-21 · INFRA-35: Added bounded same-boot clock sampling to the fixture-only VPS sender guard, including pairwise completion checks against the previous bound, admission and observation. V1 points, unverifiable clocks and pending history remain blocked. No timer, runtime or recovery change.
