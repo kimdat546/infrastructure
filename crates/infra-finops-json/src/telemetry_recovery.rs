@@ -128,9 +128,7 @@ pub fn fixture_report() -> Value {
 pub fn diagnostic(input: &[u8]) -> Value {
     let canonical: Value = serde_json::from_str(RECEIPT).unwrap_or(Value::Null);
     let parsed = if input.len() <= 4096 {
-        serde_json::from_slice::<unique_keys::UniqueKeys>(input)
-            .ok()
-            .and_then(|_| serde_json::from_slice::<Value>(input).ok())
+        crate::unique_keys::parse(input)
     } else {
         None
     };
@@ -147,4 +145,3 @@ pub fn diagnostic(input: &[u8]) -> Value {
 
 #[cfg(test)]
 mod tests;
-mod unique_keys;

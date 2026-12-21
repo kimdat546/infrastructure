@@ -163,11 +163,7 @@ fn main() -> ExitCode {
         };
         print_report(&view, view["status"] != "fixture_pass")
     } else if args.first().is_some_and(|a| a == "placement") {
-        let rest: Option<Vec<String>> = args[1..]
-            .iter()
-            .map(|a| a.to_str().map(String::from))
-            .collect();
-        let (report, code) = infra_finops_json::placement::cli(&rest.unwrap_or_default());
+        let (report, code) = infra_finops_json::placement::cli_os(&args[1..]);
         let mut out = io::stdout().lock();
         if serde_json::to_writer_pretty(&mut out, &report).is_err() || writeln!(out).is_err() {
             return ExitCode::FAILURE;

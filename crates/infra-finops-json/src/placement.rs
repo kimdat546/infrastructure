@@ -10,6 +10,8 @@
 
 use serde_json::{Map, Value, json};
 
+mod evidence;
+
 /// A read-only snapshot. The CLI freezes the cutoff before printing the SQL.
 pub const QUERY: &str = include_str!("placement_window.sql");
 pub const FULL_DAY_SAMPLES: u64 = 288;
@@ -307,12 +309,19 @@ pub fn report_at(input: &Value, github_public: bool, reference: u64) -> Result<V
     if !EPOCH.contains(&reference) {
         return Err("invalid UTC reference".into());
     }
-    let rows = rows(input)?;
+    report_rows(&rows(input)?, github_public, reference)
+}
+
+fn report_rows(
+    rows: &[Map<String, Value>],
+    github_public: bool,
+    reference: u64,
+) -> Result<Value, String> {
     if rows.is_empty() {
         return Err("no machine_metrics rows".into());
     }
     let mut by_node = std::collections::BTreeMap::new();
-    for row in &rows {
+    for row in rows {
         let id = row["node"].as_str().ok_or("expected node")?;
         if !FLEET.contains(&id) || by_node.insert(id, row).is_some() {
             return Err("unexpected or duplicate telemetry node".into());
@@ -408,11 +417,25 @@ pub fn report_at(input: &Value, github_public: bool, reference: u64) -> Result<V
 
 pub const USAGE: &str = "infra placement query [--as-of UNIX]    Print read-only single-day SQL\n\
 infra placement report --metrics FILE [--as-of UNIX] [--github-public]    Classify aggregates offline (no network)\n\
+infra placement export --stdin [--as-of UNIX]    Export v1 machine evidence (no recommendations)\n\
 infra placement assess PROJECT WORKLOAD (--fixture|--stdin)    Review one bounded workload, never allocate";
+
+/// Preserve the recognized export's error contract even when a later
+/// argument cannot be decoded. Older subcommands retain their usage response.
+pub fn cli_os(args: &[std::ffi::OsString]) -> (Value, u8) {
+    let utf8 = |s: &std::ffi::OsString| s.to_str().map(String::from);
+    let parsed: Option<Vec<_>> = args.iter().map(utf8).collect();
+    match parsed {
+        Some(strings) => cli(&strings),
+        None if args.first().is_some_and(|a| a == "export") => evidence::invalid_arguments(),
+        None => cli(&[]),
+    }
+}
 
 /// CLI entry: returns (report, exit code).
 pub fn cli(args: &[String]) -> (Value, u8) {
     match args.first().map(String::as_str) {
+        Some("export") => evidence::cli(&args[1..]),
         Some("assess") => crate::project_assessment::cli(&args[1..], now),
         Some("query") => {
             let t = match &args[1..] {

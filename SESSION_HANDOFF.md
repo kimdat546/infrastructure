@@ -1,5 +1,7 @@
 # Infrastructure handoff
 
+**INFRA-30:** On `b5a9ba45`, replay [machine evidence v1](runbooks/M6_PLACEMENT.md#machine-evidence-v1-local-json) with `cargo test --locked --offline -p infra-finops-json --test placement_query`. No live validation, permission or schedule change.
+
 **INFRA-29:** Source-only five-minute calendars for Mac/VPS on `3383ef7f`. Run `node --test scripts/mac-vps-cadence.test.ts` and `bash scripts/check_vps_agent.sh`. [Mac gates/rollback](runbooks/MACHINE_TELEMETRY.md#macos-launchagent) and [VPS gates/rollback](runbooks/VPS_TRACKING.md#verify-activation) remain; neither scheduler nor accepted rows were observed on a target.
 
 **INFRA-28:** On `7cf502a8`, run `node --test scripts/thinkpad-timer.test.ts` (Node 24), now part of Edge validation. Check actual parser and 257+ verifier results separately from the fixture sweep. Before any rollout, follow the [ThinkPad runbook](runbooks/THINKPAD_PILOT.md); no host or schedule changed.

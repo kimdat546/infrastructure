@@ -1,0 +1,101 @@
+{
+  "kind": "infra.placement.machine_evidence",
+  "version": 1,
+  "source": "offline_unattested_m6_aggregate",
+  "evaluated_at_utc_s": 1800000000,
+  "evaluation_clock": "replay",
+  "cost": {
+    "status": "unknown",
+    "incremental_usd": null
+  },
+  "reserved": false,
+  "execution_authorized": false,
+  "status": "reported",
+  "query_cutoff_utc_s": 1800000000,
+  "window": {
+    "duration_s": 86400,
+    "slot_s": 300,
+    "required_slots": 288,
+    "provisional": false
+  },
+  "machines": [
+    {
+      "machine_id": "mac",
+      "latest_in_window_utc_s": 1800000000,
+      "coverage": {
+        "reason": "covered",
+        "samples": 288,
+        "distinct_samples": 288,
+        "occupied_5m_slots": 288,
+        "max_gap_s": 300
+      },
+      "observations": {
+        "cpu_avg_pct": 15.0,
+        "ram_total_max_bytes": 8589934592,
+        "ram_available_min_bytes": 4294967296,
+        "ram_allocatable_bytes": null,
+        "cpu_ram_slots": 288
+      },
+      "cpu_ram_evidence": "sufficient",
+      "pressure_at_reference": "low",
+      "window_pressure": "low",
+      "pressure_reasons": [],
+      "unknown_signals": [
+        "cpu_limit_pct"
+      ],
+      "evidence_holds": []
+    },
+    {
+      "machine_id": "thinkpad-e480",
+      "latest_in_window_utc_s": 1800000000,
+      "coverage": {
+        "reason": "covered",
+        "samples": 288,
+        "distinct_samples": 288,
+        "occupied_5m_slots": 288,
+        "max_gap_s": 300
+      },
+      "observations": {
+        "cpu_avg_pct": 15.0,
+        "ram_total_max_bytes": 8589934592,
+        "ram_available_min_bytes": 4294967296,
+        "ram_allocatable_bytes": null,
+        "cpu_ram_slots": 288
+      },
+      "cpu_ram_evidence": "sufficient",
+      "pressure_at_reference": "low",
+      "window_pressure": "low",
+      "pressure_reasons": [],
+      "unknown_signals": [
+        "cpu_limit_pct"
+      ],
+      "evidence_holds": []
+    },
+    {
+      "machine_id": "vps",
+      "latest_in_window_utc_s": 1800000000,
+      "coverage": {
+        "reason": "covered",
+        "samples": 288,
+        "distinct_samples": 288,
+        "occupied_5m_slots": 288,
+        "max_gap_s": 300
+      },
+      "observations": {
+        "cpu_avg_pct": 15.0,
+        "ram_total_max_bytes": 8589934592,
+        "ram_available_min_bytes": 4294967296,
+        "ram_allocatable_bytes": null,
+        "cpu_ram_slots": 288
+      },
+      "cpu_ram_evidence": "sufficient",
+      "pressure_at_reference": "low",
+      "window_pressure": "low",
+      "pressure_reasons": [],
+      "unknown_signals": [
+        "cpu_limit_pct"
+      ],
+      "evidence_holds": []
+    }
+  ]
+}
