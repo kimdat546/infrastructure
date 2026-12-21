@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-28: gate the existing Edge validation on the offline ThinkPad pair contract, calendar parser and rolling SQL regressions; report 257+ unit verification separately. No unit or workflow changed.
+
 - INFRA-27: add an isolated telemetry SQLite backup/restore exercise and read-only Rust fixture review with local, non-delivering alerts. No live evidence or recovery guarantee.
 
 - INFRA-26: bind M5 plans, staging and recorded recovery to the exact project/target and platform deployment; refuse stale rollback and retain each private evidence file. Offline implementation only.
