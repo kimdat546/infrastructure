@@ -742,3 +742,5 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 - **Changed.** The [Mac CLI](runbooks/M3_MAC.md) compares local main to the four approved tree entries and reads only the pinned `a33c7d4` blobs. History checks versioned source and toolchain pairs. The on-disk format, locks and replay checks are unchanged.
 - **Verified locally.** All five saved results remained at 6/6 with unchanged storage. Preflight verified the toolchain and both profiles with four requests and no reservation. No job submitted. Formatting, strict Clippy, 195 Rust tests, inventory validation and the release Wasm build passed.
 - **Isolated checks.** Fifteen local Git cases covered ancestry, unrelated edits and changes to each input. Separate fixtures verified upgrades, replay protection, unknown and mixed pairs, toolchain mismatch and missing sandbox evidence.
+
+2026-12-21 · INFRA-34: Added a fixture-only native VPS sender reservation/spacing guard and documented storage, clock and recovery limits. No runtime or timer change.

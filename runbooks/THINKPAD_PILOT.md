@@ -191,9 +191,10 @@ reload/rearm or guess from `is-enabled`. No `reset-failed`, disable/re-enable
 cycle, stamp deletion, forced send, retries or backfill. Without a reviewed
 return path covering each interruption point, do not start the cutover.
 
-**Separate engineering proposal (not implemented):** enforce spacing at the
-single sender with a durable reservation and conservative latest-possible
-sample time. After a crash, uncertain send, reboot or clock change, hold on
+**Separate engineering proposal (not deployed):** the [VPS-only offline
+prototype](VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) exercises
+a durable reservation and conservative latest-possible sample time. Neither
+sender uses it. After a crash, uncertain send, reboot or clock change, hold on
 ambiguous state. Journal the intended/loaded timer revision and reconcile
 it before any rearm. Rehearse crash/reboot at each state transition and
 manager-wide reload with an unrelated armed timer before proposing rollout.
