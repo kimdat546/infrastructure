@@ -130,28 +130,75 @@ version, runtime dependencies, effective drop-ins, delivery or M6 coverage.
 A calendar-only pass is not a pair pass. Require the job result for the exact
 CI SHA; do not treat this runbook or patch as a recorded runner result.
 
-**Before any separately approved rollout:** confirm the installed manager
-supports the directive, clock sync is healthy, enrollment is unchanged, and
-only one effective timer targets this service (review drop-ins). Verify the
-pair with `systemd-analyze verify` and preview the expression with
-`systemd-analyze calendar --iterations=5 '*-*-* *:00/5:00 UTC'`. Save the
-installed timer bytes, digest, owner/mode and enabled/active state. Stop only
-the timer and let the service finish. If the timer was active, choose a
-mid-interval restart with at least 60s since the last observation and more
-than 60s to the next boundary; if unsure, wait through another interval.
-Install only the reviewed timer, daemon-reload, restore its prior activation
-state and verify the effective directives and next expiry. No second timer,
-manual service start or new enrollment. Observe subsequent journal starts
-**and** accepted observation timestamps, then evaluate distinct M6 slots
-after a full rolling day. Never count firings as accepted rows.
+### Calendar cutover and rollback gate (ThinkPad and VPS)
 
-**Rollback:** if unit verification, spacing, service behavior or delivery
-regresses, stop only the timer and wait for the current tick to finish. Restore
-the saved timer with its original digest/metadata, daemon-reload and restore
-only its prior enabled/active state. Allow for the old activation-relative first
-tick; leave a full period after the last observation before rearming it.
-Check next expiry and accepted observations, without forcing a test send.
-Never overwrite keys, updater, service, state or telemetry to recover timing.
+**HOLD the change before touching the installed timer.** Restoring its bytes
+is not the same as restoring its schedule. There is no interruption-safe
+return to the old relative timer demonstrated here. Leave the original
+schedule and enablement alone. Neither the CI verifier nor a passing timing
+fixture is permission to switch.
+
+For a separately reviewed rehearsal, collect the following for the **specific
+timer and its linked service**, not just the calendar expression:
+
+1. Check the running manager and analyzer (stable 257+), effective units,
+   drop-ins, single activation source, enrollment/identity and service limits;
+   verify both units together and preview `systemd-analyze calendar
+   --iterations=5 '*-*-* *:00/5:00 UTC'`. The preview shows the expression,
+   not the armed deadline. Record original bytes, digest, owner/mode, enabled
+   and active states. Review pending jobs, changes and timing effects for
+   **other** units: `daemon-reload` is manager-wide and can recalculate timers.
+2. For the arming decision require a stopped timer, drained, successfully
+   inactive service, no pending activation, synchronized UTC and comparable
+   same-boot clocks. Inspect both units' state, timer `LastTriggerUSec`,
+   service `InactiveEnterTimestamp` (and its monotonic counterpart), and
+   the start and identity of the latest service invocation. Require independent
+   confirmation of the exact sample's delivery **in that invocation**, between
+   its start and exit. Reject a sample before the last known timer trigger.
+   If the last trigger is explicitly unset, only an unambiguous match between
+   the latest invocation and the confirmed observation can supply the missing
+   link. A timestamp from an older accepted row, a successful service exit
+   (the updater may exit 0 even if a POST failed), or timing proximity alone
+   cannot do so. Unknown trigger state, failed service, missing or conflicting
+   evidence, cold boot without comparable history, or clock step means **hold**.
+3. Let **I** be the last service entry into inactive, **S** the sample time
+   and **N** the decision time on that same timeline. **F** is the *first*
+   five-minute UTC boundary strictly after I, not the next one after N.
+   Require `N - S >= 60s` **and** `F - N > 60s` through actual rearm; if
+   delay or timestamp uncertainty can cross a boundary, hold. Example: exit
+   12:01:10 gives F = 12:05:00. At 12:05:20 that expiry is already due;
+   choosing 12:10 would hide the risk. Waiting with the service stopped does
+   not move I. These margins are necessary, **not** proof of safe rollback.
+
+Independent Debian 13 / systemd 257.9 VM QA reported immediate dispatch of an
+overdue F with `DeferReactivation=yes` and an empty timer last trigger. It
+also found a close pair when restoring the old timer after waiting at least
+300s: the +15s activation and a retained service-relative 5min deadline are
+distinct. The ThinkPad repeat is relative to service **deactivation** (and
+had randomized delay); the VPS repeat is relative to **activation**. A lock
+serializes execution, not observations 60s apart. Do not use a full-period
+wait as a rollback recipe. A temporary +15s/6min schedule followed by a
+return near the original 5min deadline passed seven in-window VM cases but
+failed under interruption. This is **lab evidence only**, not a production
+procedure, a portable timing bound or an explanation for past delivery errors.
+
+A rename can leave new bytes on disk while the manager still has the old
+timer loaded; reboot or someone else's reload may pick up the new bytes.
+Even an atomic rename does not make reload and rearm atomic. If interrupted,
+hold and reconcile disk digest/metadata, loaded directives, jobs, both unit
+states and timestamps, including other affected timers. Do not blindly
+reload/rearm or guess from `is-enabled`. No `reset-failed`, disable/re-enable
+cycle, stamp deletion, forced send, retries or backfill. Without a reviewed
+return path covering each interruption point, do not start the cutover.
+
+**Separate engineering proposal (not implemented):** enforce spacing at the
+single sender with a durable reservation and conservative latest-possible
+sample time. After a crash, uncertain send, reboot or clock change, hold on
+ambiguous state. Journal the intended/loaded timer revision and reconcile
+it before any rearm. Rehearse crash/reboot at each state transition and
+manager-wide reload with an unrelated armed timer before proposing rollout.
+Observe future scheduled starts and accepted times separately; a full rolling
+day of distinct M6 slots is still needed.
 
 ## Build 2 verified on 2026-12-20
 

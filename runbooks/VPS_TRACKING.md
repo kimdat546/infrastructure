@@ -17,11 +17,13 @@ systemctl stop infra-vps.service
 systemctl is-active infra-vps.timer infra-vps.service
 ```
 
-Both units should be inactive (nonzero status). This persists across reboots.
-Keep the key, binding and D1 data. For a healthy machine with the original
-identity still registered, allow at least 60 seconds after the last sample,
-then run `systemctl enable --now infra-vps.timer` and verify two deliveries.
-Do not rerun staging to resume.
+Both units should be inactive (check each unit's state, not just the command's
+exit status). This administrative pause is not a timer migration or rollback.
+Keep the key, binding and D1 data. Elapsed time since the last sample alone
+does not make resume safe. Check retained **service and timer** timestamps
+and the [rearm gate](THINKPAD_PILOT.md#calendar-cutover-and-rollback-gate-thinkpad-and-vps)
+before any separately approved resume; if a safe rearm is unproven, stay
+paused. Do not rerun staging or change enablement to clear history.
 
 ## First installation only
 
@@ -124,24 +126,25 @@ infra-agent, the UTC calendar parser and targeted negative controls. It does
 not verify the VPS manager, credentials, installed drop-ins or delivery, and
 does not replace the rollout checks below.
 
-**Existing installation, separately approved change only:** do not run staging.
-Check actual running manager version (not just the installed binary), analyzer
-version, calendar preview and `systemd-analyze --generators=no --man=no
---recursive-errors=no verify` for both files on a provisioned 257+ system.
-Inspect effective unit files/drop-ins, timer linkage, clock sync, service
-limits, sole activation source and last accepted observation. Save the old
-installed timer bytes/digest, owner/mode and enabled/active state. Stop just
-the timer and let the service finish. Replace only the timer after checks,
-reload and restore only its prior state; never start the service to prime it.
-If it was active, rearm mid-interval at least 60s after the last accepted
-observation and more than 60s before the next boundary; wait if uncertain.
-A fresh boot can put the first tick nearly at once or five minutes away.
-Restart with retained manager state, delayed dispatch, suspend/resume or clock
-corrections can produce a close pair. Persistent=no is not a minimum spacing
-guarantee. No retries, parallel unit or backfill; leave rejected observations
-missing. On failure stop and drain again, restore the saved timer/digest/mode,
-reload and restore prior state after a full period (old first tick is +15s).
-Keep existing key, user, service, binary, binding and history unchanged.
+**Existing installation: hold the switch; do not run staging.** Follow the
+[shared cutover and rollback gate](THINKPAD_PILOT.md#calendar-cutover-and-rollback-gate-thinkpad-and-vps).
+Check the actual manager, analyzer, effective pair/drop-ins and single sender;
+retain original timer bytes/digest, owner/mode and enabled/active state.
+For the calendar, use the first UTC grid point **after the service last
+entered inactive**, even if the timer has no last trigger. Require at least
+60s since the confirmed sample **from the latest service invocation** and
+strictly more than 60s until that first point. A sample before a known trigger
+cannot qualify. If the trigger is explicitly unset, independently match the
+accepted observation to the latest invocation; an older row or service exit
+alone is not proof. Missing or ambiguous linkage means hold. A later grid
+point is not a substitute. For the old VPS relative
+timer, the 5min anchor is service **activation**, not completion; an overdue
+repeat and the +15s timer-start trigger can be close even after waiting 300s.
+Do not switch without a demonstrated interruption-safe return path. A failed
+service, cold boot or unknown timestamps are not a fresh start to exploit.
+A mixed disk/manager revision after rename is a hold, not an instruction to
+reload: reload affects other timers too. Do not change keys, service, binary,
+binding, enablement or history to make timing checks pass.
 
 Compare each successful exit to the timer trigger and read only timestamps in D1.
 See [offline timing evidence](MACHINE_TELEMETRY.md#cadence-evidence); follow up
