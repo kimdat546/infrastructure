@@ -1,5 +1,7 @@
 # Changelog
 
+- INFRA-30: add a versioned, read-only local JSON projection of M6 aggregate evidence without exposing raw rows or selecting a machine.
+
 - INFRA-29: propose one fixed five-minute calendar per Mac/VPS sender, keep the receiver and M6 intact, and gate templates/real rolling SQL in offline Edge QA. No host changes.
 
 - INFRA-28: gate the existing Edge validation on the offline ThinkPad pair contract, calendar parser and rolling SQL regressions; report 257+ unit verification separately. No unit or workflow changed.

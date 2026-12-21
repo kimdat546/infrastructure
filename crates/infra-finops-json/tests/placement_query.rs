@@ -45,6 +45,12 @@ if mode == "assessment":
 if mode in ("uptime_mac","uptime_thinkpad"):
     who = "mac" if mode == "uptime_mac" else "thinkpad-e480"
     db.execute("UPDATE machine_metrics SET uptime_s=3600,cpu_bp=NULL,memory_total=NULL,memory_available=NULL,cpu_limit_pct=NULL WHERE node=?", (who,))
+if mode == "zero_ram":
+    db.execute("UPDATE machine_metrics SET memory_available=0 WHERE node='mac' AND observed=?", (lo+150,))
+if mode == "unpaired_ram":
+    # Plenty of RAM at each timestamp, but min available is < 15% of max total.
+    db.execute("UPDATE machine_metrics SET memory_total=?,memory_available=? WHERE node='mac' AND observed=?",
+               (32*G,24*G,lo+150))
 if mode == "missing_one_ram_slot":
     db.execute("UPDATE machine_metrics SET memory_available=NULL WHERE node='mac' AND observed=?", (lo+150,))
 if mode in ("ram_below_decimal","ram_minus_byte","ram_exact","ram_plus_byte"):
@@ -520,4 +526,251 @@ fn missing_or_invalid_core_evidence_in_an_export_is_not_positive_placement() {
         assert_eq!(r["recommendations"][3]["target"], "unknown");
         assert_eq!(r["recommendations"][2]["target"], "thinkpad-e480");
     }
+}
+
+fn export(rows: &Value, at: u64) -> Value {
+    let (ok, out) = cli(
+        &["export", "--stdin", "--as-of", &at.to_string()],
+        Some(rows),
+    );
+    assert!(ok, "{out}");
+    assert_eq!(out["execution_authorized"], false);
+    assert_eq!(out["reserved"], false);
+    assert_eq!(
+        out["cost"],
+        json!({"status":"unknown","incremental_usd":null})
+    );
+    out
+}
+
+#[test]
+fn export_matches_documented_sql_fixture_without_leaking_caller_fields_or_legacy_targets() {
+    let rows = query("assessment", "null");
+    let expected: Value = serde_json::from_str(include_str!(
+        "../../../fixtures/placement/machine-evidence-v1.example.json"
+    ))
+    .unwrap();
+    assert_eq!(export(&rows, END), expected);
+    let old = report(&rows, END);
+    assert_eq!(old["kind"], "infra.placement.report");
+    assert_eq!(old["recommendations"][3]["target"], "mac");
+    let mut disguised = rows.clone();
+    for row in disguised.as_array_mut().unwrap() {
+        for key in [
+            "ip",
+            "serial",
+            "secret",
+            "log",
+            "reasons",
+            "pressure",
+            "node_name",
+        ] {
+            row[key] = json!("CANARY 192.0.2.123");
+        }
+        row["reserved"] = json!(true);
+        row["execution_authorized"] = json!(true);
+        row["cost"] = json!(0);
+    }
+    disguised.as_array_mut().unwrap().reverse();
+    let wrapper = json!([{"results":disguised,"success":true,"log":"CANARY"}]);
+    assert_eq!(export(&wrapper, END), expected);
+    let mut bad_metric = rows;
+    bad_metric[0]["cpu_avg"] = json!("CANARY");
+    bad_metric[0]["mem_avail_min_bytes"] = json!("CANARY");
+    let sanitized = export(&bad_metric, END);
+    let mac = &sanitized["machines"][0];
+    assert_eq!(mac["pressure_at_reference"], "unknown");
+    assert!(mac["observations"]["cpu_avg_pct"].is_null());
+    assert!(mac["observations"]["ram_available_min_bytes"].is_null());
+    assert!(!sanitized.to_string().contains("CANARY"));
+}
+
+#[test]
+fn export_preserves_temporal_and_metric_uncertainty_separately() {
+    for (mode, reason) in [
+        ("old", "no_samples"),
+        ("future", "future_or_unknown_samples"),
+        ("duplicate", "duplicate_or_unknown_timestamps"),
+        ("gap", "invalid_or_excessive_gap"),
+        ("missing_slot", "incomplete_slots"),
+    ] {
+        let out = export(&query(mode, "80"), END);
+        assert_eq!(out["window"]["provisional"], true);
+        let mac = &out["machines"][0];
+        assert_eq!(mac["coverage"]["reason"], reason);
+        assert_eq!(mac["pressure_at_reference"], "unknown");
+        assert!(
+            mac["evidence_holds"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("window_incomplete"))
+        );
+        if mode == "old" {
+            assert!(mac["latest_in_window_utc_s"].is_null());
+        }
+    }
+    let rows = query("uptime_mac", "null");
+    let out = export(&rows, END);
+    assert_eq!(out["window"]["provisional"], false);
+    let mac = &out["machines"][0];
+    assert_eq!(mac["coverage"]["reason"], "covered");
+    assert_eq!(mac["evidence_holds"], json!(["missing_cpu_ram_evidence"]));
+    assert_eq!(mac["pressure_at_reference"], "unknown");
+    for at in [END + 301, END - 1] {
+        let out = export(&rows, at);
+        assert_eq!(out["query_cutoff_utc_s"], END);
+        assert_eq!(out["evaluated_at_utc_s"], at);
+        assert_eq!(
+            out["machines"][0]["coverage"]["reason"],
+            "stale_or_future_window"
+        );
+    }
+    let mut warned = rows.clone();
+    warned[0]["cpu_limit_min"] = json!(80);
+    let out = export(&warned, END);
+    let mac = &out["machines"][0];
+    assert_eq!(mac["pressure_at_reference"], "high");
+    assert_eq!(mac["cpu_ram_evidence"], "insufficient");
+    assert!(!mac["pressure_reasons"].as_array().unwrap().is_empty());
+    let clean = query("steady", "100");
+    for count in [Value::Null, json!(0), json!(1)] {
+        let mut corrupt = clean.clone();
+        corrupt[0]["n"] = count.clone();
+        let out = export(&corrupt, END);
+        let mac = &out["machines"][0];
+        assert_eq!(mac["cpu_ram_evidence"], "insufficient");
+        assert_eq!(mac["window_pressure"], "unknown");
+        assert_eq!(mac["pressure_at_reference"], "unknown");
+        assert!(mac["observations"]["cpu_ram_slots"].is_null());
+        if count != 1 {
+            assert!(mac["latest_in_window_utc_s"].is_null());
+        }
+    }
+    for (mixed, at) in [(true, END), (false, END + 301)] {
+        let mut historical = clean.clone();
+        if mixed {
+            historical[2]["as_of"] = json!(END - 1);
+        }
+        let out = export(&historical, at);
+        assert_eq!(out["machines"][0]["cpu_ram_evidence"], "insufficient");
+        assert_eq!(out["machines"][0]["window_pressure"], "unknown");
+    }
+    let mut absent = rows;
+    absent.as_array_mut().unwrap().remove(1);
+    let out = export(&absent, END);
+    let missing = &out["machines"][1];
+    assert_eq!(missing["machine_id"], "thinkpad-e480");
+    assert_eq!(missing["coverage"]["reason"], "expected_node_absent");
+    assert!(missing["latest_in_window_utc_s"].is_null());
+    assert!(missing["observations"]["ram_available_min_bytes"].is_null());
+}
+
+#[test]
+fn export_refuses_ambiguous_or_unknown_roster_and_malformed_bytes_without_echo() {
+    // Include duplicate semantic keys before Value can silently collapse them.
+    for text in [
+        r#"[{"node":"CANARY"}]"#,
+        r#"[{"log":"CANARY"}]"#,
+        r#"[{"node":"mac"},{"node":"mac"}]"#,
+        r#"[{"node":"mac","n":1,"\u006e":2}]"#,
+        r#"[{"success":false,"results":[{"node":"mac"}],"error":"CANARY"}]"#,
+        "CANARY{broken",
+        &"x".repeat(65_537),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_infra"))
+            .args(["placement", "export", "--stdin", "--as-of", "1800000000"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+        let got = child.wait_with_output().unwrap();
+        assert_eq!(got.status.code(), Some(2));
+        assert!(got.stderr.is_empty());
+        let out: Value = serde_json::from_slice(&got.stdout).unwrap();
+        assert_eq!(out["reason"], "invalid_input");
+        assert!(out.get("machines").is_none());
+        assert_eq!(out["reserved"], false);
+        assert_eq!(out["execution_authorized"], false);
+        assert!(!out.to_string().contains("CANARY"));
+    }
+}
+
+#[test]
+fn export_holds_impossible_zero_ram_band_without_erasing_independent_warnings() {
+    let packet: Value = serde_json::from_str(PACKET).unwrap();
+    let mut rows = packet["metrics"]["rows"].clone();
+    assert_eq!(rows[0]["ram_band"], 0);
+    rows[0]["mem_avail_min_bytes"] = json!(0);
+    for (limit, expected) in [(Value::Null, "unknown"), (json!(80), "high")] {
+        rows[0]["cpu_limit_min"] = limit;
+        let out = export(&rows, END);
+        let mac = &out["machines"][0];
+        assert_eq!(mac["coverage"]["reason"], "covered");
+        assert_eq!(mac["cpu_ram_evidence"], "insufficient");
+        let hold = json!(["zero_ram_conflicts_with_band"]);
+        assert_eq!(mac["evidence_holds"], hold);
+        assert_eq!(mac["pressure_at_reference"], expected);
+        assert_eq!(mac["window_pressure"], expected);
+        if expected == "high" {
+            assert!(!mac["pressure_reasons"].as_array().unwrap().is_empty());
+        }
+    }
+    let cases = [("zero_ram", 2, "high"), ("unpaired_ram", 0, "low")];
+    for (mode, band, pressure) in cases {
+        let rows = query(mode, "100");
+        assert_eq!(rows[0]["ram_band"], band);
+        if mode == "zero_ram" {
+            assert_eq!(rows[0]["mem_avail_min_bytes"], 0);
+        } else {
+            assert_eq!(rows[0]["mem_avail_min_bytes"], 3_u64 << 30);
+            assert_eq!(rows[0]["mem_total_max_bytes"], 32_u64 << 30);
+        }
+        let out = export(&rows, END);
+        let mac = &out["machines"][0];
+        assert_eq!(mac["cpu_ram_evidence"], "sufficient");
+        assert_eq!(mac["pressure_at_reference"], pressure);
+        assert_eq!(mac["window_pressure"], pressure);
+        assert_eq!(mac["evidence_holds"], json!([]));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn export_non_utf8_argument_is_a_fixed_refusal_not_a_legacy_usage_response() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let run = |args: &[&str], bytes: &[u8]| {
+        let out = Command::new(env!("CARGO_BIN_EXE_infra"))
+            .args(args)
+            .arg(OsStr::from_bytes(bytes))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(2));
+        assert!(out.stderr.is_empty());
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    let args = ["placement", "export", "--stdin", "--as-of"];
+    let expected = run(&args, b"not-a-utc-reference");
+    for bytes in [b"\xff".as_slice(), b"CANARY\xff"] {
+        let refused = run(&args, bytes);
+        assert_eq!(refused["kind"], "infra.placement.machine_evidence");
+        assert_eq!(refused["status"], "refused");
+        assert_eq!(refused["reason"], "invalid_arguments_or_clock");
+        assert_eq!(refused["reserved"], false);
+        assert_eq!(refused["execution_authorized"], false);
+        assert_eq!(refused, expected);
+        assert!(!refused.to_string().contains("CANARY"));
+    }
+    let old = run(&["placement", "query", "--as-of"], b"\xff");
+    assert_eq!(old["status"], "usage");
+    assert!(old.get("reserved").is_none());
 }

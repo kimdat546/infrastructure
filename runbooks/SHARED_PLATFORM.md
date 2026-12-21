@@ -86,3 +86,5 @@ bash scripts/validate_rust_offline.sh
 ```
 The separate help fix keeps the Unix-only job module out of the Wasm binary help;
 the native commands and the existing cross-target validation gate are unchanged.
+
+[INFRA-30 machine evidence v1](M6_PLACEMENT.md#machine-evidence-v1-local-json) is a local, unattested observation export for external advisers. It supplies neither ranking nor admission and adds no API or MCP surface.

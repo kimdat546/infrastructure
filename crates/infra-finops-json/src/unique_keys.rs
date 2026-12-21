@@ -4,7 +4,12 @@ use serde::{Deserialize, Deserializer};
 use std::collections::BTreeSet;
 use std::fmt;
 
-pub(super) struct UniqueKeys;
+struct UniqueKeys;
+
+pub(crate) fn parse(input: &[u8]) -> Option<serde_json::Value> {
+    serde_json::from_slice::<UniqueKeys>(input).ok()?;
+    serde_json::from_slice(input).ok()
+}
 
 impl<'de> Deserialize<'de> for UniqueKeys {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
