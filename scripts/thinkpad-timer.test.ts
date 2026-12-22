@@ -161,7 +161,7 @@ type Snapshot = {
   accepted: {run: string; observed: number} | 'ambiguous' | null;
 };
 
-function calendarWindow(s: Snapshot) {
+function recentConfirmedRun(s: Snapshot) {
   const {now, sample, inactive, trigger, latestRun, accepted} = s;
   if (!s.sameBoot || !s.clockStable || s.pending || s.timer !== 'inactive' ||
       s.service !== 'inactive' || s.result !== 'success' || sample === null ||
@@ -172,7 +172,11 @@ function calendarWindow(s: Snapshot) {
       latestRun.started > sample || sample > inactive || inactive > now) return false;
   if (trigger !== 'unset' && (!Number.isSafeInteger(trigger) ||
       trigger <= 0 || trigger > sample)) return false;
-  return now - sample >= 60 && next(inactive) - now > 60;
+  return now - sample >= 60;
+}
+
+function calendarWindow(s: Snapshot) {
+  return recentConfirmedRun(s) && s.inactive !== null && next(s.inactive) - s.now > 60;
 }
 
 test('calendar transition: anchor is the service exit, even for an unset timer trigger', () => {
@@ -245,6 +249,108 @@ test('interrupted restore: a rename does not commit the loaded revision or freez
     assert.equal(dueBy(afterInterruption, 'original'), true);   // external daemon-reload
     // Identical disk bytes and elapsed time; a file hash cannot tell which
     // deadline applies. A global reload can also adopt another timer's edits.
+  }
+});
+
+
+// Read-only recovery rehearsal, not a migration program. The harness alone
+// can change the two fake revisions or emit an observation. Journal writes,
+// manager effects, callback completion and receipt recording are separate cuts.
+type Rev = 'relative' | 'calendar';
+type Swap = {from: Rev; to: Rev; id: string};
+type View = {
+  disk: Rev | null; loaded: Rev | null; peerClean: boolean | null;
+  intent: string | null; boot: number | null; pendingJob: boolean | null;
+  armed: boolean | null; receipt: string | null; finished: string | null;
+  previous: Snapshot;
+};
+function inspectSwap(p: Swap, s: View) {
+  if (!recentConfirmedRun(s.previous) || (p.to === 'calendar' && !calendarWindow(s.previous)))
+    return 'unknown';
+  if (s.intent !== p.id || s.boot !== 1 || s.peerClean !== true ||
+      s.pendingJob !== false || s.armed === null || !s.disk || !s.loaded)
+    return 'unknown';
+  if (s.disk !== s.loaded) return 'mixed';
+  if (s.disk === p.from && s.armed === false && !s.receipt && !s.finished)
+    return 'original-pair'; // not evidence of a safe restart
+  if (s.disk !== p.to) return 'unknown';
+  // A consistent pair on disk and in memory does not prove the outcome of
+  // activation, observation or delivery. Never issue a compensating send.
+  if (s.armed && s.receipt === p.id && s.finished === p.id)
+    return 'recorded-target';
+  return 'incomplete';
+}
+
+test('VPS recovery: interrupt each cutover and rollback transition; never replay a send', () => {
+  const previous: Snapshot = {now: 424, sample: 364, inactive: 370, trigger: 362,
+    timer: 'inactive', service: 'inactive', result: 'success', pending: false,
+    sameBoot: true, clockStable: true, latestRun: {id: 'prior', started: 362},
+    accepted: {run: 'prior', observed: 364}};
+  for (const p of [
+    {from: 'relative', to: 'calendar', id: 'switch/1'},
+    {from: 'calendar', to: 'relative', id: 'rollback/2'},
+  ] as const) {
+    const s: View = {disk: p.from, loaded: p.from, peerClean: true, intent: null,
+      boot: 1, pendingJob: false, armed: false, receipt: null, finished: null, previous};
+    // External witness is intentionally NOT visible to the restarted reader.
+    const emitted: string[] = [];
+    const emit = () => emitted.push(p.id);
+    const steps: [string, () => void, ReturnType<typeof inspectSwap>][] = [
+      ['before intent', () => {}, 'unknown'],
+      ['intent only', () => { s.intent = p.id; }, 'original-pair'],
+      ['rename', () => { s.disk = p.to; }, 'mixed'],
+      ['manager adopts disk', () => { s.loaded = p.to; }, 'incomplete'],
+      ['armed', () => { s.armed = true; }, 'incomplete'],
+      ['fake send; no receipt yet', emit, 'incomplete'],
+      ['receipt', () => { s.receipt = p.id; }, 'incomplete'],
+      ['journal completion', () => { s.finished = p.id; }, 'recorded-target'],
+    ];
+    let beforeSend = '';
+    for (const [i, [label, advance, expect]] of steps.entries()) {
+      advance();
+      const {disk, loaded, boot, pendingJob, armed, peerClean, ...journal} = s;
+      const saved = JSON.stringify(journal);
+      const reread = (): View => ({...JSON.parse(saved), disk, loaded, boot, pendingJob, armed, peerClean});
+      const durable = JSON.stringify(reread());
+      if (i === 4) beforeSend = durable;
+      if (i === 5) assert.equal(durable, beforeSend); // two indistinguishable histories
+      for (let restart = 0; restart < 2; restart++) {
+        const observed = reread();
+        assert.equal(inspectSwap(p, observed), expect, p.id + ': ' + label);
+        assert.equal(JSON.stringify(observed), durable);
+        assert.equal(emitted.length, i < 5 ? 0 : 1);
+      }
+      if (label === 'rename') {
+        const afterExternalReload = {...reread(), loaded: p.to};
+        assert.equal(inspectSwap(p, afterExternalReload), 'incomplete');
+        assert.equal(inspectSwap(p, {...afterExternalReload, peerClean: null}), 'unknown');
+        assert.equal(emitted.length, 0);
+      }
+    }
+    // A policy "no receipt => replay" would call the same sender twice.
+    const unsafe = JSON.parse(beforeSend) as View;
+    if (!unsafe.receipt) emit();
+    assert.deepEqual(emitted, [p.id, p.id]);
+    for (const loss of [
+      {disk: null}, {loaded: null}, {boot: null}, {boot: 2}, {intent: null},
+      {intent: 'different operation'}, {peerClean: false}, {peerClean: null},
+      {pendingJob: true}, {pendingJob: null}, {armed: null},
+    ]) assert.equal(inspectSwap(p, {...s, ...loss}), 'unknown');
+    for (const loss of [{accepted: null}, {latestRun: null}, {sameBoot: false},
+      {clockStable: false}, {trigger: null}, {service: 'failed'}, {sample: 60}]) {
+      assert.equal(inspectSwap(p, {...s, previous: {...previous, ...loss}}), 'unknown');
+    }
+    if (p.to === 'calendar') {
+      assert.equal(inspectSwap(p, {...s, previous: {...previous, now: 540}}), 'unknown');
+    }
+    for (const loss of [{armed: false}, {receipt: null}, {receipt: 'previous'},
+      {finished: null}, {finished: 'previous'}]) {
+      assert.equal(inspectSwap(p, {...s, ...loss}), 'incomplete');
+    }
+    assert.equal(inspectSwap(p, {...s, loaded: p.from}), 'mixed');
+    assert.equal(inspectSwap(p, {...s, disk: p.from}), 'mixed');
+    // A manager-wide reload can adopt the candidate AND unrelated changes.
+    assert.equal(inspectSwap(p, {...s, disk: p.to, loaded: p.to, peerClean: false}), 'unknown');
   }
 });
 
