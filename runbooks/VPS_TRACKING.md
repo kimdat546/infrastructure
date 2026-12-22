@@ -220,12 +220,33 @@ migrate or auto-seed from a v1 point record.
   the callback (Pending stays). Steps hidden inside measurement uncertainty
   or undone between reads cannot be identified by endpoints. These rate,
   resolution and latency assumptions are test inputs, **not host guarantees**.
-* On x86_64/aarch64 64-bit Linux an optional, ignored-by-default clock-only
-  smoke reads `CLOCK_MONOTONIC` around `CLOCK_REALTIME` with `clock_getres`,
-  using one process and a synthetic boot label. No state or network, sleep,
-  target probe or validation of oscillator rate. Run the command above with
-  `linux_clock_bracket_smoke -- --ignored` appended. Failure to obtain
-  qualifying bounds is not evidence for rollout.
+
+**INFRA-36: testing the adapter, not a sender.** The portable fixture drives
+the same conversion and capture code as Linux. It injects a failure at each
+boot read, resolution query and timestamp read during admission, observation
+and completion; malformed seconds/nanoseconds and overflow cannot become
+usable values. An admission clock error retains the prior bound and writer;
+an observation error leaves Pending without calling the fake sender. A
+completion error leaves Pending after exactly one callback. All three block
+another attempt. This is intentional, not automatic recovery.
+
+On 64-bit x86_64/aarch64 Linux, opt in from the repo root:
+
+```sh
+CARGO_TARGET_DIR="$PWD/.local/target" cargo test --locked --offline -p infra-native --test vps_spacing -- --ignored --exact linux_clock_bracket_smoke
+```
+
+The adapter reads the kernel boot ID before and after each bracket, checking
+against a process-local baseline and recording only a fixture label.
+`clock_getres` and `clock_gettime` read monotonic → realtime → monotonic.
+In a new private fixture only, the smoke shifts a qualified mark back 61 s
+to seed a **synthetic** previous completion; all three guarded captures then
+use the unshifted clocks. It checks the durable Pending state during one fake
+callback and the final bound on return. No 60 s sleep, clock changes, network
+or real telemetry. A young boot, unreadable boot ID, excessive latency or
+inconsistent clocks may fail this optional test. A pass proves neither host
+accuracy/rate nor real spacing, receipt, storage recovery or rollout safety.
+On macOS run the ordinary fixture suite; it does not import the Linux ABI.
 
 Owner-reported #52 VM evidence: no early send seen over 22 interruption points,
 but the old exact equality rejected 22/24 sequential-read cases over 61 s;
@@ -252,7 +273,7 @@ The Git VPS unit uses `DynamicUser=yes`, `ProtectSystem=strict`, private temp
 and no `StateDirectory=` or approved persistent writable path. Neither its
 key on standard input nor temp space can serve as this journal. No access or
 unit change is proposed here. Integration still needs reviewed storage and
-ownership, bootstrap/recovery, an actual clock adapter, exact ordering around
+ownership, bootstrap/recovery, a qualified runtime clock adapter, exact ordering around
 the real observation and bounded transport (including child quiescence), and
 power-loss/integration testing on the intended filesystem. Timer revision
 reconciliation, interruption-safe rollback, manager-wide reload and M6

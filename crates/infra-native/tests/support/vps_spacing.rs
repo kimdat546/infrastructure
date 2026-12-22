@@ -67,6 +67,139 @@ pub fn capture(
     Some(mark)
 }
 
+// Test-only clock seam. A failed operation or invalid timespec is not zero.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Source {
+    Monotonic,
+    Utc,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Op {
+    Resolution,
+    Time,
+}
+
+pub trait Clock {
+    fn boot(&self) -> Option<u128>;
+    fn read(&self, source: Source, op: Op) -> Option<(i64, i64)>;
+}
+
+fn ns((sec, nsec): (i64, i64)) -> Option<u64> {
+    if !(0..1_000_000_000).contains(&nsec) {
+        return None;
+    }
+    u64::try_from(sec)
+        .ok()?
+        .checked_mul(SECOND)?
+        .checked_add(nsec as u64)
+}
+
+pub fn clock_mark(clock: &impl Clock) -> Option<Mark> {
+    let sample = |id| {
+        let res = ns(clock.read(id, Op::Resolution)?)?;
+        let time = ns(clock.read(id, Op::Time)?)?;
+        Some((time, res))
+    };
+    capture(
+        || clock.boot(),
+        || sample(Source::Monotonic),
+        || sample(Source::Utc),
+    )
+}
+
+// Accept only the kernel's canonical boot_id line. A fresh/empty identifier
+// is never synthesized on failure. Never print the identifier in diagnostics.
+pub fn boot_id(line: &str) -> Option<u128> {
+    let line = line.strip_suffix('\n')?;
+    if line.len() != 36 {
+        return None;
+    }
+    let mut n = 0_u128;
+    for (i, b) in line.bytes().enumerate() {
+        if matches!(i, 8 | 13 | 18 | 23) {
+            if b != b'-' {
+                return None;
+            }
+        } else {
+            let v = match b {
+                b'0'..=b'9' => b - b'0',
+                b'a'..=b'f' => b - b'a' + 10,
+                _ => return None,
+            };
+            n = (n << 4) | u128::from(v);
+        }
+    }
+    (n != 0).then_some(n)
+}
+
+#[cfg(all(
+    target_os = "linux",
+    target_pointer_width = "64",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+pub mod linux {
+    use super::{Clock, Op, Source, boot_id};
+    use std::ffi::{c_int, c_long};
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct Timespec {
+        sec: c_long,
+        nsec: c_long,
+    }
+
+    unsafe extern "C" {
+        fn clock_gettime(clock: c_int, ts: *mut Timespec) -> c_int;
+        fn clock_getres(clock: c_int, ts: *mut Timespec) -> c_int;
+    }
+
+    fn current_boot() -> Option<u128> {
+        let line = std::fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
+        boot_id(&line)
+    }
+
+    // A label scoped to this isolated fixture. Check the actual boot on BOTH
+    // ends of every capture, without putting the kernel identifier in a file.
+    pub struct LinuxClock {
+        expected: u128,
+        label: u128,
+    }
+
+    impl LinuxClock {
+        pub fn fixture(label: u128) -> Option<Self> {
+            Some(Self {
+                expected: current_boot()?,
+                label,
+            })
+        }
+    }
+
+    impl Clock for LinuxClock {
+        fn boot(&self) -> Option<u128> {
+            (current_boot()? == self.expected).then_some(self.label)
+        }
+
+        fn read(&self, source: Source, op: Op) -> Option<(i64, i64)> {
+            // Linux clockid_t: CLOCK_REALTIME = 0, CLOCK_MONOTONIC = 1.
+            let id = match source {
+                Source::Utc => 0,
+                Source::Monotonic => 1,
+            };
+            let mut ts = Timespec::default();
+            // SAFETY: these two 64-bit Linux ABIs use this timespec layout.
+            // The pointer is exclusively writable and valid for the call.
+            let rc = unsafe {
+                match op {
+                    Op::Resolution => clock_getres(id, &mut ts),
+                    Op::Time => clock_gettime(id, &mut ts),
+                }
+            };
+            (rc == 0).then_some((ts.sec, ts.nsec))
+        }
+    }
+}
+
 struct Bounds {
     lo: u64,
     hi: u64,
