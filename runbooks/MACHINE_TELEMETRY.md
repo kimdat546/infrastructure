@@ -124,11 +124,38 @@ Steps (done 2026-12-19 by the agent under the owner's "deploy đi", 15:46 ICT; k
 
 **Installed and running since 2026-12-19 09:44 UTC (observed).** Staged earlier with `deploy/mac/install.sh install --no-load`; public key `9ed10cf72e4d0089181583f27d3f15df427ca37700c5b690a267cf3a0e93cc8e` registered as `MAC_KEY` on `infra-telemetry` (version `df63a70e`); loaded with `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.hypercoding.infra-agent.plist`. Installed binary SHA-256 `98bdd204…dde79ed`. `launchctl print` showed `last exit code = 0`, `run interval = 300 seconds`; `~/Library/Logs/infra-agent.log` stayed empty; `mac` appeared in `machine_status` and `machine_metrics` within a minute. Remove: `deploy/mac/install.sh uninstall`, then `wrangler secret delete MAC_KEY --name infra-telemetry`; delete `device.key` only after that (ask the owner: key deletion).
 
-Files: [deploy/mac/install.sh](../deploy/mac/install.sh) and the template [deploy/mac/dev.hypercoding.infra-agent.plist](../deploy/mac/dev.hypercoding.infra-agent.plist). Per-user LaunchAgent, no root, nothing outside `$HOME`: binary and key in `~/Library/Application Support/infra-agent/` (directory 700, `device.key` 600), plist in `~/Library/LaunchAgents/`, stderr in `~/Library/Logs/infra-agent.log` (one line per failed run, roughly 30 KB/day if the receiver refuses every sample). the previously installed job ran `infra-agent push mac` every 300 s and at load. The INFRA-29 template instead schedules the same command at local minutes 00, 05, …, 55 only as a background, low-priority, nice 10 process; the device seed reaches the agent on stdin via `StandardInPath`, never in arguments or environment. Each run takes about 2–3 s (`top` needs two readings one second apart).
+Files: [deploy/mac/install.sh](../deploy/mac/install.sh) and the template [deploy/mac/dev.hypercoding.infra-agent.plist](../deploy/mac/dev.hypercoding.infra-agent.plist). Per-user LaunchAgent, no root, nothing outside `$HOME`: binary and key in `~/Library/Application Support/infra-agent/` (directory 700, `device.key` 600), plist in `~/Library/LaunchAgents/`, stderr in `~/Library/Logs/infra-agent.log` (one line per failed run, size depends on the installed binary and failure count). The previously installed job ran `infra-agent push mac` every 300 s and at load. The INFRA-29 template instead schedules the same command at local minutes 00, 05, …, 55 only as a background, low-priority, nice 10 process; the device seed reaches the agent on stdin via `StandardInPath`, never in arguments or environment. Each run takes about 2–3 s (`top` needs two readings one second apart).
 
 The key uses the same Ed25519 flow as the ThinkPad: `openssl rand -hex 32` creates a 32-byte seed, `infra-agent public-key` derives the 64-hex public key; only the public key leaves the Mac. The Mac key must differ from every other device key (the receiver refuses duplicates).
 
 Offline check on the Mac: `bash scripts/check_mac_agent.sh` builds `aarch64-apple-darwin`, runs one real dry-run sample, lints the plist, then installs and uninstalls into a throwaway `HOME` under `.local/` with `--no-load` (no `launchctl`). The earlier relative template passed native QA on 2026-12-19; native QA of the calendar template remains a separate gate.
+
+**Mac delivery diagnostics (INFRA-38, not deployed):** For the updated
+`infra-agent push mac`, each failed invocation writes one fixed-format line
+to the existing LaunchAgent stderr log; an accepted send stays silent.
+Example (synthetic): `mac_push utc_unix_s=1800000000 reason=http status=429`.
+`utc_unix_s` is the failure-report time in whole seconds since midnight
+1970-01-01 UTC, not the observation time or proof of the receiver's clock.
+On macOS, `date -u -r 1800000000` displays that example in UTC.
+An unavailable wall clock is printed as `unknown`, not zero.
+
+| Reason | Evidence and limits |
+| --- | --- |
+| dns | Curl exit 5 or 6: could not resolve proxy/host. No name or address is recorded. |
+| tcp | Exit 7: could not connect. It does not identify a firewall, port, or a particular network hop. |
+| tls | Recognized curl TLS/SSL/certificate error; no certificate detail. |
+| timeout | Exit 28: curl timed out. Without phase evidence this is **not** classified as DNS, TCP or TLS. |
+| http | Curl completed and wrote exactly one valid three-digit HTTP status other than 204. The numeric status is the only response detail. |
+| unknown | Other/absent exit, local preparation/write/wait failure, missing or malformed status. No accepted sample is inferred. |
+
+A known transport failure takes precedence over status bytes already received.
+Only a complete config write, success exit and exact `204` count as success.
+Never enable verbose curl or log either child stream, endpoint, signed body,
+key or headers. These logs cannot explain historical gaps, prove every missing
+slot was a failed POST, or distinguish a run that never started. No retry,
+backfill, schedule, sender timeout, exit-code or M6 change.
+Offline replay (fake subprocess, no sender or network):
+`cargo test --locked --offline -p infra-native --bin infra-agent post::tests`.
 
 **Calendar candidate (INFRA-29, not installed):** one label, twelve
 `StartCalendarInterval` dictionaries with only integer `Minute`. No

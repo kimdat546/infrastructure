@@ -2,10 +2,14 @@
 #![forbid(unsafe_code)]
 use serde_json::{Value, json};
 use std::{
-    io::{Read, Write},
+    io::Read,
     process::{Command, Stdio},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+#[path = "infra-agent/post.rs"]
+mod post;
+use post::Failure;
+
 const MAX: u64 = 65536;
 const NODES: [&str; 3] = ["vps", "thinkpad-e480", "mac"];
 fn command(path: &str, args: &[&str]) -> Option<String> {
@@ -525,16 +529,17 @@ fn envelope(value: &Value) -> Option<Value> {
     let sig = keypair()?.sign(format!("infra-agent-v1\n{body}").as_bytes());
     Some(json!({"body":body,"signature":hex(sig.as_ref())}))
 }
-fn push(value: &Value) -> Option<()> {
+fn push(value: &Value) -> Result<(), Failure> {
     const URL: &str = "https://telemetry.hypercoding.dev/v1/samples";
-    if std::env::var("INFRA_TELEMETRY_URL").ok()?.as_str() != URL {
-        return None;
+    if std::env::var("INFRA_TELEMETRY_URL").as_deref() != Ok(URL) {
+        return Err(Failure::Unknown);
     }
-    let body = serde_json::to_string(&envelope(value)?.to_string()).ok()?;
+    let signed = envelope(value).ok_or(Failure::Unknown)?;
+    let body = serde_json::to_string(&signed.to_string()).map_err(|_| Failure::Unknown)?;
     let config = format!("data-binary = {body}\n");
-    let mut child = Command::new("/usr/bin/curl")
-        .env_clear()
-        .args([
+    let mut curl = Command::new("/usr/bin/curl");
+    post::send(
+        curl.env_clear().args([
             "-q",
             "--proto",
             "=https",
@@ -554,15 +559,9 @@ fn push(value: &Value) -> Option<()> {
             "--config",
             "-",
             URL,
-        ])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let sent = child.stdin.take()?.write_all(config.as_bytes());
-    let out = child.wait_with_output().ok()?;
-    (sent.is_ok() && out.status.success() && out.stdout == b"204").then_some(())
+        ]),
+        config.as_bytes(),
+    )
 }
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
@@ -576,7 +575,13 @@ fn main() {
             .map(|v| println!("{v}")),
         [mode, node] if mode == "sample" => observe(node).map(|v| println!("{v}")),
         [mode, node] if mode == "push" && NODES.contains(&node.as_str()) => {
-            observe(node).and_then(|v| push(&v))
+            let observation = observe(node).ok_or(Failure::Unknown);
+            let result = observation.and_then(|v| push(&v));
+            if let ("mac", Err(reason)) = (node.as_str(), &result) {
+                reason.log(now(), std::io::stderr().lock());
+                std::process::exit(1);
+            }
+            result.ok()
         }
         _ => None,
     };
@@ -796,6 +801,6 @@ mod tests {
     #[test]
     fn no_arbitrary_name_or_lab_push() {
         assert!(observe("arbitrary-host").is_none());
-        assert!(push(&json!({"node":"lab"})).is_none());
+        assert!(push(&json!({"node":"lab"})).is_err());
     }
 }
