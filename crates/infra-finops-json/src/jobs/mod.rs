@@ -3,6 +3,7 @@
 //! else is refused. No general-purpose remote shell, no automatic retries.
 mod engine;
 mod journal;
+mod mac_ci;
 mod policy;
 mod preflight;
 mod time;
@@ -16,6 +17,8 @@ use journal::{Journal, Record, State};
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::path::Path;
+
+pub use mac_ci::{MAX_CI_PACKET, compare_mac_ci};
 
 pub const USAGE: &str = "infra job check <job> --ref main
 infra job init

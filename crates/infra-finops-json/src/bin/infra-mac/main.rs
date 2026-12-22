@@ -69,6 +69,21 @@ fn check_report(verified: &source::Verified, requests: usize) -> Result<serde_js
 }
 
 #[cfg(unix)]
+fn compare_check(
+    mut report: serde_json::Value,
+    bytes: &[u8],
+    now: u64,
+) -> Result<serde_json::Value> {
+    // report is produced by the completed local check, never deserialized from stdin.
+    let observed = report["observed_main"].as_str().ok_or(Error::Evidence)?;
+    let comparison = infra_finops_json::jobs::compare_mac_ci(observed, bytes, now);
+    let ci = comparison.ok_or(Error::Evidence)?;
+    report["ci_comparison"] = ci;
+    report["execution_authorized"] = false.into();
+    Ok(report)
+}
+
+#[cfg(unix)]
 fn execute(args: &[String]) -> Result<serde_json::Value> {
     use serde_json::json;
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
@@ -85,11 +100,32 @@ fn execute(args: &[String]) -> Result<serde_json::Value> {
     let local = store::local(&root)?;
     match args {
         [cmd] if cmd == "new-id" => Ok(json!({"id": store::new_id()?})),
-        [cmd] if cmd == "check" => {
+        [cmd, opts @ ..] if cmd == "check" && (opts.is_empty() || opts == ["--ci-stdin"]) => {
+            use infra_finops_json::jobs::MAX_CI_PACKET;
+            use std::io::Read;
+            use std::time::{SystemTime, UNIX_EPOCH};
+            let mut bytes = Vec::new();
+            if !opts.is_empty() {
+                std::io::stdin()
+                    .lock()
+                    .take(MAX_CI_PACKET as u64 + 1)
+                    .read_to_end(&mut bytes)?;
+                if bytes.len() > MAX_CI_PACKET {
+                    return Err(Error::Evidence);
+                }
+            }
             let history = store::History::open(&local, false)?;
             history.available(None)?;
             let (_, verified) = preflight(&root, &local)?;
-            check_report(&verified, history.count())
+            let report = check_report(&verified, history.count())?;
+            if !opts.is_empty() {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_err(|_| Error::Evidence)?
+                    .as_secs();
+                return compare_check(report, &bytes, now);
+            }
+            Ok(report)
         }
         [cmd, id] if cmd == "run" => {
             let history = store::History::open(&local, true)?;

@@ -27,6 +27,11 @@ impl<'de> Visitor<'de> for UniqueKeys {
     fn visit_map<A: MapAccess<'de>>(self, mut entries: A) -> Result<Self, A::Error> {
         let mut seen = BTreeSet::new();
         while let Some(key) = entries.next_key::<String>()? {
+            // Value treats private map keys as serialization instructions. Reject the
+            // entire namespace on decoded keys before any pass constructs a Value.
+            if key.starts_with("$serde_json::private::") {
+                return Err(A::Error::custom("reserved member"));
+            }
             if !seen.insert(key) {
                 return Err(A::Error::custom("duplicate member"));
             }

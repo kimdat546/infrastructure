@@ -21,7 +21,7 @@ const CI_JOBS: [(&str, &str); 4] = [
 ];
 const PAGE: usize = 25;
 const MAX_RUNS: usize = 1000;
-const FRESH_SECONDS: u64 = 60;
+pub(super) const FRESH_SECONDS: u64 = 60;
 // All completed, attempt one at the reviewed cutover. Every later run must
 // also have a local terminal receipt, including runs on other revisions.
 pub(super) const HISTORICAL: [u64; 6] = [
@@ -73,10 +73,13 @@ pub(super) fn valid_sha(s: &str) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-impl<H: Http, C: Clock> Engine<'_, H, C> {
-    fn main_head(&mut self, job: &Job) -> Result<String, JobError> {
+/// Same paths and semantic checks for live preflight and an offline transcript.
+pub(super) trait CiReads {
+    fn read_ci(&mut self, path: &str) -> Result<Value, String>;
+
+    fn main_head(&mut self, repo: &str) -> Result<String, JobError> {
         let git_ref = self
-            .get_json(&format!("/repos/{}/git/ref/heads/main", job.repo))
+            .read_ci(&format!("/repos/{repo}/git/ref/heads/main"))
             .map_err(|_| Preflight("ref not found"))?;
         let sha = git_ref["object"]["sha"].as_str().unwrap_or_default();
         if git_ref["ref"] != "refs/heads/main"
@@ -88,9 +91,9 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         Ok(sha.into())
     }
 
-    fn digest_at(&mut self, job: &Job, path: &str, sha: &str) -> Result<String, JobError> {
+    fn digest_at(&mut self, repo: &str, path: &str, sha: &str) -> Result<String, JobError> {
         let content = self
-            .get_json(&format!("/repos/{}/contents/{path}?ref={sha}", job.repo))
+            .read_ci(&format!("/repos/{repo}/contents/{path}?ref={sha}"))
             .map_err(|_| Preflight("reviewed file not found at commit"))?;
         if content["type"] != "file" || content["encoding"] != "base64" || content["path"] != path {
             return Err(Preflight("reviewed file unreadable"));
@@ -107,17 +110,16 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         Ok(format!("{:x}", Sha256::digest(bytes)))
     }
 
-    fn ci_receipt(&mut self, job: &Job, sha: &str) -> Result<u64, JobError> {
+    fn ci_receipt(&mut self, repo: &str, sha: &str) -> Result<(u64, u64), JobError> {
         let path = ".github/workflows/ci.yml";
-        if self.digest_at(job, path, sha)? != crate::inventory::CI_WORKFLOW_SHA256 {
+        if self.digest_at(repo, path, sha)? != crate::inventory::CI_WORKFLOW_SHA256 {
             return Err(Preflight("CI digest mismatch"));
         }
         let err = || Preflight("missing unique green main CI for commit");
         let path_runs = format!(
-            "/repos/{}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&branch=main&per_page=2",
-            job.repo
+            "/repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&event=push&branch=main&per_page=2"
         );
-        let ci = self.get_json(&path_runs).map_err(|_| err())?;
+        let ci = self.read_ci(&path_runs).map_err(|_| err())?;
         let run = &ci["workflow_runs"][0];
         if ci["total_count"] != 1
             || ci["workflow_runs"].as_array().map(Vec::len) != Some(1)
@@ -137,12 +139,8 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
             .as_u64()
             .filter(|n| *n > 0)
             .ok_or_else(err)?;
-        let jobs = self
-            .get_json(&format!(
-                "/repos/{}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=5",
-                job.repo
-            ))
-            .map_err(|_| err())?;
+        let url = format!("/repos/{repo}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=5");
+        let jobs = self.read_ci(&url).map_err(|_| err())?;
         let rows = jobs["jobs"].as_array().ok_or_else(err)?;
         // Exact cardinality plus a match for every distinct name excludes
         // duplicates, substitutions and extra jobs regardless of API order.
@@ -163,9 +161,17 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         {
             return Err(err());
         }
-        Ok(id)
+        Ok((id, attempt))
     }
+}
 
+impl<H: Http, C: Clock> CiReads for Engine<'_, H, C> {
+    fn read_ci(&mut self, path: &str) -> Result<Value, String> {
+        self.get_json(path)
+    }
+}
+
+impl<H: Http, C: Clock> Engine<'_, H, C> {
     fn verify_history(&mut self, job: &Job, records: &[Record]) -> Result<usize, JobError> {
         let incomplete = || Preflight("workflow inventory incomplete or inconsistent");
         let mut seen = BTreeSet::new();
@@ -254,14 +260,14 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         if user["id"] != OWNER || user["login"] != "kimdat546" {
             return Err(Preflight("token account is not the repository owner"));
         }
-        let commit = self.main_head(job)?;
-        let reviewed = self.digest_at(job, &job.workflow, &commit)? == job.workflow_sha256;
-        let policies_match = self.digest_at(job, "policies/jobs.json", &commit)?
+        let commit = self.main_head(&job.repo)?;
+        let reviewed = self.digest_at(&job.repo, &job.workflow, &commit)? == job.workflow_sha256;
+        let policies_match = self.digest_at(&job.repo, "policies/jobs.json", &commit)?
             == format!(
                 "{:x}",
                 Sha256::digest(include_bytes!("../../../../policies/jobs.json"))
             )
-            && self.digest_at(job, "policies/costs.json", &commit)?
+            && self.digest_at(&job.repo, "policies/costs.json", &commit)?
                 == format!(
                     "{:x}",
                     Sha256::digest(include_bytes!("../../../../policies/costs.json"))
@@ -276,7 +282,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         if wf["id"] != WORKFLOW || wf["path"] != job.workflow || wf["state"] != "active" {
             return Err(Preflight("workflow not active"));
         }
-        let ci = self.ci_receipt(job, &commit)?;
+        let (ci, _) = self.ci_receipt(&job.repo, &commit)?;
         let count = self.verify_history(job, records)?;
         // Headroom covers polling, cancellation, grace and terminal evidence.
         // This is API capacity only, never a proxy for paid Actions credits.
@@ -286,7 +292,7 @@ impl<H: Http, C: Clock> Engine<'_, H, C> {
         let limit = core["limit"].as_u64().ok_or_else(unknown)?;
         let remaining = core["remaining"].as_u64().ok_or_else(unknown)?;
         let reset = core["reset"].as_u64().ok_or_else(unknown)?;
-        if self.main_head(job)? != commit {
+        if self.main_head(&job.repo)? != commit {
             return Err(Preflight("main moved during preflight"));
         }
         let now = self.clock.now();

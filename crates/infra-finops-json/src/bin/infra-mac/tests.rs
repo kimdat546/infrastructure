@@ -699,3 +699,79 @@ fn a_consistent_old_wire_record_after_a_bound_slot_is_not_a_valid_prefix() {
     assert!(latest(&tmp).is_err());
     assert!(reserve(&tmp, C).is_err());
 }
+
+#[test]
+fn coordinator_check_matches_local_observation_not_the_build_pin() {
+    use base64::Engine as _;
+    use serde_json::json;
+    let sha = "1111111111111111111111111111111111111111";
+    let verified = source::Verified {
+        observed_main: sha.into(),
+        files: vec![Vec::new(); source::FILES.len()],
+    };
+    let local = super::super::check_report(&verified, 0).unwrap();
+    assert_ne!(local["source"], local["observed_main"]);
+    assert!(local.get("ci_comparison").is_none());
+    assert!(local.get("execution_authorized").is_none());
+
+    let ci = ".github/workflows/ci.yml";
+    const WORKFLOW: &[u8] = include_bytes!("../../../../../.github/workflows/ci.yml");
+    let content = base64::engine::general_purpose::STANDARD.encode(WORKFLOW);
+    let read = |path: &str, body: Value| {
+        json!({"path":format!("/repos/kimdat546/infrastructure/{path}"),
+            "status":200,"at_unix":3000,"body":body})
+    };
+    let head = read(
+        "git/ref/heads/main",
+        json!({"ref":"refs/heads/main","object":{"type":"commit","sha":sha}}),
+    );
+    let jobs = [
+        ("rust", "ubuntu-24.04"),
+        ("edge", "ubuntu-24.04"),
+        ("systemd-timers", "ubuntu-26.04"),
+        ("dashboard", "ubuntu-24.04"),
+    ]
+    .map(|(name, label)| {
+        json!({"name":name,"status":"completed","conclusion":"success","head_branch":"main",
+            "head_sha":sha,"labels":[label],"run_attempt":2,"run_id":41})
+    });
+    let query = "event=push&branch=main&per_page=2";
+    let runs = format!("actions/workflows/ci.yml/runs?head_sha={sha}&{query}");
+    let reads = [
+        head.clone(),
+        read(
+            &format!("contents/{ci}?ref={sha}"),
+            json!({"type":"file","encoding":"base64","path":ci,"content":content}),
+        ),
+        read(
+            &runs,
+            json!({"total_count":1,"workflow_runs":[{"id":41,"run_attempt":2,"repository":{"id":1500336467},
+                "workflow_id":460112882,"path":ci,"event":"push","head_branch":"main",
+                "head_sha":sha,"status":"completed","conclusion":"success"}]}),
+        ),
+        read(
+            "actions/runs/41/attempts/2/jobs?per_page=5",
+            json!({"total_count":4,"jobs":jobs}),
+        ),
+        head,
+    ];
+    let p = json!({
+        "schema":"infra.mac-main-ci.v1","main_sha":sha,"started_unix":3000,"reads":reads
+    });
+    let bytes = serde_json::to_vec(&p).unwrap();
+    let checked = super::super::compare_check(local, &bytes, 3001).unwrap();
+    assert_eq!(checked["ci_comparison"]["main_sha"], sha);
+    assert_eq!(checked["ci_comparison"]["ci_run_attempt"], 2);
+    assert_eq!(checked["reserved"], false);
+    assert_eq!(checked["execution_authorized"], false);
+
+    let other = source::Verified {
+        observed_main: source::CURRENT.source.into(),
+        files: verified.files,
+    };
+    let mismatch = super::super::check_report(&other, 0).unwrap();
+    assert_eq!(
+        super::super::compare_check(mismatch, &bytes, 3001),
+        Err(Error::Evidence)
+    );
+}

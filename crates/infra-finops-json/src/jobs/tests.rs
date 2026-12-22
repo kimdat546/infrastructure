@@ -1380,3 +1380,163 @@ fn retired_probe_is_local_only_and_does_not_reinitialize_or_change_history() {
     }
     assert_eq!(journal.list().unwrap(), vec![record]);
 }
+
+fn mac_ci_packet() -> Value {
+    let mut fake = Fake::new();
+    let paths = [
+        format!("{REPO}/git/ref/heads/main"),
+        format!("{REPO}/contents/.github/workflows/ci.yml?ref={HEAD}"),
+        format!(
+            "{REPO}/actions/workflows/ci.yml/runs?head_sha={HEAD}&event=push&branch=main&per_page=2"
+        ),
+        format!("{REPO}/actions/runs/99/attempts/1/jobs?per_page=5"),
+        format!("{REPO}/git/ref/heads/main"),
+    ];
+    let reads: Vec<_> = paths
+        .into_iter()
+        .enumerate()
+        .map(|(i, path)| {
+            let response = fake.send(Method::Get, &path, None).unwrap();
+            let body: Value = serde_json::from_slice(&response.body).unwrap();
+            json!({"path":path,"status":response.status,"at_unix":2000+i,"body":body})
+        })
+        .collect();
+    assert!(fake.posts().is_empty());
+    json!({"schema":"infra.mac-main-ci.v1","main_sha":HEAD,"started_unix":2000,"reads":reads})
+}
+
+#[test]
+fn mac_ci_matches_only_fresh_bracketed_observations_without_authority() {
+    let p = mac_ci_packet();
+    let b = serde_json::to_vec(&p).unwrap();
+    for now in [2004, 2060] {
+        let c = super::compare_mac_ci(HEAD, &b, now).unwrap();
+        assert_eq!(c["ci_run_id"], 99);
+        assert_eq!(c["ci_run_attempt"], 1);
+        assert_eq!(c["execution_authorized"], false);
+    }
+    for now in [0, 1999, 2003, 2061, u64::MAX] {
+        assert!(super::compare_mac_ci(HEAD, &b, now).is_none());
+    }
+    assert!(super::compare_mac_ci(&"a".repeat(40), &b, 2004).is_none());
+    let mut padded = b;
+    padded.resize(super::MAX_CI_PACKET, b' ');
+    assert!(super::compare_mac_ci(HEAD, &padded, 2004).is_some());
+    padded.push(b' ');
+    assert!(super::compare_mac_ci(HEAD, &padded, 2004).is_none());
+}
+
+#[test]
+fn mac_ci_rejects_inconsistent_or_ambiguous_receipts_offline() {
+    let original = mac_ci_packet();
+    let sha = json!("a".repeat(40));
+    let cases = [
+        ("/schema", json!("other")),
+        ("/main_sha", sha.clone()),
+        ("/started_unix", json!(2001)),
+        ("/reads/0/body/object/sha", sha.clone()),
+        ("/reads/1/body/content", json!("d3Jvbmc=")),
+        ("/reads/2/body/total_count", json!(2)),
+        ("/reads/2/body/workflow_runs/0/event", json!("pull_request")),
+        ("/reads/2/body/workflow_runs/0/head_sha", sha.clone()),
+        ("/reads/2/body/workflow_runs/0/head_branch", json!("dev")),
+        ("/reads/2/body/workflow_runs/0/id", json!(100)),
+        ("/reads/2/body/workflow_runs/0/run_attempt", json!(2)),
+        ("/reads/2/body/workflow_runs/0/repository/id", json!(1)),
+        ("/reads/3/body/total_count", json!(3)),
+        ("/reads/3/body/jobs/0/head_sha", sha.clone()),
+        ("/reads/3/body/jobs/0/labels", json!(["ubuntu-24.04"])),
+        ("/reads/3/body/jobs/0/conclusion", json!("skipped")),
+        ("/reads/3/body/jobs/0/name", json!("rust")),
+        ("/reads/3/path", json!("/other")),
+        ("/reads/3/status", json!(304)),
+        ("/reads/3/at_unix", json!(2001)),
+        ("/reads/4/body/object/sha", sha),
+    ];
+    let held = |p: &Value| {
+        let bytes = serde_json::to_vec(p).unwrap();
+        super::compare_mac_ci(HEAD, &bytes, 2004).is_none()
+    };
+    for (pointer, bad) in cases {
+        let mut p = original.clone();
+        *p.pointer_mut(pointer).unwrap() = bad;
+        assert!(held(&p), "{pointer}");
+    }
+    for pointer in ["/reads", "/reads/3/body/jobs", "/reads/2/body/workflow_runs"] {
+        let mut p = original.clone();
+        let rows = p.pointer_mut(pointer).unwrap().as_array_mut().unwrap();
+        let r = rows.pop().unwrap();
+        assert!(held(&p));
+        let rows = p.pointer_mut(pointer).unwrap().as_array_mut().unwrap();
+        rows.extend([r.clone(), r]);
+        assert!(held(&p));
+    }
+    let raw = original.to_string();
+    let ambiguous = raw.replace(r#""event":"push""#, r#""\u0065vent":"push","event":"push""#);
+    assert_ne!(ambiguous, raw);
+    assert!(super::compare_mac_ci(HEAD, ambiguous.as_bytes(), 2004).is_none());
+}
+
+fn held_ci_packet(v: &Value) -> bool {
+    let bytes = serde_json::to_vec(v).unwrap();
+    super::compare_mac_ci(HEAD, &bytes, 2004).is_none()
+}
+
+#[test]
+fn infra39_qa_conflicting_events() {
+    let original = mac_ci_packet();
+    assert!(!held_ci_packet(&original));
+    // A clean synthetic run inside a private wrapper is still the wrong wire
+    // type. The fields and event are unmodified; only the encoding changes.
+    let mut p = original.clone();
+    let run = &mut p["reads"][2]["body"]["workflow_runs"][0];
+    let clean = run.to_string();
+    *run = json!({"$serde_json::private::RawValue":clean});
+    assert!(held_ci_packet(&p));
+
+    for pair in [
+        r#"{"event":"pull_request","event":"push"}"#,
+        r#"{"event":"push","event":"pull_request"}"#,
+    ] {
+        let wrapper = json!({"$serde_json::private::RawValue":pair});
+        p["reads"][2]["body"]["workflow_runs"][0] = wrapper;
+        let bytes = serde_json::to_vec(&p).unwrap();
+        assert!(crate::unique_keys::parse(&bytes).is_none());
+        assert!(held_ci_packet(&p));
+    }
+
+    // Even well-formed, innocuous private wrappers in ignored metadata must
+    // be refused. Exercise a decoded escape and a non-leading map key.
+    let mut p = original;
+    let run = &mut p["reads"][2]["body"]["workflow_runs"][0];
+    run["extra"] = json!([{"0":1,"FIXTURE_KEY":"null"}]);
+    assert!(!held_ci_packet(&p));
+    let raw = p.to_string();
+    for key in [
+        "$serde_json::private::RawValue",
+        r"\u0024serde_json::private::RawValue",
+        "$serde_json::private::Number",
+        "$serde_json::private::Future",
+    ] {
+        let bad = raw.replace("FIXTURE_KEY", key);
+        assert_ne!(bad, raw);
+        assert!(super::compare_mac_ci(HEAD, bad.as_bytes(), 2004).is_none());
+    }
+}
+
+#[test]
+fn infra39_qa_requires_objects() {
+    let p = mac_ci_packet();
+    assert!(!held_ci_packet(&p));
+    let positional = json!([p["schema"], p["main_sha"], p["started_unix"], p["reads"]]);
+    assert!(held_ci_packet(&positional));
+    for i in 0..5 {
+        let row = &p["reads"][i];
+        let mut q = p.clone();
+        q["reads"][i] = json!([row["path"], row["status"], row["at_unix"], row["body"]]);
+        assert!(held_ci_packet(&q));
+        q["reads"][i] = row.clone();
+        q["reads"][i]["body"] = json!([]);
+        assert!(held_ci_packet(&q));
+    }
+}
