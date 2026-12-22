@@ -19,6 +19,50 @@ B="$CARGO_TARGET_DIR/release/infra-mac"
 
 `check` verifies the history and available slot, toolchain, both sandbox profiles and local Git objects. It can create private synthetic probe files. It never reserves a build. Compare `observed_main` with the independently confirmed main SHA and its push CI before submitting. The CLI only sees the local tracking ref and cannot establish remote freshness. The `source` field names the approved build snapshot. A failed check leaves historical results readable when the ledger is intact.
 
+### Compare a coordinator's main and push CI offline
+
+Use `"$B" check --ci-stdin < "$PWD/.local/main-ci.json"` in place of the
+manual comparison. It repeats the same local check and compares **its own**
+`observed_main`, not a pasted check report or the pinned build `source`.
+A match adds `ci_comparison`, keeps `reserved:false`, and returns
+`execution_authorized:false`. Bad or missing evidence refuses (exit 2).
+No GitHub request, token discovery, job, reservation or state write is added.
+The separate `run` gates and the GitHub pause are unchanged.
+
+Supply a UTF-8 JSON object (at most 128 KiB). Object keys must be unique
+after decoding. Keys starting with `$serde_json::private::` are reserved
+and refused at every depth, even inside an unused response field. Positional
+arrays cannot stand in for the packet, a read record, or its response object:
+`{"schema":"infra.mac-main-ci.v1","main_sha":"<full SHA>","started_unix":T,"reads":[...]}`.
+Each of the five records is `{"path":"<exact path>","status":200,"at_unix":T,"body":{...}}`;
+`body` is the JSON response object, not an allow flag or summary.
+Use observations already made by the trusted coordinator from the public repo.
+Prefix each path below with `/repos/kimdat546/infrastructure`. In capture order:
+
+1. `/git/ref/heads/main`
+2. `/contents/.github/workflows/ci.yml?ref=<SHA>`
+3. `/actions/workflows/ci.yml/runs?head_sha=<SHA>&event=push&branch=main&per_page=2`
+4. `/actions/runs/<id>/attempts/<attempt>/jobs?per_page=5`
+5. `/git/ref/heads/main` again
+
+Both refs must be commits equal to the supplied SHA and the local observation.
+The GitHub preflight and offline comparison use the same workflow digest,
+unique completed green main push, and exact four successful job/runner pairs
+for that run, attempt and commit. Missing, extra, moved or conflicting evidence
+holds. Times are integer UTC Unix seconds: start before the first read, then
+nondecreasing capture times through the last read, none after the Mac's check.
+The entire capture must be no more than 60 seconds old at evaluation. This
+dates the **observation**, not when CI finished: an older push may still be
+the verified run for an unchanged current main. Discard stale or partial
+captures; do not copy old bodies and give them new timestamps.
+
+The Mac cannot authenticate a supplied capture, prove clock synchronization
+or see later remote changes. If the coordinator, capture provenance, clock
+or main is uncertain, stop. The comparison neither grants authority nor makes
+a decision for a subsequent execution. Offline regression:
+`cargo test --locked --offline -p infra-finops-json --lib mac_ci_` and
+`cargo test --locked --offline -p infra-finops-json --lib infra39_qa_`.
+
 ## Submit and recover
 
 1. For a genuinely new request, use `infra-mac new-id` once. Save the returned 32 lowercase hexadecimal characters privately **before** calling `infra-mac run <id>`. The ID is the only job argument. The CLI repeats admission checks while holding the writer lock.
