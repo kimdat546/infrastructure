@@ -162,6 +162,37 @@ bounds the time of the HTTP acknowledgement. Compare host and service health
 to baseline during both runs. On regression, immediately follow the pause
 procedure and recheck health. Keep raw evidence out of Git.
 
+### Interrupted switch or rollback: offline inspection (INFRA-37)
+
+**HOLD in either direction.** On interruption do not resume at the next
+journal line. Keep the saved original and all evidence. Distinguish the
+intended revision, the effective bytes on disk (including drop-ins), the
+revision actually loaded, and any queued activation. A rename proves only
+a disk change. A reload may adopt unrelated units as well. Do not run a
+global reload to find out, replay a start, force a sample, erase a stamp
+or use an old receipt. If evidence is missing, stale, contradictory or
+from another invocation/boot, report the unknown; escalate for review.
+
+The Node 24 test in `scripts/thinkpad-timer.test.ts` (run from the repo root
+with `node --test scripts/thinkpad-timer.test.ts`) is a **read-only recovery
+model**, not a transaction journal on the VPS. It compares synthetic pinned
+source/target revisions and a prior confirmed invocation. In both directions
+it cuts before intent and after intent, rename, load, arm, fake observation,
+receipt and final record. An original pair or a fully recorded target is
+recognizable for inspection only. Disk/manager mismatch, unknown state and
+incomplete transactions are never instructions to continue or compensate.
+After arm, a crash just before a fake send and one just after it can leave
+identical records; guessing “retry” duplicates the latter. Reinspection
+produces no send in either history. Even a good historical calendar window
+is not a new authorization, nor is a good sample a safe relative rearm.
+
+This finite synthetic trace does not stop an already armed real timer,
+model independent service execution, prove disk durability against power
+loss or protect against replay of a complete old snapshot. It measures no
+elapsed host time. The sender experiment below remains disconnected. A
+trusted interruption-safe journal, coherent readback of manager-wide state,
+and an independently demonstrated safe return path are still missing.
+
 ### Offline sender-spacing prototype (INFRA-34)
 
 **Cutover and rollback remain HOLD.** This is a Unix integration-test module
