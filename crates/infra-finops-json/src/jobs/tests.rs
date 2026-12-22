@@ -1462,7 +1462,11 @@ fn mac_ci_rejects_inconsistent_or_ambiguous_receipts_offline() {
         *p.pointer_mut(pointer).unwrap() = bad;
         assert!(held(&p), "{pointer}");
     }
-    for pointer in ["/reads", "/reads/3/body/jobs", "/reads/2/body/workflow_runs"] {
+    for pointer in [
+        "/reads",
+        "/reads/3/body/jobs",
+        "/reads/2/body/workflow_runs",
+    ] {
         let mut p = original.clone();
         let rows = p.pointer_mut(pointer).unwrap().as_array_mut().unwrap();
         let r = rows.pop().unwrap();
