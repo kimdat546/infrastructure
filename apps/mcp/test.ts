@@ -123,4 +123,70 @@ for (const READ_ENABLED of [undefined, 'false', '1', 'TRUE']) {
 const all = logs.join('\n');
 assert(!all.includes(secret));
 for (const t of [userToken, svcToken]) for (const part of t.split('.')) assert(!all.includes(part));
+
+// Capacity is separately gated, including discovery; core output is byte-identical
+// when off. Count injected reads, not just returned error messages.
+const capacity = { ...status, params: { name: 'get_machine_capacity', arguments: {} } };
+const on = { ...baseEnv, CAPACITY_READ_ENABLED: 'true', CAPACITY_CLIENTS: svc };
+const aggregate = JSON.parse(readFileSync('fixtures/placement/minevo-audit.json','utf8')).metrics.rows;
+const historical = readFileSync('crates/infra-finops-json/src/placement_window.sql','utf8')
+  .replace("unixepoch('now')", '?1');
+let reads = 0;
+const fakeRead = async (_db: McpEnv['MACHINES'], sql: string, at: number) => {
+  reads++; assert.equal(sql,historical);
+  const window = aggregate.map((r: { first:number;last:number;as_of:number }) =>
+    ({...r,first:r.first+at-r.as_of,last:r.last+at-r.as_of,as_of:at}));
+  return {now:at,latest:[],window};
+};
+for (const body of [list, status]) {
+  const responses = [];
+  for (const flag of [undefined, 'false', 'TRUE']) {
+    fresh();
+    responses.push(await (await handle(rpc(userToken, body),
+      {...on,CAPACITY_READ_ENABLED:flag},fetcher,log,fakeRead)).text());
+  }
+  assert.equal(new Set(responses).size,1);
+}
+for (const [tok,env] of [
+  [userToken,baseEnv], [svcToken,{...on,CAPACITY_CLIENTS:''}],
+  [svcToken,{...on,CAPACITY_CLIENTS:'other.access'}],
+  [svcToken,{...on,SERVICE_TOKENS:''}], [null,on], [userToken,{...on,READ_ENABLED:'false'}],
+] as const) {
+  fresh();
+  assert(!(await (await handle(rpc(tok,list),env,fetcher,log,fakeRead)).text()).includes('get_machine_capacity'));
+  const reply = await json(await handle(rpc(tok,capacity),env,fetcher,log,fakeRead));
+  assert(!reply.result);
+}
+for (const args of [null, [], {unknown:1}, {client_id:svc}, {now:0}]) {
+  fresh();
+  const bad = {...capacity,params:{...capacity.params,arguments:args}};
+  assert.equal((await json(await handle(rpc(userToken,bad),on,fetcher,log,fakeRead))).error.code,-32602);
+}
+{
+  fresh();
+  const req=rpc(userToken,capacity);
+  const duplicate=JSON.stringify(capacity).replace('"arguments":{}','"arguments":{"x":1},"arguments":{}');
+  const bad=new Request(req.url,{method:'POST',headers:req.headers,body:duplicate});
+  assert.equal((await json(await handle(bad,on,fetcher,log,fakeRead))).error.code,-32700);
+}
+assert.equal(reads,0);
+for (const tok of [userToken,svcToken]) {
+  fresh();
+  const names=(await json(await handle(rpc(tok,list),on,fetcher,log,fakeRead))).result.tools;
+  assert.deepEqual(names.at(-1).inputSchema,{type:'object',properties:{},additionalProperties:false});
+  const reply=await json(await handle(rpc(tok,capacity),on,fetcher,log,fakeRead));
+  assert.equal(reply.result.isError,false);
+  const view=JSON.parse(reply.result.content[0].text);
+  assert.equal(view.kind,'infra.machine_capacity');
+  assert.deepEqual(view.machines.map((m:{machine_id:string})=>m.machine_id),['mac','thinkpad-e480','vps']);
+  assert.equal(view.reserved,false); assert.equal(view.execution_authorized,false);
+}
+assert.equal(reads,2);
+fresh();
+const refused=await json(await handle(rpc(userToken,capacity),on,fetcher,log,
+  async()=>{throw Error('PRIVATE_DATABASE_ERROR');}));
+assert.equal(refused.result.isError,true);
+assert.deepEqual(JSON.parse(refused.result.content[0].text),{error:'capacity_unavailable'});
+assert(!logs.join('').includes('PRIVATE_DATABASE_ERROR'));
+await import('./capacity.test.ts');
 console.log('infra-mcp-dev adapter: %d audit lines, all assertions passed', logs.length);

@@ -6,16 +6,17 @@
 export interface McpEnv {
   ISSUER?: string; AUDIENCE?: string; OWNER?: string; RESOURCE?: string;
   READ_ENABLED?: string; SERVICE_TOKENS?: string;
+  CAPACITY_READ_ENABLED?: string; CAPACITY_CLIENTS?: string; MACHINES?: CapacityDb;
   RATE_LIMIT_PER_MINUTE?: string; RATE_LIMIT_OVERRIDES?: string;
 }
-interface Rust { memory: WebAssembly.Memory; mcp_input(len: number): number; mcp_handle(): bigint }
-type Out = { status: number; headers: Record<string, string>; body: string | null; audit: unknown };
+interface Rust { memory: WebAssembly.Memory; mcp_input(len: number): number; mcp_handle(): bigint; mcp_capacity_project(): bigint }
+type Out = { status: number; headers: Record<string, string>; body: string | null; audit: { outcome: string } | null; capacity_window_sql?: string };
 
 const MAX_BODY = 16_384;
 const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const ENV_KEYS = ['ISSUER', 'AUDIENCE', 'OWNER', 'RESOURCE', 'READ_ENABLED', 'SERVICE_TOKENS',
-  'RATE_LIMIT_PER_MINUTE', 'RATE_LIMIT_OVERRIDES'] as const;
+  'RATE_LIMIT_PER_MINUTE', 'RATE_LIMIT_OVERRIDES', 'CAPACITY_READ_ENABLED', 'CAPACITY_CLIENTS'] as const;
 // Never forwarded to Rust or logs: Access consumes service-token secrets at the edge.
 const DROP = new Set(['cf-access-client-secret', 'cookie']);
 
@@ -100,18 +101,58 @@ async function verifiedModulus(token: string | null, keys: Keys | null): Promise
   }
 }
 
-export function call(input: object): Out {
+function invoke(input: object, phase: 'mcp_handle' | 'mcp_capacity_project') {
   const w = instance();
   const bytes = new TextEncoder().encode(JSON.stringify(input));
   const ptr = w.mcp_input(bytes.length);
   new Uint8Array(w.memory.buffer, ptr, bytes.length).set(bytes);
-  const packed = w.mcp_handle();
+  const packed = w[phase]();
   const start = Number(packed >> 32n), len = Number(packed & 0xffffffffn);
   return JSON.parse(decoder.decode(new Uint8Array(w.memory.buffer, start, len)));
 }
 
+export function call(input: object): Out {
+  return invoke(input, 'mcp_handle');
+}
+
+interface Statement { bind(n: number): Statement }
+interface CapacityDb {
+  prepare(sql: string): Statement;
+  batch(statements: Statement[]): Promise<{ success: boolean; results: unknown[] }[]>;
+}
+// A malformed/overlarge blob is represented as NULL for this machine. Do not
+// pass arbitrary SQL, paths, raw payloads or provider messages to a client.
+export const latestSql = `SELECT node, observed,
+  CASE WHEN length(CAST(payload AS BLOB)) <= 1024 THEN payload END AS payload
+  FROM machine_status WHERE node IN ('mac','thinkpad-e480','vps') ORDER BY node LIMIT 3`;
+
+export async function readCapacity(db: CapacityDb | undefined, windowSql: string, now: number) {
+  if (!db) throw Error('capacity_unavailable');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // One batch, no retries. Deadline bounds caller wait, not D1 execution.
+    const result = await Promise.race([
+      db.batch([db.prepare(latestSql), db.prepare(windowSql).bind(now)]),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error()), 2000); }),
+    ]);
+    if (!Array.isArray(result) || result.length !== 2 || result.some(r =>
+      r.success !== true || !Array.isArray(r.results) || r.results.length > 3)) throw Error();
+    const input = { now, latest: result[0].results, window: result[1].results };
+    // Reject numbers not faithfully representable by the JS/D1 bridge.
+    const encoded = JSON.stringify(input, (_, v: unknown) => {
+      if (typeof v === 'number' && (!Number.isFinite(v) ||
+        (Number.isInteger(v) && !Number.isSafeInteger(v)))) throw Error();
+      return v;
+    });
+    if (new TextEncoder().encode(encoded).length > 32_768) throw Error();
+    return input;
+  } catch {
+    throw Error('capacity_unavailable');
+  } finally { clearTimeout(timer); }
+}
+
 export async function handle(request: Request, env: McpEnv, fetcher: typeof fetch = fetch,
-  log: (line: string) => void = console.log): Promise<Response> {
+  log: (line: string) => void = console.log, read = readCapacity): Promise<Response> {
   const length = Number(request.headers.get('content-length') ?? '0');
   let body: string | null = null;
   if (request.method === 'POST' && (!Number.isSafeInteger(length) || length <= MAX_BODY)) {
@@ -125,11 +166,25 @@ export async function handle(request: Request, env: McpEnv, fetcher: typeof fetc
   request.headers.forEach((v, k) => { if (!DROP.has(k)) headers.push([k, v]); });
   const safeEnv: Record<string, string> = {};
   for (const k of ENV_KEYS) if (typeof env[k] === 'string') safeEnv[k] = env[k] as string;
+  const now = Math.floor(Date.now() / 1000);
   const out = call({
-    now: Math.floor(Date.now() / 1000), env: safeEnv,
+    now, env: safeEnv,
     request: { method: request.method, target: request.url, headers, body },
     jwks: keys?.body ?? null, verified_n,
   });
+  if (out.capacity_window_sql) {
+    // This continuation is private Rust output after auth, quota and argument
+    // checks, not a client header/argument. Never suspend with shared request state.
+    try {
+      const input = await read(env.MACHINES, out.capacity_window_sql, now);
+      const view = invoke(input, 'mcp_capacity_project');
+      if (!view) throw Error();
+      const rpc = JSON.parse(out.body!);
+      rpc.result = { content: [{ type: 'text', text: JSON.stringify(view) }], isError: false };
+      out.body = JSON.stringify(rpc);
+      if (out.audit) out.audit.outcome = 'ok';
+    } catch { /* Keep the fixed capacity_unavailable response and audit outcome. */ }
+  }
   if (out.audit) log(JSON.stringify({ type: 'mcp_audit', ...(out.audit as object) }));
   return new Response(out.body, { status: out.status, headers: out.headers });
 }

@@ -10,6 +10,7 @@
 
 use serde_json::{Map, Value, json};
 
+pub mod capacity;
 mod evidence;
 
 /// A read-only snapshot. The CLI freezes the cutoff before printing the SQL.

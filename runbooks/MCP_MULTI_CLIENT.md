@@ -57,3 +57,38 @@ Codex: `env_http_headers = { "CF-Access-Client-Id" = "CF_ACCESS_CLIENT_ID", "CF-
 
 ## Validation
 `cargo test --locked -p infra-finops-json mcp_` covers valid and invalid redirect URIs, PKCE, service tokens (valid, not allowlisted, wrong aud, aud as string, wrong issuer, email+common_name, long-lived, expired), rate limiting, audit, protocol versions and metadata. `scripts/gen_mcp_service_tokens.sh` regenerates the synthetic service-token fixture with a throwaway key that it deletes.
+
+## Machine capacity (INFRA-40, source only; off by default)
+
+`get_machine_capacity` takes no arguments. `infra.machine_capacity` v1 returns
+the latest observations at one UTC cutoff and the existing M6 machine-evidence v1
+projection per canonical machine (Mac, ThinkPad, VPS). A valid age of 0–420 s
+is fresh; stale observations retain their values. Future, absent or malformed
+observations do not become zero. See the [synthetic example](../fixtures/placement/machine-capacity-v1.example.json).
+A fast view of available RAM is not allocatable RAM. For a 4 GB / 30 min job the
+caller can compare the evidence, but cannot infer 30 minutes of headroom,
+a price of $0, a quota, a recommendation or permission to run.
+
+- **[chờ chủ]** Before any rollout, review the two fixed SELECTs and intended
+  budget. A successful uncached call uses one read batch: 0–3 latest status
+  rows and exactly 3 aggregate result rows. Those are **returned**, not billed
+  rows. At the nominal cadence the window contains 864 historical samples
+  (3 × 288); SQLite may read more rows/index entries for the scan, join and
+  future checks. Exact D1 rows read varies with data and plan and has not been
+  measured. Inspect D1's `meta.rows_read` in a separately approved trial.
+- **[chờ chủ]** Consider a 30 s per-isolate cache of the sanitized projection
+  *after* admission, keyed by data source/scope, retaining its original cutoff
+  (never label a cached sample newly fresh). Not implemented. No free-tier
+  guarantee. Client wait is bounded to 2 s; D1 might finish after timeout.
+- **[chờ chủ]** Only in a separate deployment/config review: supply the optional
+  `MACHINES` binding and set **both** `READ_ENABLED=true` and
+  `CAPACITY_READ_ENABLED=true`. Verified owner only by default; service
+  clients need their signed ID in **both** `SERVICE_TOKENS` and
+  `CAPACITY_CLIENTS`. An empty capacity list grants no service access. An
+  authorized read without a working binding returns only `capacity_unavailable`.
+  No Access, bindings, clients, deployment or cache changed here.
+
+Offline: `cargo test --locked -p infra-finops-json placement::capacity`;
+`node --test apps/mcp/capacity.test.ts` (SQLite in memory, no D1); build the
+release Wasm as above, then `node apps/mcp/test.ts` for the complete signed
+request, tool list, deny-before-read and projection tests.

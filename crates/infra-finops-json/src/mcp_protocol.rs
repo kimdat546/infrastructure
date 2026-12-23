@@ -19,7 +19,9 @@ const MAX_BODY: usize = 16_384;
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Profile {
+pub enum Profile<'a> {
+    /// Optional Access-only capacity view; verified service IDs need both lists.
+    Capacity(&'a [&'a str]),
     ReadOnly,
     Baseline,
     Diagnostic,
@@ -30,7 +32,7 @@ pub enum Profile {
 pub struct Settings<'a> {
     pub enabled: bool,
     pub mode: Mode,
-    pub profile: Profile,
+    pub profile: Profile<'a>,
     pub resource: &'a str,
     pub issuer: &'a str,
     pub audience: &'a str,
@@ -164,6 +166,8 @@ pub struct Response {
     pub body: Option<Value>,
     /// Internal fixed enum only; never serialized in HTTP response.
     pub diagnostic: Option<Deny>,
+    /// Internal, per-request authorization to read fixed capacity queries. Not an HTTP field.
+    pub read_capacity: bool,
     /// Sink-only record for the adapter's audit log; never sent to the client.
     pub audit: Audit,
 }
@@ -184,6 +188,7 @@ fn response(status: u16, body: Option<Value>) -> Response {
         headers,
         body,
         diagnostic: None,
+        read_capacity: false,
         audit: Audit::default(),
     }
 }
@@ -235,7 +240,7 @@ fn media(v: &str) -> String {
         .trim()
         .to_ascii_lowercase()
 }
-fn tools(s: &Settings<'_>, project_visible: bool) -> Value {
+fn tools(s: &Settings<'_>, project_visible: bool, capacity_visible: bool) -> Value {
     let mut entries = Vec::new();
     for name in ["get_system_status", "docker_discovery_summary"] {
         let discovery = name == "docker_discovery_summary";
@@ -255,6 +260,13 @@ fn tools(s: &Settings<'_>, project_visible: bool) -> Value {
             "name":"get_project_summary","description":"Read one scoped historical build inventory.",
             "inputSchema":{"type":"object","properties":{"project":{"type":"string"}},
                 "required":["project"],"additionalProperties":false},
+            "annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}
+        }));
+    }
+    if capacity_visible {
+        entries.push(json!({
+            "name":"get_machine_capacity","description":"Read observations, not allocatable RAM or a cost quote.",
+            "inputSchema":{"type":"object","properties":{},"additionalProperties":false},
             "annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}
         }));
     }
@@ -453,6 +465,15 @@ fn inner(
         Ok(i) => i,
         Err(reason) => return challenge(s, origin, reason),
     };
+    let capacity_visible = match s.profile {
+        Profile::Capacity(clients) if s.mode == Mode::Access => {
+            project_summary::owner_read(&verified, s.owner)
+                || (verified.kind() == ClientKind::AccessService
+                    && s.service_tokens.contains(&verified.client_id())
+                    && clients.contains(&verified.client_id()))
+        }
+        _ => false,
+    };
     let identity = verified.read_identity();
     audit.client_id = Some(verified.client_id().to_owned());
     audit.client_kind = Some(verified.kind());
@@ -491,10 +512,13 @@ fn inner(
     {
         return problem(413, "too_large");
     }
-    let Some(msg) = request
-        .body
-        .and_then(|b| serde_json::from_slice::<Value>(b).ok())
-    else {
+    let Some(msg) = request.body.and_then(|b| {
+        if matches!(s.profile, Profile::Capacity(_)) {
+            crate::unique_keys::parse(b)
+        } else {
+            serde_json::from_slice::<Value>(b).ok()
+        }
+    }) else {
         return rpc_error(400, &Value::Null, -32700, "Parse error");
     };
     let Some(method) = msg["method"]
@@ -547,7 +571,7 @@ fn inner(
             } else {
                 let visible = matches!(s.profile, Profile::ProjectSummary(_))
                     && project_summary::owner_read(&verified, s.owner);
-                rpc(id, tools(s, visible))
+                rpc(id, tools(s, visible, capacity_visible))
             }
         }
         "tools/call" => {
@@ -555,6 +579,22 @@ fn inner(
             let Some(params) = p.as_object() else {
                 return invalid_params(id);
             };
+            if p["name"] == "get_machine_capacity" {
+                let known = |k: &String| matches!(k.as_str(), "name" | "arguments" | "_meta");
+                if !capacity_visible
+                    || !params.keys().all(known)
+                    || p.get("arguments").is_some_and(|a| !empty_object(a))
+                {
+                    return invalid_params(id);
+                }
+                audit.tool = Some("get_machine_capacity");
+                // Fail closed unless the adapter completes both reads and projection.
+                let text = r#"{"error":"capacity_unavailable"}"#;
+                let error = json!({"content":[{"type":"text","text":text}],"isError":true});
+                let mut r = rpc(id, error);
+                r.read_capacity = true;
+                return r;
+            }
             if p["name"] == "get_project_summary" {
                 let Profile::ProjectSummary(catalog) = s.profile else {
                     return invalid_params(id);

@@ -72,10 +72,21 @@ pub fn run(input: &[u8], limiter: &mut FixedWindow) -> Value {
     if tokens.len() > 32 || !tokens.iter().all(|t| client_identifier(t)) {
         return adapter_error();
     }
+    let capacity_clients: Vec<_> = s("CAPACITY_CLIENTS")
+        .split(',')
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .collect();
     let settings = Settings {
         enabled: s("READ_ENABLED") == "true",
         mode: Mode::Access,
-        profile: Profile::Baseline,
+        profile: if s("CAPACITY_READ_ENABLED") == "true" {
+            let recognized = capacity_clients.iter().all(|id| client_identifier(id));
+            let valid = capacity_clients.len() <= 32 && recognized;
+            Profile::Capacity(if valid { &capacity_clients } else { &[] })
+        } else {
+            Profile::Baseline
+        },
         resource: s("RESOURCE"),
         issuer: s("ISSUER"),
         audience: s("AUDIENCE"),
@@ -127,8 +138,15 @@ pub fn run(input: &[u8], limiter: &mut FixedWindow) -> Value {
         || Err(DiscoveryFailed),
         &rs256,
     );
-    json!({"status":resp.status,"headers":resp.headers,
-        "body":resp.body.map(|b| b.to_string()),"audit":resp.audit.to_json()})
+    let mut out = json!({"status":resp.status,"headers":resp.headers,
+        "body":resp.body.map(|b| b.to_string()),"audit":resp.audit.to_json()});
+    if resp.read_capacity {
+        // Only trusted Rust constructs this private continuation. Bind the same
+        // evaluation clock for both reads; the SQL is never caller-supplied.
+        let sql = infra_finops_json::placement::QUERY.replace("unixepoch('now')", "?1");
+        out["capacity_window_sql"] = json!(sql);
+    }
+    out
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -149,6 +167,18 @@ mod ffi {
             b.as_mut_ptr()
         })
     }
+    /// Pure second phase; no limiter, identity, I/O or retained continuation.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn mcp_capacity_project() -> u64 {
+        let out = INPUT.with(|i| {
+            infra_finops_json::placement::capacity::project(&i.borrow())
+                .unwrap_or_default()
+                .to_string()
+                .into_bytes()
+        });
+        output(out)
+    }
+
     /// Process the filled input; returns `ptr << 32 | len` of the JSON output.
     #[unsafe(no_mangle)]
     pub extern "C" fn mcp_handle() -> u64 {
@@ -165,6 +195,10 @@ mod ffi {
                 super::run(&input, limiter).to_string().into_bytes()
             })
         });
+        output(out)
+    }
+
+    fn output(out: Vec<u8>) -> u64 {
         OUTPUT.with(|o| {
             let mut o = o.borrow_mut();
             *o = out;

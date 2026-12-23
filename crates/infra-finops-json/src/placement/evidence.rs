@@ -83,7 +83,11 @@ fn machine(id: &str, node: &Value, row: Option<&Map<String, Value>>) -> Value {
 
 fn export(input: &[u8], reference: u64) -> Option<Value> {
     let input = crate::unique_keys::parse(input)?;
-    let rows = rows(&input).ok()?;
+    project(&input, reference)
+}
+
+pub(super) fn project(input: &Value, reference: u64) -> Option<Value> {
+    let rows = rows(input).ok()?;
     // The legacy report owns the canonical roster, coverage and pressure rules.
     let report = report_rows(&rows, false, reference).ok()?;
     let nodes = report["nodes"].as_array()?;
