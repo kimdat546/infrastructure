@@ -61,8 +61,10 @@ The Docker daemon and host root are trusted.
    on the installation Mac, `security find-generic-password -w` rendered a
    multiline item as hex rather than the original PEM text.
 
-   Use a new service/account pair for each generation; do not update an old
-   key in place. In the same private directory, feed `security -i` through
+   The installed Keychain item uses account `vault-backup` and service
+   `vault-backup-recipient-key`. On rotation use new names, for example
+   `vault-backup-v2` and `vault-backup-recipient-key-v2`; do not overwrite
+   the old key. In the same private directory, feed `security -i` through
    stdin, not a process argument. Use the same login keychain for retrieval:
 
    ```sh
@@ -73,13 +75,13 @@ The Docker daemon and host root are trusted.
      unset key_b64
      key_b64=$("$ossl" pkey -in recipient.key.pem -outform DER | "$ossl" base64 -A)
      # Limit the complete command to the interactive reader's 4096-byte buffer.
-     cmd='add-generic-password -a recipient-01 -s vault-backup-der-v1 -w'
+     cmd='add-generic-password -a vault-backup -s vault-backup-recipient-key -w'
      [[ -n $key_b64 && $key_b64 != *[!A-Za-z0-9+/=]* ]]
      (( ${#cmd} + ${#key_b64} + ${#kc} + 8 < 4096 ))
      builtin printf '%s %s "%s"\n' "$cmd" "$key_b64" "$kc" | security -i
      unset key_b64
      expected=$("$ossl" x509 -in recipient.crt -pubkey -noout)
-     actual=$(security find-generic-password -a recipient-01 -s vault-backup-der-v1 -w "$kc" |
+     actual=$(security find-generic-password -a vault-backup -s vault-backup-recipient-key -w "$kc" |
        "$ossl" base64 -d -A | "$ossl" pkey -inform DER -pubout)
      [[ $actual == "$expected" ]]
    )
@@ -290,7 +292,7 @@ entirely separate empty 0700 restore directory. On macOS canonicalize paths
   export VW_RESTORE_PARENT VW_KEY="$kdir/recipient.key"
   # Key bytes travel only through pipes into the private 0600 temporary file.
   kc="$HOME/Library/Keychains/login.keychain-db"
-  security find-generic-password -a recipient-01 -s vault-backup-der-v1 -w "$kc" |
+  security find-generic-password -a vault-backup -s vault-backup-recipient-key -w "$kc" |
     "${VW_OPENSSL:-openssl}" base64 -d -A |
     "${VW_OPENSSL:-openssl}" pkey -inform DER -out "$VW_KEY"
   chmod 0600 "$VW_KEY"
@@ -364,3 +366,6 @@ against locked objects returned 409. These checks did not restore over a
 running vault. **The first automatic timer run had not occurred** at this
 checkpoint; confirm a later `last_success_unix` and successful status before
 claiming it ran unattended.
+
+**Pending owner action:** the independent Bitwarden escrow copy has not yet
+been made. Create and verify that copy before relying on it for recovery.
