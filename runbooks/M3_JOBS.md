@@ -16,6 +16,13 @@ B=target/debug/infra
 
 `check m3-core-test` only issues GETs. It reports the main SHA, CI receipt, evidence and blockers, without creating a journal. Expect exit 2 with `workflow_execution_paused` and `public_actions_logs` even after the pins match. Treat an inaccessible endpoint, incomplete inventory, stale evidence or unknown cost as a stop. Check again after owner integration and successful main CI. Do not use a cached check as authorization.
 
+Review a feature change through its four pull-request CI jobs. Pushing to a
+feature branch alone no longer produces a CI receipt. Once merged, the push to
+`main` runs the same four jobs for the actual merged SHA. Only that main push,
+not a green PR run, can satisfy the M3 receipt check (including the
+[offline Mac comparison](M3_MAC.md#compare-a-coordinators-main-and-push-ci-offline))
+or the [post-merge release checklist](RELEASE.md#dashboard-production-checks).
+
 ## Scope and cost
 
 [Policy](../policies/jobs.json) and [Rust validation](../crates/infra-finops-json/src/jobs/policy.rs) define exactly two tasks in the [manual workflow](../.github/workflows/m3-probe.yml). Both require `execution_enabled` to be false in this revision. The existing constraints remain in place for main, attempt one, the owner, the expected SHA, a standard GitHub-hosted Ubuntu 24.04 runner, five minutes maximum and `permissions: {}`. They share a concurrency group. There is no command parameter, workspace checkout action, build cache, artifact upload, deployment or dispatcher credential on the runner.
