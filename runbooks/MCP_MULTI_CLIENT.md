@@ -57,3 +57,47 @@ Codex: `env_http_headers = { "CF-Access-Client-Id" = "CF_ACCESS_CLIENT_ID", "CF-
 
 ## Validation
 `cargo test --locked -p infra-finops-json mcp_` covers valid and invalid redirect URIs, PKCE, service tokens (valid, not allowlisted, wrong aud, aud as string, wrong issuer, email+common_name, long-lived, expired), rate limiting, audit, protocol versions and metadata. `scripts/gen_mcp_service_tokens.sh` regenerates the synthetic service-token fixture with a throwaway key that it deletes.
+
+## Machine capacity (INFRA-40, source only; off by default)
+
+`get_machine_capacity` takes no arguments. `infra.machine_capacity` v1 returns
+the latest observations at one UTC cutoff and the existing M6 machine-evidence v1
+projection per canonical machine (Mac, ThinkPad, VPS). A valid age of 0–420 s
+is fresh; stale observations retain their values. Future, absent or malformed
+observations do not become zero. See the [synthetic example](../fixtures/placement/machine-capacity-v1.example.json).
+A fast view of available RAM is not allocatable RAM. For a 4 GB / 30 min job the
+caller can compare the evidence, but cannot infer 30 minutes of headroom,
+a price of $0, a quota, a recommendation or permission to run.
+
+- **[chờ chủ]** Before any rollout, review the two fixed SELECTs and intended
+  budget. A successful uncached call uses one read batch: 0–3 latest status
+  rows and exactly 3 aggregate result rows. Those are **returned**, not billed
+  rows. At the nominal cadence the window contains 864 historical samples
+  (3 × 288); SQLite may read more rows/index entries for the scan, join and
+  future checks. Owner's local Miniflare D1 fixture measured **7,796 rows
+  read/call**: 6 for latest + 7,790 for the window, unchanged across 1–90
+  days retained. One uncached poll every 5 minutes would read about 2.25M
+  rows/day (288 × 7,796), about 45% of a 5M-row daily Free allowance before
+  other clients. Not a production measurement or a cost guarantee. Before
+  enabling, budget aggregate polling across all clients and keep
+  `RATE_LIMIT_OVERRIDES` low per capacity client. A per-minute limit alone is
+  not a daily budget. Check actual `meta.rows_read` only in an approved trial.
+- **[chờ chủ]** Consider a 30 s per-isolate cache of the sanitized projection
+  *after* admission, keyed by data source/scope, retaining its original cutoff
+  (never label a cached sample newly fresh). Not implemented. No free-tier
+  guarantee. Client wait is bounded to 2 s; D1 might finish after timeout.
+- **[chờ chủ]** Only in a separate deployment/config review: supply the optional
+  `MACHINES` binding and set **both** `READ_ENABLED=true` and
+  `CAPACITY_READ_ENABLED=true`. Verified owner only by default; service
+  clients need their signed ID in **both** `SERVICE_TOKENS` and
+  `CAPACITY_CLIENTS`. An empty capacity list grants no service access. An
+  authorized read without a working binding returns only `capacity_unavailable`.
+  No Access, bindings, clients, deployment or cache changed here.
+
+Offline: `cargo test --locked -p infra-finops-json placement::capacity`;
+build the release Wasm as above, then set `INFRA_EDGE_QA_RUNNER` to the
+absolute path of the prepared locked QA runner and run `node apps/mcp/test.ts`
+(all signed-request and capacity tests) or `node --test apps/mcp/capacity.test.ts`
+(SQLite + local Miniflare D1). The bound cutoff is explicitly an integer:
+D1 binds JS numbers as REAL, which otherwise turns 5-minute slot IDs into
+fractions. The latest SELECT has no cutoff parameter. No remote D1 required.
