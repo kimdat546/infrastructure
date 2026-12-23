@@ -144,6 +144,33 @@ fn github_monthly(c: &GitHubContext<'_>, summary: WireReply<'_>) -> (Value, Opti
     (endpoint, view)
 }
 
+/// Wasm host already made the single bounded GET and rejected non-200, redirects
+/// and pagination. Only the verified summary (never the legacy raw rows) leaves here.
+pub fn dashboard_monthly(body: &[u8], account: &str, token: &str, at: &str) -> Option<Value> {
+    if body.len() > super::MAX_BODY || at.len() != 24 || !at.is_ascii() {
+        return None;
+    }
+    crate::unique_keys::parse(body)?;
+    let c = GitHubContext {
+        username: account,
+        secret: token,
+        year: at.get(..4)?.parse().ok()?,
+        month: at.get(5..7)?.parse().ok()?,
+        collected_at: at,
+    };
+    let reply = WireReply {
+        response: Response {
+            http: Some(200),
+            body,
+        },
+        link: None,
+        rate_limit_zero: false,
+        accepted_plan_read: false,
+        retry_after_present: false,
+    };
+    github_monthly(&c, reply).1
+}
+
 pub(crate) fn github_summary_check(c: &GitHubContext<'_>, reply: WireReply<'_>) -> Value {
     let month = format!("{:04}-{:02}", c.year, c.month);
     if matches!(reply.response.http, Some(401 | 403)) {

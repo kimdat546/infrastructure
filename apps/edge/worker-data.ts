@@ -1,16 +1,19 @@
 import {audit} from '../dashboard/src/lib/audit';
 // Cloudflare HTTP, Access and Web Crypto adapter. Rust/Wasm owns the API payload.
-import {storageDays,observations,devices} from '../dashboard/src/lib/operations';
+import {observations,devices} from '../dashboard/src/lib/operations';
 import {hosts} from '../dashboard/src/lib/machine';
 import api from './api.wasm';
+import storageQuery from './storage.graphql';
+import {storageEvidence} from './storage';
 import {common,deny,type AccessEnv} from './worker-http';
 
-import {liveRecord,type LiveEnv,type LiveRecord,type WaitUntil} from './live';
+import {monthlyRead,wasmProject} from './github-monthly';
+import {GITHUB_OWNER,liveRecord,type LiveEnv,type LiveRecord,type WaitUntil} from './live';
 
 type Rows={all():Promise<{results:Record<string,unknown>[]}>};
 type QueryDB={prepare(sql:string):Rows&{bind(...args:unknown[]):Rows}};
 // No HISTORY binding: the dashboard reads live provider data (live.ts), not D1 observations.
-interface Env extends AccessEnv, LiveEnv { STORAGE?:string; MACHINES?:QueryDB }
+interface Env extends AccessEnv, LiveEnv { MACHINES?:QueryDB }
 interface Rust {
   memory: WebAssembly.Memory;
   session(): bigint;
@@ -53,6 +56,11 @@ export function render(record:LiveRecord,accept:string|null,now:number):Response
 }
 const defaultCache=()=>(globalThis as unknown as {caches:{default:Cache}}).caches.default as unknown as
   {match(k:string):Promise<Response|undefined>;put(k:string,r:Response):Promise<void>};
+export async function readMonthly(env:Env){
+  const result=await monthlyRead(env,defaultCache(),wasmProject(api));
+  if('reason' in result)return result;
+  return {owner:env.OWNER,expectedAccount:GITHUB_OWNER,expectedPeriod:result.summary.period,projection:result.summary};
+}
 function record(env:Env,ctx?:WaitUntil) {
   return liveRecord({env,ctx,cache:defaultCache(),fetcher:(u,i)=>fetch(u,i),
     accept:r=>render(r,v6,Math.floor(Date.now()/1000))!==null});
@@ -72,8 +80,7 @@ function json(value:unknown){
 export async function supplemental(path:string,env:Env,ctx?:WaitUntil){
   const now=Math.floor(Date.now()/1000);
   if(path==='/api/v1/storage'){
-    if(!env.STORAGE||env.STORAGE.length>2048)return deny(503);
-    return json(storageDays(JSON.parse(env.STORAGE),now));
+    return json(await storageEvidence(defaultCache(),env.CF_READ_TOKEN,storageQuery,fetch,now));
   }
   if(path==='/api/v1/audit'){
     if(!env.MACHINES)return json(null);

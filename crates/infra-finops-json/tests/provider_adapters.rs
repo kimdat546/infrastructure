@@ -464,3 +464,29 @@ fn summary_check_fixture_cli_is_offline_and_restricted_actions_entry_fails_close
         );
     }
 }
+
+#[test]
+fn dashboard_monthly_uses_the_verified_summary_and_withholds_invalid_month() {
+    let account = "fixture-user";
+    let time = "2024-04-16T10:20:30.000Z";
+    let view = |body: &[u8], at: &str| {
+        infra_finops_json::wire::dashboard_monthly(body, account, "fixture-token", at)
+    };
+    assert_eq!(
+        view(MONTHLY_FIXTURE.as_bytes(), time).unwrap(),
+        monthly_collect(reply(403, "{}"), reply(200, MONTHLY_FIXTURE))["verified_monthly_summary"]
+    );
+    let mut data: serde_json::Value = serde_json::from_str(MONTHLY_FIXTURE).unwrap();
+    data["usageItems"].as_array_mut().unwrap().truncate(1);
+    data["usageItems"][0]["repositoryName"] = serde_json::json!("private-fixture");
+    let bytes = serde_json::to_vec(&data).unwrap();
+    let summary = view(&bytes, time).unwrap();
+    assert_eq!(summary["gross_amount"], 0.32);
+    assert_eq!(summary["discount_amount"], 0.32);
+    assert_eq!(summary["net_amount"], 0.0);
+    assert!(!summary.to_string().contains("private-fixture"));
+    assert!(view(&bytes, "2024-05-01T00:00:00.000Z").is_none());
+    assert!(view(b"{}", time).is_none());
+    data["usageItems"] = serde_json::json!([]);
+    assert!(view(&serde_json::to_vec(&data).unwrap(), time).is_none());
+}

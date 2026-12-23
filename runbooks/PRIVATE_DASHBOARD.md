@@ -61,12 +61,16 @@ The dashboard adds four read-only endpoints behind the same origin, Access and a
 | Endpoint | Source and limits |
 |---|---|
 | /api/v1/activity | The latest live reading only: collection time plus the account's Workers request/error estimate since UTC midnight (from the cached live record). Cumulative daily readings must never be summed across the same UTC day. |
-| /api/v1/storage | Seven complete UTC days of D1 rows read, rows written and R2 operations. The fixed private STORAGE binding contains only aggregate numbers. |
+| /api/v1/storage | Seven most recent complete UTC days, from Cloudflare's D1/R2 Analytics API; the legacy STORAGE binding is not read by this candidate. |
 | /api/v1/audit | Latest 20 validated device reports from MACHINES, newest receipt first. |
 | /api/v1/machines | MACHINES is bound. Validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
 | /api/v1/machine-history | Hourly telemetry aggregates for the last seven days. Verify HTTP 200 for both machine endpoints after sign-in. |
 
-To refresh the separate storage snapshot, use the [read-only query](../apps/edge/storage.graphql). Match the response account ID and require seven distinct dates for each dataset. Use midnight today UTC as the exclusive R2 end, midnight seven days earlier inclusive as the start, and the matching inclusive D1 calendar dates through yesterday. Join by date, never by array position. Validate seven sorted [UTC day Unix seconds, D1 rows read, D1 rows written, R2 operations] tuples with storageDays before updating STORAGE in a reviewed Worker version. Missing data must remain unknown. The operator trial does not change this binding.
+**Storage analytics (source change, not a deployment).** FinOps reads the [fixed read-only query](../apps/edge/storage.graphql) using the existing CF_READ_TOKEN and single verified account. R2 spans UTC midnight seven days ago (inclusive) to midnight today (exclusive); D1 uses the corresponding inclusive dates through yesterday. Each dataset must supply exactly one valid group per date. Join by date, not array order. A missing group is **Unknown**, not zero. Reject unexpected dates, duplicates, invalid totals, wrong account, denial and malformed responses. Only the projection or a fixed Unknown reason is cached in the existing Cache API, at most an hour and never across a new UTC day. A storage failure does not invalidate Overview. No cron, binding migration or fallback to the old snapshot.
+
+**What Activity covers.** The [ThinkPad unit](../deploy/thinkpad/infra-pilot.service) runs `infra-updater tick`. Its [pilot](../crates/infra-native/src/bin/infra-updater/pilot.rs) sends signed lifecycle and sample-outcome events to `/v1/audit`. The [Mac LaunchAgent](../deploy/mac/dev.hypercoding.infra-agent.plist) and [VPS service](../deploy/vps/infra-vps.service) run `infra-agent push`, which sends measurements only to `/v1/samples`. The [receiver](../apps/telemetry/receiver.ts) writes audit events to `agent_audit` separately from machine samples. A ThinkPad-only audit log is therefore expected with these installers; it is not evidence that the other two machines stopped reporting. No agent reinstall or receiver change is necessary.
+
+**What the subscription count means.** It counts unique subscription IDs returned by Cloudflare's [account-scoped List Subscriptions API](https://developers.cloudflare.com/api/accounts/subscriptions/methods/get/). It neither counts zones nor reconstructs rows in the Billing UI. The API documents `page` and `per_page` (maximum 50); we request up to four pages, validate pagination and deduplicate by rejecting repeated IDs. An incomplete or inconsistent list is Unknown, not a first-page total. The previous collector already rejected responses advertising more than one page. The endpoint contract does not promise the Billing UI's exact list or identify which product accounts for any difference. Never add a Workers Free row by inference.
 
 The owner reports Workers Free. The [documented Workers reference](https://developers.cloudflare.com/workers/platform/limits/) is 100,000 requests per day, resetting at midnight UTC. The v6 Rust API compares only the account's intra-day request estimate to that reference. Dashboard requests are already included. Subrequests are a separate metric. The highest reached threshold from the cost policy is surfaced at 70%, 90% or 100%. Previous UTC days are labeled past even before the 24-hour stale boundary. The UI presents the collection cutoff. No projection, verified remaining balance, external notifications or spending authorization follows from this comparison.
 
@@ -80,11 +84,11 @@ Status (2026-12-19): merged (PR #17) and **deployed** 09:32 UTC as version `6266
 - Code: [`apps/edge/live.ts`](../apps/edge/live.ts) (collection, limits, cache), [`apps/edge/worker-data.ts`](../apps/edge/worker-data.ts) (Rust/Wasm validation and rendering), tests in [`apps/edge/live.test.ts`](../apps/edge/live.test.ts) and the Miniflare suite [`apps/edge/test.ts`](../apps/edge/test.ts).
 - Secrets on Worker `infra-dashboard` (owner reports both are already set): `CF_READ_TOKEN` (Cloudflare API token, read-only: Account Analytics, Workers Scripts, D1, R2, Access Apps and Policies, Cloudflare Tunnel, Billing, Zone, Zone Analytics; one account) and `GH_READ_TOKEN` (GitHub fine-grained token: Metadata read on all repositories + Plan read). Tokens are read only from `env`, sent only in the `Authorization` header to `api.cloudflare.com` / `api.github.com`, and never logged, cached or returned. Failure logs carry a fixed code only, for example `live_data_refresh_failed cloudflare:workers:401`.
 - Each refresh reads (at most 30 provider subrequests; Workers Free allows 50 per invocation including the Access certs fetch and Cache API calls):
-  - Cloudflare `GET /accounts` (exactly one account, else fail), then the eight lists of the old collector: Workers scripts (must include `infra-dashboard`), Pages projects, D1 databases, R2 buckets, zones of that account, Access apps, non-deleted Tunnels, subscriptions. Each must be one complete page (same completeness rules as before).
+  - Cloudflare `GET /accounts` (exactly one account, else fail), then the eight lists of the old collector: Workers scripts (must include `infra-dashboard`), Pages projects, D1 databases, R2 buckets, zones of that account, Access apps, non-deleted Tunnels, subscriptions. Subscription records are paginated as described above; the other seven lists still require one complete page.
   - Billing probes `billing/usage` and `billing/credits`: readable / denied (403) / unknown. No amounts.
   - GraphQL `workersInvocationsAdaptive`: today from UTC midnight to the last complete minute (account and `infra-dashboard`), the dataset's `settings` (`notOlderThan`, `maxDuration`), then the daily series clamped to what those limits allow.
   - GitHub `GET /user` (login must be `kimdat546`) and `GET /user/repos?affiliation=owner` (≤10 pages of 100). Only repositories whose `owner.login` is `kimdat546` are counted; collaborator and organization repositories are ignored. The `infrastructure` repository must be present.
-- Each call times out after 8 s; a refresh has a 25 s budget; bodies are capped at 4 MiB. Any error, missing scope, truncated list or GraphQL error fails the **whole** refresh: nothing partial is stored.
+- Each call times out after 8 s; a refresh has a 25 s budget; bodies are capped at 4 MiB. Core inventory or Workers-traffic errors still fail the Overview refresh. A subscription-count gap is Unknown; supplementary FinOps reads have isolated failure states.
 - The candidate record is rendered through the same Rust/Wasm API (v6) before it may be cached. The inventory layout and fail-closed checks are unchanged (see the position table below).
 
 ### What is unknown, and why
@@ -274,7 +278,7 @@ An installed PWA can receive Web Push notifications, including on iOS 16.4+ when
 - One self-hosted Access application protects the exact hostname, API and assets. Follow the [Access configuration checklist](#access-configuration-checklist) and [Dashboard read session](#dashboard-read-session) limits. Keep Access authoritative on every request.
 - The TypeScript Worker checks HTTPS origin, Host, optional Origin, a single signed application assertion, issuer, audience, owner, type, subject and timestamps. Web Crypto verifies RS256. Only the fixed team issuer supplies public keys. Fetches reject redirects, time out at 5 seconds, cap the body at 64 KiB and expire cached keys after 5 minutes. Unknown key IDs are denied until refresh. No JWT, cookie, identity or provider response is logged by the application. Only GET without body or query is accepted. HTML, assets and API responses use no-store.
 - Rust in `crates/infra-edge` generates the session and core dashboard API responses. A new Wasm instance owns each response's memory and is discarded after the bytes are copied. No user-provided pointers or shared mutable request state. The API hardcodes job denial, unknown invoice and incomplete quota. Outbound requests from the Worker: the public Access signing-key endpoint, plus the read-only provider APIs `api.cloudflare.com` and `api.github.com` for [live data](#live-provider-data-option-a) (no redirects followed, bounded bodies and timeouts).
-- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. `STORAGE` holds aggregate data as secret text. `CF_READ_TOKEN` and `GH_READ_TOKEN` are read-only provider tokens (secret text). `MACHINES` is the telemetry D1 binding (read only by the Worker code). `HISTORY` is no longer bound after the live data release. Never copy binding values or private rows into Git, logs or builds.
+- `ISSUER`, `AUDIENCE` and `OWNER` are inherited secret text bindings. The legacy `STORAGE` binding may still exist; this candidate never reads it. `CF_READ_TOKEN` and `GH_READ_TOKEN` are read-only provider tokens (secret text). `MACHINES` is the telemetry D1 binding (read only by the Worker code). `HISTORY` is no longer bound after the live data release. Never copy binding values or private rows into Git, logs or builds.
 - `infra-api` on Linux is separate. Default mode takes an expiring trusted public JWKS file. Explicit `INFRA_ACCESS_JWKS_MODE=https` excludes file settings, uses a fixed HTTPS GET via system curl and refreshes every 300 seconds, retrying after 60 seconds on failure. No failed refresh extends the 900-second key expiry. It verifies assertions with the shared `mcp_auth` verifier, which keeps the MCP 15-minute lifetime cap, so this loopback origin rejects both week-long and month-long assertions. This native process is not part of the Worker deployment.
 
 ## Reproduce locally
@@ -334,7 +338,7 @@ changes need a fresh prepared-Mac run; no hosted Access or billing was tested.
   including inventory-only and supplemental routes, and returns a generic
   no-store denial if the lease ended while waiting. This adds no route, scopes
   or credential handling. Positive and expired cases used local fixtures only.
-- The production entry has no FinOps input binding; the optional route view is
+- At this historical review base the production entry had no FinOps input binding; the optional route view was
   negotiated and tested with a synthetic callback only. The trusted test
   binding and verified grant determine account, calendar month and expiry;
   the DTO and opt-in header do not authenticate. The bridge allows a strict,
@@ -383,3 +387,29 @@ Historical unauthenticated checks returned HTTP 302 to the expected Access login
 If acceptance fails, keep the owner-only gate and revert the dedicated Worker to a verified compatible version. Follow the [seven-day rollback constraints](#rollback-to-the-seven-day-worker). Restore the prior verified dashboard version with its matching bindings (before the live data release that includes the `HISTORY` binding; the table is kept until the owner-confirmed cleanup step). For the live data release itself, a failed refresh needs no data correction: fix the token permission and the next request refreshes. Repeat the live checks. Serve a fail-closed maintenance response on the same guarded hostname if necessary. Removing the exact DNS record can expose the old wildcard destination. Do not remove Access or change the wildcard as a shortcut. The [rollback drill](RELEASE.md#staging-evidence) covered staging only.
 
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).
+
+
+### GitHub monthly usage in the owner FinOps view (source candidate; no live test)
+
+A plain inventory v6 read never fetches personal usage. Previously the release
+had no monthly reader at all; the signed synthetic bridge was test-only. With
+the exact `finops-v1` negotiation, after verifying the owner and the v6
+inventory, the Worker makes one GET for the **current UTC year/month** to the
+personal [GitHub usage summary endpoint](https://docs.github.com/en/rest/billing/usage#get-billing-usage-summary-for-a-user).
+Existing `GH_READ_TOKEN` only. Fine-grained tokens need **Plan: read**; this
+scope has **not** been verified on the deployed token. No detail endpoint,
+redirect, pagination or retry. Headers must arrive within 5 s; total deadline
+10 s, streaming body limit 1 MiB. The same Rust verifier used by the CLI
+projects provider-reported gross, discounts and net. Quantities and currency
+are distinct: the summary does not report a currency field, so the UI
+shows no currency symbol. Usage is neither an invoice nor available credit.
+
+Only validated summaries or fixed failures are cached for up to one hour in a
+Worker-internal, UTC-month-specific cache entry. No raw body, credentials or
+per-repository detail is logged or cached. Private HTTP responses remain
+`no-store`; leases end by owner expiry, 15 minutes or next UTC month, whichever
+is earliest. A denied response is not retried; missing/invalid rows, new-month
+gaps, timeouts and upstream failures show **Unknown** with a fixed reason
+instead of zero or the previous month. Other inventory reads are unchanged.
+After an independently approved release, the owner can check the FinOps view;
+no live billing call or permission change is part of this patch.

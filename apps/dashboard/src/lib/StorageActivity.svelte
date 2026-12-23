@@ -1,7 +1,8 @@
 <script lang="ts">
   import AuditLog from './AuditLog.svelte';
   import {onMount} from 'svelte';
-  import {extra,observations,storageDays,type StorageDay,type Observation} from './operations';
+  import {extra,observations,type Observation} from './operations';
+  import {decodeStorage,storageReasons,type StorageDay} from './storage-evidence';
   import type {Snapshot} from './private-api';
   let {activity,snapshot}:{activity:boolean;snapshot:Snapshot}=$props();
   let readings=$state<Observation[]>([]);
@@ -22,12 +23,16 @@
       return;
     }
     const c=new AbortController();
-    const timer=setTimeout(()=>c.abort(),5000);
+    const timer=setTimeout(()=>c.abort(),activity?5000:27000);
     extra(activity?'activity':'storage',c.signal).then(data=>{
       if(activity)readings=observations(data,now);
-      else days=storageDays(data,now);
+      else {
+        const evidence=decodeStorage(data,Math.floor(Date.now()/1000));
+        if(evidence.status==='unknown'){status='Unknown · '+storageReasons[evidence.reason];return;}
+        days=evidence.days;
+      }
       status='No records available';
-    }).catch(()=>status='Additional records unavailable').finally(()=>clearTimeout(timer));
+    }).catch(()=>status=activity?'Additional records unavailable':'Unknown · Storage analytics unavailable.').finally(()=>clearTimeout(timer));
     return ()=>{clearTimeout(timer);c.abort();};
   });
 </script>
@@ -52,7 +57,7 @@
     </header>
     {#if days.length}
       <p><strong>{value(days.reduce((s,d)=>s+d[selected],0))}</strong> {labels[selected-1]} · 7 days</p>
-      <p class="muted">{date(days[0][0]).slice(0,10)} – {date(days[6][0]).slice(0,10)} UTC · Fixed account snapshot · Separate from daily sync</p>
+      <p class="muted">{date(days[0][0]).slice(0,10)} – {date(days[6][0]).slice(0,10)} UTC · Complete days · Cloudflare Analytics API, cached up to one hour</p>
       <ol>
         {#each days as d}
           <li><span>{date(d[0]).slice(5,10)}</span>

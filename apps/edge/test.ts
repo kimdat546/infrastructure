@@ -28,10 +28,22 @@ let response='oversize';
 const CF_TOKEN='cf-fixture-'+'s'.repeat(30),GH_TOKEN='gh-fixture-'+'t'.repeat(30);
 const account='0123456789abcdef0123456789abcdef';
 let providers:'fail'|'ok'='fail';
+let billingMode:'denied'|'ok'='denied';
+let storageReady=false;
 const providerCalls:{url:string;auth:string|null}[]=[];
 function provider(req:Request,body:any):Response {
   const u=new URL(req.url);
-  if(providers==='fail') return Response.json({success:false},{status:401});
+  if(u.host==='api.github.com' && u.pathname==='/users/'+GITHUB_OWNER+'/settings/billing/usage/summary'){
+    assert.equal(req.method,'GET');
+    assert.equal(req.headers.get('authorization'),'Bearer '+GH_TOKEN);
+    if(billingMode==='denied')return Response.json({message:'private-marker'},{status:403});
+    const year=Number(u.searchParams.get('year')),month=Number(u.searchParams.get('month'));
+    return Response.json({user:GITHUB_OWNER,timePeriod:{year,month},usageItems:[{product:'Actions',sku:'example-ci',
+      unitType:'minutes',grossQuantity:12,grossAmount:0.96,discountAmount:0.96,netAmount:0,repositoryName:'private-marker'}]});
+  }
+  const isStorage=body?.query?.includes('query Storage');
+  if(providers==='fail'&&!(storageReady&&(isStorage||u.pathname==='/client/v4/accounts')))
+    return Response.json({success:false},{status:401});
   const list=(result:unknown)=>Response.json({success:true,result,result_info:{page:1,total_pages:1}});
   if(u.host==='api.github.com'){
     if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER});
@@ -49,6 +61,11 @@ function provider(req:Request,body:any):Response {
   if(['/pages/projects','/access/apps','/cfd_tunnel','/subscriptions'].includes(p)) return list([{id:'x'}]);
   if(p==='/d1/database') return list([{uuid:'d'}]);
   if(p.startsWith('/billing/')) return Response.json({success:false},{status:403});
+  if(p==='/graphql' && isStorage){
+    const dates=Array.from({length:7},(_,i)=>new Date((midnight-(7-i)*86400)*1000).toISOString().slice(0,10));
+    return Response.json({data:{viewer:{accounts:[{accountTag:account,d1:dates.map((date,i)=>({
+      dimensions:{date},sum:{rowsRead:100+i,rowsWritten:12}})),r2:dates.map((date,i)=>({dimensions:{date},sum:{requests:i}})).reverse()}]}}});
+  }
   if(p==='/graphql' && body.query.includes('query Totals')) return Response.json({data:{viewer:{accounts:[{accountTag:account,
     settings:{workersInvocationsAdaptive:{enabled:true,notOlderThan:10*86400,maxDuration:31*86400}},
     day:[{sum:{requests:77,errors:1,subrequests:5}}],dashboard:[{sum:{requests:7,errors:0,subrequests:1}}]}]}}});
@@ -70,7 +87,7 @@ const mf=new Miniflare({
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
   d1Databases:['MACHINES'],
   bindings:{ISSUER:issuer,OWNER:owner,AUDIENCE:aud,CF_READ_TOKEN:CF_TOKEN,GH_READ_TOKEN:GH_TOKEN,
-    STORAGE:JSON.stringify(Array.from({length:7},(_,i)=>[now-now%86400-(7-i)*86400,100+i,12,i]))},
+    STORAGE:'legacy value deliberately unusable'},
   outboundService:async(req:Request)=>{
     const host=new URL(req.url).host;
     if(host==='api.cloudflare.com' || host==='api.github.com'){
@@ -176,7 +193,7 @@ try {
   await machines.prepare('UPDATE machine_status SET payload=?').bind(JSON.stringify({...sample,private:'refused'})).run();
   assert.equal((await send('/api/v1/machines')).status,503);
   await machines.prepare('UPDATE machine_status SET payload=?').bind(JSON.stringify(sample)).run();
-  assert.equal((await (await send('/api/v1/storage')).json()).length,7);
+  assert.deepEqual(await (await send('/api/v1/storage')).json(),{status:'unknown',reason:'denied'});
   const five={accept:'application/vnd.infra.inventory.v5+json'};
   assert.equal((await send('/api/v1/dashboard','',five)).status,401);
   // Nothing cached and every provider call denied: fail closed, no partial data.
@@ -201,11 +218,23 @@ try {
   assert.equal((await send('/api/v1/dashboard','',six)).status,401);
   const compare=await (await send('/api/v1/dashboard',longRead,six)).json();
   assert.equal(compare.schema_version,6);
-  // The deployable entry point has no test injection, even with exact opt-in.
+  // Only the exact owner negotiation can read monthly usage. A provider denial does not hide inventory.
   const absent=await send('/api/v1/dashboard',token,{...six,'x-infra-view':'finops-v1'});
   assert.equal(absent.status,200);
   assert.match(absent.headers.get('cache-control'),/no-store/);
-  assert.deepEqual(await absent.json(),compare);
+  assert.deepEqual(await absent.json(),{inventory:compare,github_billing_view:{reason:'denied'}});
+  const monthlyCalls=()=>providerCalls.filter(c=>new URL(c.url).pathname.endsWith('/usage/summary')).length;
+  const ask=()=>send('/api/v1/dashboard',token,{...six,'x-infra-view':'finops-v1'});
+  assert.equal(monthlyCalls(),1);await ask();assert.equal(monthlyCalls(),1);
+  billingMode='ok';
+  const period=new Date(now*1000).toISOString().slice(0,7);
+  await cache.delete('https://infra.hypercoding.dev/__infra-cache/github-usage/v1/'+period);
+  const seen=await (await ask()).json(), usage=seen.github_billing_view.verified_monthly_summary;
+  assert.deepEqual(seen.inventory,compare);
+  assert.deepEqual([usage.period,usage.gross_amount,usage.discount_amount,usage.net_amount,usage.currency],
+    [period,.96,.96,0,null]);
+  assert(!JSON.stringify(seen).includes('private-marker'));
+  assert.equal(monthlyCalls(),2);
   assert.equal(compare.policy.new_jobs_allowed,false);
   assert.deepEqual(compare.reference,{basis:'owner_reported_workers_free',daily_requests:100000,
     reset_unix:midnight+86400,threshold_pct:null,verified_remaining:null,window_closed:true});
@@ -273,6 +302,10 @@ try {
   assert.equal(files['/icons/icon-512.png'][0],'image/png');
   assert.equal(calls,4);
   console.log('Workerd signed API, JWKS errors, denial and asset checks passed');
+  storageReady=true;
+  await cache.delete('https://infra.hypercoding.dev/__infra-cache/storage-v1/'+(now-now%86400));
+  const observed=await (await send('/api/v1/storage')).json();
+  assert.equal(observed.status,'observed'); assert.equal(observed.days.length,7);
   const browser=await chromium.launch();
   try {
     const page=await browser.newPage({serviceWorkers:'block'});
@@ -315,6 +348,7 @@ try {
       }
       if(name==='Activity'){
         const audit=page.getByRole('region',{name:'Agent audit log'});
+        await expect(audit).toContainText('Mac and VPS send machine samples, not audit events');
         await audit.locator('summary').click({timeout:5000});
         await expect(audit).toContainText(event.trace);
         await audit.getByRole('checkbox').check();
@@ -326,7 +360,9 @@ try {
         assert.equal(activityReads,0,'Activity uses the authenticated account snapshot');
       }
       if(name==='FinOps'){
-        await expect(page.getByText('Private monthly billing feed not connected.',{exact:false})).toBeVisible();
+        const monthly=page.getByRole('region',{name:'Monthly account usage'});
+        await expect(monthly).toContainText(/Gross usage\s*0\.96/);
+        await expect(monthly).toContainText(/Reported net\s*0/);
         const storage=page.getByRole('region',{name:'Storage analytics'});
         await expect(storage).toContainText('721');
         await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});

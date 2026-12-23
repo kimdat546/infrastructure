@@ -10,6 +10,8 @@ import {privateView} from '../dashboard/src/lib/github-billing.ts';
 // Node's built-in test runner needs an explicit .ts resolution for that import.
 const hooks=registerHooks({
   resolve(specifier,context,next) {
+    if (context.parentURL?.endsWith('/github-monthly.ts')||context.parentURL?.endsWith('/hourly-evidence.ts'))
+      return next(specifier+'.ts',context);
     if (context.parentURL?.endsWith('/apps/edge/worker-http.ts') &&
         ['../dashboard/src/lib/github-billing','../dashboard/src/lib/private-api'].includes(specifier))
       return next(specifier+'.ts',context);
@@ -18,6 +20,8 @@ const hooks=registerHooks({
 });
 const {common,createDashboardWorker,deny}=await import('./worker-http.ts');
 const {decode}=await import('../dashboard/src/lib/private-api.ts');
+const {monthlyRead,monthlyKey}=await import('./github-monthly.ts');
+const {GITHUB_OWNER}=await import('./live.ts');
 hooks.deregister();
 
 const env={ISSUER:'https://fixture.cloudflareaccess.com',AUDIENCE:'a'.repeat(64),OWNER:'owner@example.test'};
@@ -276,4 +280,62 @@ test('the optional view rejects non-v6, non-JSON or oversized inventory before e
       assert.deepEqual(await r.json(),{error:'request_denied'});
     } finally {h.restore();}
   }
+});
+
+test('monthly GET caches only a checked view or fixed failure; no retry, stale fallback or cross-month evidence',async()=>{
+  const stored=new Map<string,string>(), cache={
+    async match(key:string){const s=stored.get(key);return s?new Response(s):undefined;},
+    async put(key:string,r:Response){stored.set(key,await r.text());}};
+  const secret='unused-fixture-credential',marker='private-fixture-name', calls:string[]=[];
+  const source={GH_READ_TOKEN:secret};
+  let at=Date.parse('2024-04-30T23:30:00.000Z'), status=200, raw='{"fixture":"'+marker+'"}';
+  const projected={...dto,account:GITHUB_OWNER,period:'2024-04',collected_at:new Date(at).toISOString(),
+    gross_amount:2,discount_amount:2,net_amount:0,
+    groups:[{product:'Actions',sku:'test',unit_type:'minutes',quantity:1,gross_amount:2,discount_amount:2,net_amount:0}]};
+  let projects=0;
+  const project=(bytes:Uint8Array,account:string,token:string,ts:string)=>{
+    projects++;assert.equal(account,GITHUB_OWNER);assert.equal(token,secret);
+    assert.equal(ts,new Date(at).toISOString());return new TextDecoder().decode(bytes)===raw?projected:null;
+  };
+  const get=async(url:string,init:RequestInit)=>{
+    calls.push(url);
+    assert.equal(init.method,'GET');assert.equal(init.redirect,'manual');assert.equal(init.cache,'no-store');
+    assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+secret);
+    return new Response(raw,{status});
+  };
+  const read=()=>monthlyRead(source,cache,project,get,()=>at);
+  assert.deepEqual(await read(),{summary:projected});
+  assert.deepEqual(await read(),{summary:projected});
+  assert.deepEqual(calls,['https://api.github.com/users/'+GITHUB_OWNER+'/settings/billing/usage/summary?year=2024&month=4']);
+  assert.equal(projects,1);
+  for(const text of stored.values())for(const forbidden of [marker,secret,raw])assert(!text.includes(forbidden));
+  at=Date.parse('2024-05-01T00:01:00.000Z');status=403;
+  assert.deepEqual(await read(),{reason:'denied'});
+  assert.deepEqual(await read(),{reason:'denied'});
+  assert.equal(projects,1);assert.equal(calls.length,2);assert.match(calls[1],/year=2024&month=5$/);
+  // An old month's valid projection is not evidence for the new month.
+  at+=3_600_000;status=200;
+  assert.deepEqual(await read(),{reason:'invalid_summary'});
+  assert.equal(projects,2);
+  stored.delete(monthlyKey('2024-05'));
+  assert.deepEqual(await monthlyRead(source,cache,()=>null,get,()=>at),{reason:'invalid_summary'});
+  stored.clear();status=401;
+  assert.deepEqual(await read(),{reason:'denied'});assert.deepEqual(await read(),{reason:'denied'});
+  assert.equal(calls.length,5);
+  stored.clear();
+  assert.deepEqual(await monthlyRead(source,cache,project,async()=>new Response('x'.repeat(1_048_577)),()=>at),
+    {reason:'invalid_summary'});
+  assert.equal(projects,2);
+});
+
+test('monthly provider deadline returns fixed Unknown, never a provider error or another request',async()=>{
+  let calls=0;
+  const source={GH_READ_TOKEN:'synthetic'};
+  const cache={async match(){return undefined;},async put(){}};
+  const res=await monthlyRead(source,cache,()=>assert.fail('no projection'),async(_,init)=>{
+    calls++;
+    return new Promise<Response>((_,reject)=>init.signal!.addEventListener('abort',()=>reject(Error('private-marker')),{once:true}));
+  },()=>now);
+  assert.deepEqual(res,{reason:'timeout'});
+  assert.equal(calls,1);
 });

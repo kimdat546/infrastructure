@@ -45,7 +45,7 @@ assert.equal(projection.net_amount,0.00000000025);
 // Generate a separate test module in memory. The release worker.js is not
 // modified or loaded here; the preceding release acceptance test covers it.
 const bundle=await rolldown({input:'apps/edge/finops-browser-worker.ts',
-  external:['./assets.js','./api.wasm'],platform:'neutral'});
+  external:['./assets.js','./api.wasm'],platform:'neutral',moduleTypes:{'.graphql':'text'}});
 let workerSource:string;
 try {
   const {output}=await bundle.generate({format:'es'});

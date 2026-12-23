@@ -1,6 +1,5 @@
-// The deployed entry point supplies only the original reads and static assets.
-// The signed-request harness alone can supply an in-process synthetic projection.
-import {billingView,type MonthlySummary} from '../dashboard/src/lib/github-billing';
+// Dashboard router: authorize before provider reads; only the owner-negotiated FinOps view uses billing.
+import {billingView,isBillingReason,type BillingReason,type MonthlySummary} from '../dashboard/src/lib/github-billing';
 import {decode,type Compared} from '../dashboard/src/lib/private-api';
 
 export interface AccessEnv { ISSUER:string; AUDIENCE:string; OWNER:string }
@@ -169,6 +168,7 @@ type WorkerInputs<E extends AccessEnv> = {
   assets:AssetMap;
   readApi(path:string,env:E,accept:string|null,ctx?:ExecutionCtx):Promise<Response>;
   supplemental(path:string,env:E,ctx?:ExecutionCtx):Promise<Response>;
+  readMonthly?:(env:E)=>Promise<SyntheticBillingBinding|{reason:BillingReason}>;
   // This dependency is not an Env binding, request field, persisted fixture,
   // network read or feature flag. Only the offline test harness provides it.
   readSyntheticBilling?:()=>SyntheticBillingBinding|null;
@@ -189,7 +189,7 @@ function allowlistedSummary(s:MonthlySummary):MonthlySummary {
 // readApi's JavaScript wrapper caps the Wasm output at the same 32 KiB. Keep the
 // bridge bounded independently. Non-v6, invalid or oversized inventory throws,
 // which the handler turns into 503; only a missing binding or a not-ready
-// billing view preserves the original response (see withSyntheticBilling).
+// billing view preserves the original response (see withBilling).
 async function readInventoryV6(response:Response):Promise<Compared> {
   if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json' ||
       Number(response.headers.get('content-length'))>maxInventoryBytes || !response.body) throw Error();
@@ -218,17 +218,25 @@ async function readInventoryV6(response:Response):Promise<Compared> {
   } finally {reader.releaseLock();}
 }
 
-async function withSyntheticBilling(response:Response,grant:Grant,read:()=>SyntheticBillingBinding|null) {
+async function withBilling(response:Response,grant:Grant,read:()=>SyntheticBillingBinding|null|Promise<SyntheticBillingBinding|{reason:BillingReason}>,live=false) {
   const expiryMs=grant.expiresAtUnix*1000;
   if (expiryMs<=Date.now()) return deny(401);
   // Preserve the existing response unless both trust boundaries pass.
-  const binding=read();
-  if (!binding || binding.owner!==grant.owner) return response;
   const inventory=await readInventoryV6(response);
+  if(expiryMs<=Date.now())return deny(401);
+  const binding=await read();
+  if(!binding)return response;
+  const wrapper=(github_billing_view:unknown)=>Response.json({inventory,github_billing_view},
+    {headers:{...common,vary:'Accept, X-Infra-View'}});
+  if('reason' in binding)return wrapper({reason:isBillingReason(binding.reason)?binding.reason:'invalid_summary'});
+  if(binding.owner!==grant.owner)return response;
   const now=Date.now();
   if (expiryMs<=now) return deny(401);
   // A long Access session must not extend the billing lease past 15 minutes.
-  const lease=Math.min(grant.expiresAtUnix,Math.floor(now/1000)+maxBillingLeaseSeconds);
+  const date=new Date(now);
+  if(live && binding.expectedPeriod!==date.toISOString().slice(0,7))return wrapper({reason:'month_changed'});
+  const lease=Math.min(grant.expiresAtUnix,Math.floor(now/1000)+maxBillingLeaseSeconds,
+    live?Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,1)/1000:Infinity);
   const input={
     expected_account:binding.expectedAccount,
     expected_period:binding.expectedPeriod,
@@ -236,17 +244,17 @@ async function withSyntheticBilling(response:Response,grant:Grant,read:()=>Synth
     verified_monthly_summary:binding.projection
   };
   const checked=billingView(input,now);
-  if (checked.state!=='ready') return response;
+  if (checked.state!=='ready') return live?wrapper({reason:'invalid_summary'}):response;
   const github_billing_view={
     expected_account:input.expected_account,expected_period:input.expected_period,
     expires_at_unix:lease,
     verified_monthly_summary:allowlistedSummary(checked.summary)
   };
   if (expiryMs<=Date.now()) return deny(401);
-  return Response.json({inventory,github_billing_view},{headers:{...common,vary:'Accept, X-Infra-View'}});
+  return wrapper(github_billing_view);
 }
 
-export function createDashboardWorker<E extends AccessEnv>({assets,readApi,supplemental,readSyntheticBilling}:WorkerInputs<E>) {
+export function createDashboardWorker<E extends AccessEnv>({assets,readApi,supplemental,readSyntheticBilling,readMonthly}:WorkerInputs<E>) {
   return {
     async fetch(request:Request,env:E,ctx?:ExecutionCtx):Promise<Response> {
       try {
@@ -262,8 +270,10 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
         if (url.pathname==='/api/v1/session') return withinGrant(await readApi(url.pathname,env,accept,ctx),auth);
         if (url.pathname==='/api/v1/dashboard') {
           const response=withinGrant(await readApi(url.pathname,env,accept,ctx),auth);
-          if (readSyntheticBilling && response.status===200 && accept===v6 && request.headers.get('x-infra-view')==='finops-v1')
-            return withinGrant(await withSyntheticBilling(response,auth,readSyntheticBilling),auth);
+          if(response.status===200 && accept===v6 && request.headers.get('x-infra-view')==='finops-v1'){
+            if(readMonthly)return withinGrant(await withBilling(response,auth,()=>readMonthly(env),true),auth);
+            if(readSyntheticBilling)return withinGrant(await withBilling(response,auth,readSyntheticBilling),auth);
+          }
           return response;
         }
         if (['/api/v1/audit','/api/v1/machines','/api/v1/machine-history','/api/v1/activity','/api/v1/storage'].includes(url.pathname))

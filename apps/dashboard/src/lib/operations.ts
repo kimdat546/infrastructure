@@ -1,16 +1,5 @@
 import {parseSample,type Sample} from './machine';
-export type StorageDay=[number,number,number,number];
 export type Observation=[number,number|null,number|null];
-export function storageDays(input:unknown,now:number):StorageDay[]{
-  if(!Array.isArray(input)||input.length!==7) throw Error('Missing storage history');
-  const end=input[6]?.[0];
-  if(!Number.isSafeInteger(end)||end<1700000000||end%86400||end+86400>now)throw Error('Invalid interval');
-  for(const [i,d] of input.entries()){
-    if(!Array.isArray(d)||d.length!==4||d[0]!==end-(6-i)*86400||
-       !d.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e14))throw Error('Invalid totals');
-  }
-  return input as StorageDay[];
-}
 export function observations(input:unknown,now:number):Observation[]{
   if(!Array.isArray(input)||input.length>8)throw Error('Invalid history');
   let previous=now+1;
