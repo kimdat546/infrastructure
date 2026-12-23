@@ -35,16 +35,30 @@
         {#each metrics as metric,index}
           {@const points=series[index]}
           {@const available=points.filter(p=>p.value!==null)}
+          {@const latest=available.at(-1)}
+          {@const unit=metric==='Temperature'?' °C':'%'}
           <div class="series" data-series={id+':'+metric} data-observed={available.length}>
-            <div><strong>{metric}</strong><small>{available.length}/{span} h</small></div>
+            <div><strong>{metric} <span class="last">{latest?'Latest: '+value(latest.value!)+unit:'No reading'}</span></strong><small>{available.length}/{span} h</small></div>
             {#if available.length}
               {@const lo=metric==='Temperature'?Math.min(0,...available.map(p=>p.value!)):0}
               {@const hi=metric==='Temperature'?Math.max(1,...available.map(p=>p.value!)):100}
-              <svg viewBox="0 0 672 56" preserveAspectRatio="none" role="img" aria-label={metric+': '+available.length+' observed hours. Full readings in the table.'}>
+              {@const x=(i:number)=>(i+.5)*100/span+'%'}
+              {@const y=(v:number)=>(92-84*(v-lo)/(hi-lo))+'%'}
+              <svg width="100%" height="45" role="img" aria-label={metric+': '+available.length+' observed hours. Full readings in the table.'}>
                 {#each points as p,i}
-                  {#if p.value!==null}<circle data-slot={i} cx={(i+.5)*672/span} cy={52-48*(p.value-lo)/(hi-lo)} r={span===24?2.8:1.8}><title>{ict(p.hour)}: {value(p.value)}{metric==='Temperature'?' °C':'%'}</title></circle>{/if}
+                  {#if p.value!==null}
+                    {@const previous=points[i-1]?.value}
+                    {@const next=points[i+1]?.value}
+                    {#if previous!=null}
+                      <line data-from={i-1} data-to={i} x1={x(i-1)} x2={x(i)} y1={y(previous)} y2={y(p.value)} vector-effect="non-scaling-stroke"/>
+                    {/if}
+                    {#if previous==null && next==null}
+                      <circle data-slot={i} cx={x(i)} cy={y(p.value)} r="2"><title>{ict(p.hour)}: {value(p.value)}{unit}</title></circle>
+                    {/if}
+                  {/if}
                 {/each}
               </svg>
+              {#if latest}<small>Latest reading: {ict(latest.hour)}</small>{/if}
               <small>{value(lo)}–{value(hi)}{metric==='Temperature'?' °C':'%'}</small>
             {:else}<small>No readings in this window.</small>{/if}
           </div>
@@ -64,6 +78,6 @@
   header,.ranges,.series>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   section,article{min-width:0}article{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:14px;margin:12px 0}
   h2,h3,.eyebrow{margin:0}small{color:var(--muted)}.series{margin:12px 0;display:grid;gap:3px}
-  svg{display:block;height:45px;width:100%;background:var(--canvas);border-bottom:1px solid var(--edge)}circle{fill:var(--text)}
+  svg{display:block;height:45px;width:100%;background:var(--canvas);border-bottom:1px solid var(--edge)}line{stroke:var(--text);stroke-width:1.75;stroke-linecap:round}circle{fill:var(--text)}.last{font-size:.82em;font-weight:500;margin-inline-start:.4em}
   details{padding:8px}summary:focus-visible{outline:2px solid var(--focus)}
 </style>

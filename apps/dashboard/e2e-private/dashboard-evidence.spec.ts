@@ -20,7 +20,7 @@ test('five owner pages distinguish current, missing and hourly evidence on mobil
   const month={expected_account:'fixture-user',expected_period:'2026-04',expires_at_unix:now+900,verified_monthly_summary:summary};
   await page.route('**/api/v1/dashboard',r=>r.fulfill({headers:{'cache-control':'private, no-store'},
     json:r.request().headers()['x-infra-view']==='finops-v1'?{inventory,github_billing_view:month}:inventory}));
-  let missing=false;
+  let missing=false,healthy=false;
   const days=Array.from({length:7},(_,i)=>[midnight-(7-i)*day,1000+i*120,24+i,i+3]);
   await page.route('**/api/v1/storage',r=>r.fulfill({json:missing?{status:'unknown',reason:'incomplete_days'}:{status:'observed',days}}));
   const event={node:'thinkpad-e480',trace:'a'.repeat(32),action:'sample',code:'accepted',observed:now-120,sent:now-110,version:1,target:1,elapsed_ms:4};
@@ -30,13 +30,13 @@ test('five owner pages distinguish current, missing and hourly evidence on mobil
   const ids=['mac','thinkpad-e480','vps'] as const;
   await page.route('**/api/v1/machines',r=>r.fulfill({json:[
     {...latest,node:ids[0],observed:now-121,mem_pressure:'normal',thermal:'nominal'},
-    {...latest,node:ids[1],observed:now-110,temp_dc:425,psi_bp:{cpu:null,memory:[0,0,0,0,0,0],io:[0,0,0,0,0,0]}},
-    {...latest,node:ids[2],observed:now-1320,memory_bytes:[4000000000,400000000]}]}));
+    {...latest,node:ids[1],observed:now-110,temp_dc:425,psi_bp:{cpu:null,memory:[0,healthy?999:1000,0,0,0,0],io:null}},
+    {...latest,node:ids[2],observed:now-(healthy?120:1320),memory_bytes:[4000000000,healthy?1400000000:400000000],psi_bp:healthy?{cpu:null,memory:[0,0,0,0,0,0],io:null}:null}]}));
   let historyCalls=0,mode:'ok'|'fail'|'empty'='ok';
   const rows=ids.flatMap((node,h)=>Array.from({length:60},(_,i)=>({node,hour:now-i*3600,samples:10,
     cpu_bp:i===3?0:1200+h*300+Math.round(630*Math.cos(i)),memory_used:420+i%20,memory_total:800,root_used:62+h,root_total:100,
-    temp_dc_max:node==='mac'?null:420+Math.round(40*Math.sin(i)),rx_bps:null,tx_bps:null,load1_x100:null,swap_used:null,swap_total:null,
-    psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,psi_io_bp:null,mem_pressure_max:null,thermal_max:null,cpu_limit_min:null})).filter((_,i)=>i!==5));
+    temp_dc_max:node!=='thinkpad-e480'?null:420+Math.round(40*Math.sin(i)),rx_bps:null,tx_bps:null,load1_x100:null,swap_used:null,swap_total:null,
+    psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,psi_io_bp:null,mem_pressure_max:null,thermal_max:null,cpu_limit_min:null})).filter((_,i)=>i!==5&&i!==7));
   await page.route('**/api/v1/machine-history',r=>{historyCalls++;return mode==='fail'?r.fulfill({status:503}):r.fulfill({json:mode==='empty'?[]:rows});});
   for(const [width,theme] of [[1280,'light'],[1280,'dark'],[390,'light'],[390,'dark']] as const){
     await page.setViewportSize({width,height:width===390?844:900});
@@ -48,18 +48,29 @@ test('five owner pages distinguish current, missing and hourly evidence on mobil
       if(route==='overview'){
         const warnings=page.getByRole('region',{name:'Needs attention'});
         await expect(warnings).toContainText('No recent sample');await expect(warnings).toContainText('RAM used ≥85%');
-        await expect(warnings).toContainText('Unknown');await expect(warnings).toContainText('Worker errors');
+        await expect(warnings).toContainText('Memory pressure: some avg60 10%');
+        await expect(warnings).toContainText('no reading is expected');await expect(warnings).toContainText('Worker errors');
+        await expect(warnings).toContainText('VPS (Memory pressure)');
         await expect(page.getByRole('region',{name:'Workers history'})).toHaveCount(0);
       }else if(route==='machines'){
         const h=page.getByRole('region',{name:'Machine history'});
         const cpu=h.locator('[data-series="mac:CPU"]');
-        await expect(cpu).toHaveAttribute('data-observed','23');
+        await expect(cpu).toHaveAttribute('data-observed','22');
+        await expect(cpu).toContainText('Latest: 18.3%');
+        // Missing slots 16 and 18 must separate the singleton at 17 from both runs.
+        await expect(cpu.locator('line[data-from="14"][data-to="15"]')).toHaveCount(1);
+        await expect(cpu.locator('line[data-from="19"][data-to="20"]')).toHaveCount(1);
+        for(const i of [15,16,17,18])await expect(cpu.locator('line[data-from="'+i+'"]')).toHaveCount(0);
+        await expect(cpu.locator('line:not([vector-effect="non-scaling-stroke"])')).toHaveCount(0);
         await expect(cpu.locator('circle[data-slot="18"]')).toHaveCount(0);
-        await expect(cpu.locator('circle[data-slot="20"]')).toHaveCount(1);
-        await expect(page.getByRole('region',{name:'Machine telemetry'})).toContainText('Stale');
+        await expect(cpu.locator('circle[data-slot="17"]')).toHaveCount(1);
+        const detail=page.getByRole('region',{name:'Machine telemetry'});
+        const dot=await cpu.locator('circle[data-slot="17"]').boundingBox();expect(dot?.width).toBe(dot?.height);
+        await expect(detail).toContainText('Stale');await expect(detail).toContainText('no reading is expected');
+        await expect(detail.locator('article').filter({hasText:'ThinkPad E480'}).locator('p.warn')).toContainText('memory 10%');
         await expect(page.locator('input[type=file]')).toHaveCount(0);
         await h.getByRole('button',{name:'7d'}).focus();await page.keyboard.press('Enter');
-        await expect(cpu).toHaveAttribute('data-observed','59');
+        await expect(cpu).toHaveAttribute('data-observed','58');
         await h.getByRole('button',{name:'24h'}).click();
       }else if(route==='resources'){
         await expect(page.getByRole('row',{name:/D1 databases 3/})).toBeVisible();
@@ -83,6 +94,10 @@ test('five owner pages distinguish current, missing and hourly evidence on mobil
       if(process.env.INFRA_TEST_CAPTURE)await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-'+route+'-'+width+'-'+theme+'.png',fullPage:true});
     }
   }
+  healthy=true;inventory.traffic.account.errors=0;await page.goto('/');
+  const complete=page.getByRole('region',{name:'Needs attention'});
+  await expect(complete).toContainText('No issues detected');
+  await expect(complete).toContainText('no reading is expected');await expect(complete).not.toContainText('Coverage is incomplete');
   mode='fail';await page.goto('/machines/');const machine=page.getByRole('region',{name:'Machine telemetry'});
   await expect(page.getByText('Machine history unavailable.',{exact:false})).toBeVisible();await expect(machine).toContainText('12.5%');
   const before=historyCalls;mode='empty';await page.getByRole('button',{name:'Refresh evidence'}).click();

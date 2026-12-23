@@ -3,6 +3,7 @@
   import {hosts,reading,type Reading,type Sample} from './machine';
   import {devices,extra} from './operations';
   import MachineTrends from './MachineTrends.svelte';
+  import {machineSignals} from './dashboard-health';
   import MachineAttention from './MachineAttention.svelte';
   import {age,ict} from './dashboard-time';
   import type {Snapshot} from './private-api';
@@ -23,17 +24,17 @@
   };
   // Schema 2 overload signals; schema 1 samples show Unknown. Pressure uses the 60-second window.
   const pct=(bp:number)=>fmt(bp/100)+'%';
-  const overload=(r:Reading)=>{
+  const overload=(r:Reading,h:ReturnType<typeof machineSignals>)=>{
     const p=r.psi_bp;
     const psi=p&&[p.cpu&&'CPU '+pct(p.cpu[1]),p.memory&&'memory '+pct(p.memory[1]),p.io&&'IO '+pct(p.io[1])].filter(Boolean).join(' · ');
     const heat=r.thermal??(r.temp_dc===null?null:fmt(r.temp_dc/10)+' °C');
     return [
       {name:'Load',value:r.load_x100?r.load_x100.map(n=>(n/100).toFixed(2)).join(' / '):'Unknown',warn:false},
       {name:'Swap',value:r.swap_bytes?bytes(r.swap_bytes[0])+' of '+bytes(r.swap_bytes[1]):'Unknown',warn:false},
-      {name:'Pressure',value:r.mem_pressure?'Memory '+r.mem_pressure:psi||'Unknown',
-        warn:r.mem_pressure==='warn'||r.mem_pressure==='critical'||(p?.memory?.[1]??0)>=1000},
-      {name:'Thermal',value:(heat??'Unknown')+(r.cpu_limit_pct!==null&&r.cpu_limit_pct<100?' · CPU limited to '+r.cpu_limit_pct+'%':''),
-        warn:r.thermal==='serious'||r.thermal==='critical'||(r.cpu_limit_pct??100)<100}
+      {name:'Pressure',value:r.mem_pressure?'Memory '+r.mem_pressure:[psi, h.fullStall?'full memory stall observed':null].filter(Boolean).join(' · ')||'Unknown',
+        warn:!!h.pressure},
+      {name:'Thermal',value:(heat??h.note??'Unknown')+(h.limited?' · CPU limited to '+r.cpu_limit_pct+'%':''),
+        warn:!!h.thermal||h.limited}
     ];
   };
   onMount(()=>{
@@ -59,13 +60,14 @@
       {@const sample=remote.find(x=>x.node===id)}
       <article>
         <header><strong>{names[id]}</strong><small>{id==='mac'?'macOS':'Debian'}</small></header>
-        {#if sample}
-          <p class="status" class:warn={now-sample.observed>900}>
-            Signed sample{now-sample.observed>900?' · Stale':''}
+        {#if sample && sample.observed<=now}
+          {@const h=machineSignals(reading(sample),now)}
+          <p class="status" class:warn={h.stale}>
+            Signed sample{h.stale?' · Stale':''}
           </p>
           <small>{ict(sample.observed)} · {age(sample.observed,now)}</small>
           {#each metrics(sample) as metric}
-            <div class="metric">
+            <div class="metric" class:warn={(metric.name==='Memory'&&h.ram)||(metric.name==='Root disk'&&h.disk)}>
               <header><span>{metric.name}</span><strong>{metric.pct===null?'Unknown':fmt(metric.pct)+'%'}</strong></header>
               {#if metric.pct!==null}
                 <meter aria-label={metric.name} value={metric.pct} min="0" max="100"></meter>
@@ -75,11 +77,12 @@
           {/each}
           <p>Uptime · {sample.uptime_s===null?'Unknown':Math.floor(sample.uptime_s/86400)+'d '+Math.floor(sample.uptime_s%86400/3600)+'h '+Math.floor(sample.uptime_s%3600/60)+'m'}</p>
           <p>Network · {sample.network_bps?bytes(sample.network_bps[0])+'/s in · '+bytes(sample.network_bps[1])+'/s out':'Unknown'}</p>
-          {#each overload(reading(sample)) as signal}
+          {#each overload(reading(sample),h) as signal}
             <p class:warn={signal.warn}>{signal.name} · {signal.value}</p>
           {/each}
+          {#if h.missing.length}<small>Unknown: {h.missing.join(', ')}</small>{/if}
         {:else}
-          <p class="muted">No sample received</p>
+          <p class="muted">{sample?'Sample ahead of clock':'No sample received'}</p>
         {/if}
       </article>
     {/each}

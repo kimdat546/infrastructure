@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type {Sample} from './machine';
+  import {reading,type Sample} from './machine';
   import type {Snapshot} from './private-api';
-  import {machineFlags,workersFlags,names,roster} from './dashboard-health';
+  import {machineSignals,machineFlags,workersFlags,names,roster} from './dashboard-health';
   import {age,ict} from './dashboard-time';
   let {remote,now,snapshot,message}:{remote:Sample[];now:number;snapshot:Snapshot;message:string}=$props();
   const flags=$derived(roster.map(id=>({name:names[id],...machineFlags(remote.find(s=>s.node===id),now)})));
@@ -13,7 +13,7 @@
   <div class="status-grid">{#each roster as id}
     {@const s=remote.find(x=>x.node===id)}
     <article><strong>{names[id]}</strong>
-    {#if s && s.observed<=now}<b class:warning={now-s.observed>900}>{now-s.observed>900?'Stale':'Reporting'}</b>
+    {#if s && s.observed<=now}{@const h=machineSignals(reading(s),now)}<b class:warning={h.stale}>{h.stale?'Stale':'Reporting'}</b>
       <small>{ict(s.observed)} · {age(s.observed,now)}</small>
     {:else}<b>Unknown</b><small>{s?'Sample ahead of clock':message==='Checking telemetry…'?message:'No confirmed sample'}</small>{/if}
     </article>{/each}</div>
@@ -22,6 +22,7 @@
   {#if groups.some(g=>g.issues.length)}<p class="muted">Resource warnings describe the last measured sample, not a live check.</p><ul>{#each groups as g}{#each g.issues as reason}<li><strong>{g.name}</strong> · {reason}</li>{/each}{/each}</ul>
   {:else}<p>{groups.some(g=>g.missing.length)?'No alerts in available evidence. Coverage is incomplete.':'No issues detected in the measured signals.'}</p>{/if}
   {#if groups.some(g=>g.missing.length)}<p class="muted"><strong>Unknown:</strong> {groups.filter(g=>g.missing.length).map(g=>g.name+' ('+g.missing.join(', ')+')').join(' · ')}</p>{/if}
+  {#each flags as f}{#if f.note}<small>{f.note}</small>{/if}{/each}
 </section>
 <style>
   header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
