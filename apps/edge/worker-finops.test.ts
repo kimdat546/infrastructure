@@ -56,7 +56,7 @@ const inventory={
     window_closed:false,threshold_pct:null,verified_remaining:null}
 };
 const dto={
-  schema_version:1,source:'github_usage_summary',scope:'personal_account',
+  schema_version:1,source:'github_usage_summary',scope:'personal_account',amounts_reconcile:true,
   account:'fixture-user',period:'2024-04',collected_at:'2024-04-16T10:20:30.000Z',currency:null,
   gross_amount:.320000000375,discount_amount:.320000000125,net_amount:.00000000025,
   groups:[
@@ -331,11 +331,49 @@ test('monthly GET caches only a checked view or fixed failure; no retry, stale f
 test('monthly provider deadline returns fixed Unknown, never a provider error or another request',async()=>{
   let calls=0;
   const source={GH_READ_TOKEN:'synthetic'};
-  const cache={async match(){return undefined;},async put(){}};
+  let lifetime:string|null=null;
+  const cache={async match(){return undefined;},async put(_key:string,r:Response){lifetime=r.headers.get('cache-control');}};
   const res=await monthlyRead(source,cache,()=>assert.fail('no projection'),async(_,init)=>{
     calls++;
     return new Promise<Response>((_,reject)=>init.signal!.addEventListener('abort',()=>reject(Error('private-marker')),{once:true}));
   },()=>now);
   assert.deepEqual(res,{reason:'timeout'});
+  assert.equal(lifetime,'max-age=300');
   assert.equal(calls,1);
+});
+
+test('transient monthly failures expire at 300s; parallel callers share one refresh; denial stays hourly',async()=>{
+  const stored=new Map<string,string>(), ttls:string[]=[];
+  const cache={async match(k:string){return stored.has(k)?new Response(stored.get(k)):undefined;},
+    async put(k:string,r:Response){stored.set(k,await r.text());ttls.push(r.headers.get('cache-control')!);}};
+  const env={GH_READ_TOKEN:'fixture-token'}, base=Date.parse('2024-04-01T01:00:00.000Z');
+  let at=base,status=200,calls=0;
+  const get=async()=>{calls++;return new Response('{}',{status});};
+  const read=()=>monthlyRead(env,cache,()=>null,get,()=>at);
+  assert.match(monthlyKey('2024-04'),/\/v2\/2024-04$/);
+  // The fake cache intentionally ignores HTTP TTL, so application expiry is independently tested.
+  for(const [code,http] of [['invalid_summary',200],['provider_unavailable',503],['denied',403]] as const){
+    stored.clear();calls=0;at=base;status=http;const ttl=code==='denied'?3600:300;
+    assert.deepEqual(await read(),{reason:code});
+    assert.equal(ttls.at(-1),'max-age='+ttl);
+    at+=(ttl-1)*1000;await Promise.all([read(),read()]);assert.equal(calls,1);
+    at+=1000;
+    const fresh=await Promise.all([read(),read(),read()]);
+    assert(fresh.every(v=>'reason' in v && v.reason===code));
+    assert.equal(calls,2);
+  }
+});
+
+test('signed finops-v1 preserves the reported mismatch and its explicit flag',async()=>{
+  const money={gross_amount:7.902,discount_amount:7.974,net_amount:0};
+  const summary={...dto,...money,amounts_reconcile:false,
+    groups:[{product:'Actions',sku:'actions_linux',unit_type:'minutes',quantity:1317,...money}]};
+  const h=harness({...binding,projection:summary});
+  try{
+    const response=await h.send();
+    assert.equal(response.status,200);
+    const got=await privateView(true,new AbortController().signal,decode,async()=>response,()=>now);
+    assert.equal(got.billing.state,'ready');
+    if(got.billing.state==='ready')assert.deepEqual(got.billing.summary,summary);
+  }finally{h.restore();}
 });

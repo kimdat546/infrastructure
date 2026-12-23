@@ -5,7 +5,7 @@ import {billingView,displayNumber,privateView} from '../src/lib/github-billing.t
 
 const now=Date.parse('2024-04-17T10:20:29.999Z');
 const summary={
-  schema_version:1, source:'github_usage_summary', scope:'personal_account',account:'fixture-user',
+  schema_version:1, source:'github_usage_summary', scope:'personal_account',amounts_reconcile:true,account:'fixture-user',
   period:'2024-04',collected_at:'2024-04-16T10:20:30.000Z',currency:null,
   gross_amount:.320000000375,discount_amount:.320000000125,net_amount:.00000000025,
   groups:[
@@ -47,7 +47,7 @@ test('exact stale boundary uses collection time, not billing month; stale does n
   assert.equal(state({...summary,collected_at:'2024-03-30T10:20:30.000Z'}),'unavailable');
 });
 test('account, scope, source, period, extra/private fields and malformed rows fail closed',()=>{
-  for(const delta of [{account:'other-user'},{period:'2024-03'},{source:'github_usage_detail'},
+  for(const delta of [{amounts_reconcile:0},{amounts_reconcile:'true'},{amounts_reconcile:undefined},{account:'other-user'},{period:'2024-03'},{source:'github_usage_detail'},
     {scope:'repository'},{currency:'USD'},{schema_version:2},{repositoryName:'example'},{groups:[]},
     {groups:Array(257).fill(summary.groups[0])},{groups:[...summary.groups,summary.groups[0]]},
     {groups:[{...summary.groups[0],repositoryName:'example'},summary.groups[1]]},

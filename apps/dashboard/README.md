@@ -26,25 +26,25 @@ Post-retirement [CI 50134635458](https://github.com/kimdat546/infrastructure/act
 
 Private build: `VITE_INFRA_PRIVATE=1 npm run build` (after normal demo preparation); `./node_modules/.bin/playwright test --config playwright.private.config.ts` tests mocked same-origin API. Default build remains synthetic demo. Private mode refuses malformed/denied responses and does not substitute demo data. CI 50209325931 passed both builds, 4 demo and 2 private browser tests. Private serving and Access are deployed. The owner confirmed sign-in on the original release. The current private suite has three tests, including inconsistent provider data. See the [snapshot and deployment guide](../../runbooks/PRIVATE_DASHBOARD.md).
 
-### GitHub monthly usage: offline private-view candidate
+### GitHub monthly usage on the private dashboard
 
 The FinOps panel belongs to the **private** workspace. It uses an optional response
 from the already authenticated `GET /api/v1/dashboard`, not a browser call to GitHub.
-The current deployed v6 bridge **does not supply monthly billing**. Without the
-projection, all three amounts remain “Unknown”; refresh only reads the existing
-private evidence. No collector, storage write, rollout, CI or schedule is enabled here.
+Version 14 reads the personal account’s current UTC month with the Worker’s
+existing read token. See the [owner’s release check](../../runbooks/PRIVATE_DASHBOARD.md#current-deployment).
+This is on-demand usage evidence, not an invoice or a scheduled collector.
 
-For a future reviewed bridge: when the private client sends `X-Infra-View: finops-v1`
+When the private client sends `X-Infra-View: finops-v1`
 with its normal v6 Accept header, the server may return JSON of shape
 `{inventory, github_billing_view: {expected_account, expected_period, expires_at_unix, verified_monthly_summary}}`.
-Ignore this optional view on other pages. Leave older clients' responses unchanged.
+A provider failure supplies a fixed `reason` instead of amounts. Ignore this optional view on other pages. Leave older clients' responses unchanged.
 `inventory` is the current strict v1–v6 inventory document; the summary is
 the Rust adapter's **aggregate** projection, never the raw provider response.
 `null` means there is no verified summary, not zero usage.
 
 **The header is not authorization.** Before returning any private bytes, the bridge
 must authenticate the owner, resolve the expected GitHub login from the private
-owner-account binding and month from independent billing-period configuration, and
+owner-account binding and month from the current UTC date, and
 compare those to the Rust projection. Never copy expected values from that
 projection or accept a requested account identity as proof. Reject wrong-owner
 records server-side (client-side rejection is defense in depth). Derive the lease
@@ -57,7 +57,8 @@ The UI checks source/scope, exact fields, grouping and totals, collection time,
 bound account/month and lease. A browser without JSON numeric source-text support
 can still load legacy inventory but withholds monthly amounts rather than accept
 a lossy value (for example, a nonzero quantity parsed as zero). It shows gross, discounts and the **reported** net
-separately, keeps per-SKU units and sub-cent values, and does not assign currency
+separately. When the Rust per-row `amounts_reconcile` flag is false, it flags the discrepancy
+without recalculating any amount. The panel keeps per-SKU units and sub-cent values, and does not assign currency
 or infer quota, repository costs, invoice amounts or permission to execute jobs.
 “Stale” means at least 24 hours old **at refresh**. Refresh, denied access, lost
 binding, expiry and restored pages clear or recheck displayed evidence.

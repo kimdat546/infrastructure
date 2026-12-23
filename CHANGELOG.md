@@ -703,7 +703,7 @@ Owner instruction (session 2026-12-19): implement M5 at minimal real level, stag
 
 ## 2026-12-20 — Activity production release
 
-- M5 released `4fcf1bd88d26` (#32) as [Dashboard version 13](runbooks/PRIVATE_DASHBOARD.md#current-deployment) at 100%. Verification passed at 01:31:04 ICT. Only the UI module changed. All seven bindings were inherited.
+- M5 released `4fcf1bd88d26` (#32) as [Dashboard version 13](runbooks/PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) at 100%. Verification passed at 01:31:04 ICT. Only the UI module changed. All seven bindings were inherited.
 - Ardia showed the provider reading and audit together on internal navigation, Refresh and direct load without a separate Activity request. Overview, Machines, machine history, FinOps and all 20 anonymous Access checks passed.
 
 ## 2026-12-20 — M3 bounded core tests and recovery

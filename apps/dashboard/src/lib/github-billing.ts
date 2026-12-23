@@ -37,7 +37,7 @@ export type Amounts = {gross_amount:number; discount_amount:number; net_amount:n
 export type Group = Amounts & {product:string; sku:string; unit_type:string; quantity:number};
 export type MonthlySummary = Amounts & {
   schema_version:1; source:'github_usage_summary'; scope:'personal_account';
-  account:string; period:string; collected_at:string; groups:Group[]; currency:null;
+  account:string; period:string; collected_at:string; groups:Group[]; currency:null; amounts_reconcile:boolean;
 };
 const reasons=['denied','invalid_summary','timeout','provider_unavailable','not_configured','month_changed'] as const;
 export type BillingReason=typeof reasons[number];
@@ -46,11 +46,11 @@ export type BillingView = {state:'not_connected'} | {state:'unavailable';reason?
   {state:'ready'; summary:MonthlySummary; stale:boolean; expiresAt:number};
 
 function validSummary(raw: unknown, account:string, period:string, now:number): raw is MonthlySummary {
-  if (!fields(raw, ['schema_version','source','scope','account','period','collected_at','groups','currency',...moneyKeys])
+  if (!fields(raw, ['schema_version','source','scope','account','period','collected_at','groups','currency','amounts_reconcile',...moneyKeys])
     || raw.schema_version !== 1 || raw.source !== 'github_usage_summary' || raw.scope !== 'personal_account'
     || !login(raw.account) || raw.account.toLowerCase() !== account.toLowerCase() || raw.period !== period
     || !timestamp(raw.collected_at) || Date.parse(raw.collected_at) > now || period > raw.collected_at.slice(0,7)
-    || raw.currency !== null || !moneyKeys.every(k => numeric(raw[k])) || !Array.isArray(raw.groups)
+    || typeof raw.amounts_reconcile !== 'boolean' || raw.currency !== null || !moneyKeys.every(k => numeric(raw[k])) || !Array.isArray(raw.groups)
     || !raw.groups.length || raw.groups.length > 256) return false;
   const seen = new Set<string>();
   for (const g of raw.groups) {
