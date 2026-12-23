@@ -82,7 +82,7 @@ async function ingress(request:Request,env:unknown,ctx:unknown) {
   return worker.fetch(r,env,ctx);
 }
 const mf=new Miniflare({
-  host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
+  host:'127.0.0.1',cf:false,compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[{type:'ESModule',path:root+'/test.js',contents:"import worker from './worker.js'; export default {fetch:"+ingress.toString()+"};"},
     {type:'ESModule',path:root+'/worker.js'},{type:'ESModule',path:root+'/assets.js'},{type:'CompiledWasm',path:root+'/api.wasm'}],
   d1Databases:['MACHINES'],
@@ -311,12 +311,14 @@ try {
     const page=await browser.newPage({serviceWorkers:'block'});
     const errors:string[]=[];
     let activityReads=0;
+    let historyReads=0;
     page.on('pageerror',(e:Error)=>errors.push(e.message));
     page.on('console',(m:any)=>{if(m.type()==='error')errors.push(m.text())});
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
-      // Some browsers block this path before it reaches the Worker.
+      if(url.pathname==='/api/v1/machine-history')historyReads++;
+      // The audit-only Activity screen should never request the duplicate provider reading.
       if(url.pathname==='/api/v1/activity'){
         activityReads++;
         return route.abort('blockedbyclient');
@@ -327,39 +329,44 @@ try {
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
     await page.goto(origin+'/');
-    for(const name of ['Overview','Compute','Machines','Projects','Network','FinOps','Activity','Policies']){
+    const tabs=['Overview','Machines','Resources','FinOps','Activity'];
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(tabs.length);
+    for(const name of tabs){
       await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
       await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
       await expect(page.getByText('Provider inventory · Stale')).toBeVisible();
       await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
       if(name==='Overview'){
-        await expect(page.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
-        await expect(page.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
+        await expect(page.getByRole('heading',{name:'Machine status',exact:true})).toBeVisible();
+        await expect(page.getByRole('heading',{name:'Needs attention',exact:true})).toBeVisible();
+        await expect(page.getByRole('main').getByRole('link',{name:/Workers traffic/i})).toHaveAttribute('href','/finops/');
+        assert.equal(historyReads,0,'Overview does not request hourly samples');
       }
-      if(name==='Compute'){
-        await expect(page.getByRole('row',{name:/Worker requests 1,234/})).toBeVisible();
-        await expect(page.getByRole('row',{name:/Dashboard errors 0/})).toBeVisible();
-        await expect(page.getByText(/00:00–12:00 UTC/)).toBeVisible();
-      }
+      if(name!=='FinOps') await expect(page.getByRole('region',{name:'Workers history'})).toHaveCount(0);
       if(name==='Machines'){
-        await expect(page.getByText('Signed sample',{exact:true})).toBeVisible();
-        await expect(page.getByText('41.5%')).toBeVisible();
+        await expect(page.getByRole('region',{name:'Machine telemetry'}).getByText('41.5%',{exact:true})).toBeVisible();
+        await expect(page.getByRole('heading',{name:'Preview a sample'})).toHaveCount(0);
+        await expect.poll(()=>historyReads).toBe(1);
         if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-machines.png'});
+      }
+      if(name==='Resources'){
+        const resources=page.getByRole('table',{name:'Resources evidence'});
+        await expect(resources.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
+        await expect(resources.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
+        await expect(resources.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
       }
       if(name==='Activity'){
         const audit=page.getByRole('region',{name:'Agent audit log'});
         await expect(audit).toContainText('Mac and VPS send machine samples, not audit events');
-        await audit.locator('summary').click({timeout:5000});
+        await audit.locator('summary').filter({hasText:'recovered'}).click({timeout:5000});
         await expect(audit).toContainText(event.trace);
-        await audit.getByRole('checkbox').check();
-        await expect(audit).toContainText('recovered');
-        const reading=page.getByRole('table',{name:'Latest provider reading'});
-        await expect(reading.locator('tbody tr > *')).toHaveText([
-          new Date(inventory[0]*1000).toISOString().slice(0,19).replace('T',' '),'1,234','3'
-        ]);
-        assert.equal(activityReads,0,'Activity uses the authenticated account snapshot');
+        await expect(page.getByRole('heading',{name:'Latest provider reading'})).toHaveCount(0);
+        assert.equal(activityReads,0,'Activity only reads its audit data');
       }
       if(name==='FinOps'){
+        const billing=page.getByRole('table',{name:'FinOps evidence'});
+        await expect(billing.getByRole('row',{name:/Billing usage API Access denied/})).toBeVisible();
+        await expect(billing.getByRole('row',{name:/Cloudflare credits API Access denied/})).toBeVisible();
         const monthly=page.getByRole('region',{name:'Monthly account usage'});
         await expect(monthly).toContainText(/Gross usage\s*0\.96/);
         await expect(monthly).toContainText(/Reported net\s*0/);
@@ -368,20 +375,24 @@ try {
         await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});
         await expect(storage).toContainText('21 R2 operations');
       }
-      if(name==='Projects') await expect(page.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
-      if(name==='FinOps') await expect(page.getByRole('row',{name:/Cloudflare credits Access denied/})).toBeVisible();
-      if(name==='FinOps') await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
+      if(name==='FinOps') await expect(page.getByText(/invoice, available credits and actions balance are unknown/i)).toBeVisible();
+    }
+    assert.equal(historyReads,1,'only Machines fetched the history');
+    for(const [legacy,next] of [['compute','resources/'],['projects','resources/'],['network','resources/'],['policies','']]){
+      await page.goto(origin+'/'+legacy+'/');
+      await expect(page).toHaveURL(origin+'/'+next);
+      await expect(page.getByRole('heading',{name:next?'Resources':'Overview',exact:true})).toBeVisible();
     }
     if(process.env.INFRA_TEST_CAPTURE){
-      await page.goto(origin+'/');
+      await page.goto(origin+'/finops/');
       await expect(page.getByRole('region',{name:'Workers history'})).toBeVisible();
       await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-wide.png'});
     }
     await page.setViewportSize({width:390,height:844});
-    await page.goto(origin+'/');
-    await expect(page.getByRole('region',{name:'Provider summary'})).toContainText('13');
+    await page.goto(origin+'/resources/');
     await expect(page.getByRole('row',{name:/GitHub repositories 13/})).toBeVisible();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.goto(origin+'/finops/');
     const graph=page.getByRole('region',{name:'Workers history'});
     await expect(graph).toContainText('3,435');
     const dailyRef=page.getByRole('region',{name:'Daily request reference'});
@@ -396,10 +407,10 @@ try {
     await expect(graph.getByRole('row')).toHaveCount(8);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.goto(origin+'/machines/');
-    await expect(page.getByText('41.5%')).toBeVisible();
+    await expect(page.getByRole('region',{name:'Machine telemetry'}).getByText('41.5%',{exact:true})).toBeVisible();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('Workerd with Chromium passed all eight routes');
+    console.log('Workerd with Chromium passed five private pages and four legacy bookmarks');
     // Only the isolated Miniflare cache. Let Overview itself trigger the inline refresh.
     providers='ok';
     providerCalls.length=0;
@@ -453,17 +464,18 @@ try {
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       const headers=route.request().headers();
-      const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*'});
+      const r=await send(url.pathname+url.search,token,{accept:headers.accept??'*/*',
+        ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
-    await page.goto(origin+'/');
+    await page.goto(origin+'/finops/');
     await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
     const graph=page.getByRole('region',{name:'Workers history'});
     await expect(graph).toContainText('Analytics retain 9 of 30 days');
     await expect(graph).toContainText('9 of 30 days available');
-    await expect(page.getByRole('region',{name:'Provider summary'})).toContainText('Unknown');
-    await page.goto(origin+'/projects/');
-    await expect(page.getByRole('row',{name:/Vercel projects Unknown/})).toBeVisible();
+    await page.goto(origin+'/resources/');
+    await expect(page.getByRole('row',{name:/Worker scripts 2/})).toBeVisible();
+    await expect(page.getByText(/Vercel/i)).toHaveCount(0);
     assert.equal(providerCalls.length,count,'page loads are served from the cache');
   } finally {await viewer.close();}
   console.log('Live provider refresh, Cache API reuse and fail-closed checks passed');

@@ -19,10 +19,22 @@ export function devices(input:unknown,now:number):Sample[]|null{
   if(new Set(samples.map(x=>x.node)).size!==samples.length)throw Error('Duplicate device');
   return samples;
 }
-export async function extra(path:'audit'|'machines'|'activity'|'storage',signal:AbortSignal):Promise<unknown>{
+export async function extra(path:'audit'|'machines'|'machine-history'|'activity'|'storage',signal:AbortSignal):Promise<unknown>{
   const r=await fetch('/api/v1/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal});
   if(!r.ok||r.headers.get('content-type')?.split(';')[0]!=='application/json')throw Error('Unavailable');
-  const raw=await r.text();
-  if(raw.length>8192)throw Error('Too large');
-  return JSON.parse(raw);
+  // The history endpoint can return 3 × 169 aggregate rows. Keep a byte cap
+  // on the actual stream; never rely on a caller-supplied Content-Length.
+  const limit=path==='machine-history'?512*1024:8192;
+  if(!r.body||Number(r.headers.get('content-length'))>limit)throw Error('Too large');
+  const reader=r.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let text='',size=0;
+  try{
+    for(;;){
+      const {done,value}=await reader.read();if(done)break;
+      size+=value.byteLength;if(size>limit)throw Error('Too large');
+      text+=decoder.decode(value,{stream:true});
+    }
+    return JSON.parse(text+decoder.decode());
+  }catch(e){void reader.cancel().catch(()=>{});throw e;}
+  finally{reader.releaseLock();}
 }

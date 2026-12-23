@@ -2,10 +2,11 @@
   import {onMount} from 'svelte';
   import {audit, reasons, type Audit} from './audit';
   import {extra} from './operations';
+  import {ict,age} from './dashboard-time';
   let rows=$state<Audit[]>([]);
   let status=$state('Loading events…');
-  let problems=$state(false);
-  let visible=$derived(rows.filter(a=>!problems||!['installed','accepted'].includes(a.code)));
+  const groups=$derived([rows.filter(a=>a.code!=='accepted'&&a.code!=='installed'),
+    rows.filter(a=>a.code==='installed'),rows.filter(a=>a.code==='accepted')]);
   onMount(()=>{
     const c=new AbortController();
     const timer=setTimeout(()=>c.abort(),5000);
@@ -23,14 +24,17 @@
   <p class="muted">ThinkPad (thinkpad-e480) sends updater events here. Mac and VPS send machine samples, not audit events. See Machines for their latest samples.</p>
   {#if rows.length}
     <p class="muted">Last 20 reports in order of receipt. Times below are from the device.</p>
-    <label><input type="checkbox" bind:checked={problems}/> Only errors and recoveries</label>
-    {#each visible as row (row.node+row.trace)}
-      <details>
-        <summary>{new Date(row.observed*1000).toISOString().slice(0,19).replace('T',' ')} UTC · {row.node} · {row.action} · {row.code}</summary>
-        <p>{reasons[row.code]}</p>
-        <p>Actor · {row.action==='sample'?'Agent':'Updater'} on {row.node} · Build {row.version} → {row.target} · {row.elapsed_ms} ms</p>
+    {#snippet entry(row:Audit)}
+      <details><summary>{ict(row.observed)} · {age(row.observed,Date.now()/1000)} · {row.node} · {row.code}</summary>
+        <p>{reasons[row.code]}</p><p>Actor · {row.action==='sample'?'Agent':'Updater'} · Build {row.version} → {row.target} · {row.elapsed_ms} ms</p>
         <p class="mono">Trace · {row.trace}</p>
       </details>
-    {:else}<p>No issues in the latest reports.</p>{/each}
+    {/snippet}
+    <h3>Issues and recoveries</h3>
+    {#each groups[0] as row}{@render entry(row)}{:else}<p>No issues or recoveries in these reports.</p>{/each}
+    {#if groups[1].length}<h3>Installations</h3>{#each groups[1] as row}{@render entry(row)}{/each}{/if}
+    {#if groups[2].length}<details><summary>Accepted samples ({groups[2].length})</summary>
+      {#each groups[2] as row}{@render entry(row)}{/each}
+    </details>{/if}
   {:else}<p class="muted">{status}</p>{/if}
 </section>
