@@ -18,7 +18,7 @@ Cloudflare-first where compatible, GitHub source/CI, optional Vercel, private ma
 | ID | Outcome | Current evidence | Completion gate |
 |---|---|---|---|
 | P1 | Foundation | Tested offline by inventory validation. Repository public | Versioned inventory/policies, current runbooks, reproducible validation, reviewed Git history/access, return to private when owner directs |
-| P2 | FinOps & inventory | Owner verified December GitHub monthly usage and seven-day D1 reads on [dashboard v14](runbooks/PRIVATE_DASHBOARD.md#current-deployment). A later HTTP 200 summary with non-reconciling amounts was withheld. Separate Actions billing collector, invoice and quota remain unverified | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
+| P2 | FinOps & inventory | Owner verified December GitHub usage and seven-day D1 reads on [v14](runbooks/PRIVATE_DASHBOARD.md#previous-078f3acb-deployment). [Dashboard v15](runbooks/PRIVATE_DASHBOARD.md#current-deployment) shows provider amounts with a note if they do not reconcile; MonoInfra confirmed figures after sign-in. Separate Actions billing collector, invoice and quota remain unverified | Authenticated read-only evidence with source/time/units/reset; missing values explicit; quota/credit/budget verified before billable actions; GitHub/Cloudflare/Vercel/Docker gaps accounted for |
 | P3 | Compute | Historical main probe and earlier cancellation verified separately. Both M3 tasks paused in #35 | Scoped reviewed job, dispatch/result/cancel/timeout, durable journal and ownership, quota/cost gates, no unsafe retry, terminal cleanup evidence |
 | P4 | Private machines/network | Live verified for Mac, ThinkPad and VPS telemetry v2 | Version and connectivity verified; least-privilege allowlist and negative tests; read-only telemetry; no public admin ports; explicit approval for agent installation |
 | P5 | Dashboard/observability | Live verified for PWA and option A deployment. Signed-in refresh pending | Eight usable read-only screens, authenticated data path, dated/unknown/stale/error states, accessible light/dark/mobile, bounded logs/retention and alerts |
@@ -43,7 +43,7 @@ M1 source migration milestone accepted offline: 44/44 JS removed, zero tracked l
 
 ## M2 acceptance checklist
 
-- [x] **Production deployment.** [Dashboard](runbooks/PRIVATE_DASHBOARD.md#current-deployment) version `6266af44` includes PWA, telemetry v2 reads and option A. Cloudflare and GitHub reads use `CF_READ_TOKEN` and `GH_READ_TOKEN` with a one-hour cache. Anonymous and forged requests redirected to Access.
+- [x] **Production deployment.** [Dashboard version `6266af44`](runbooks/PRIVATE_DASHBOARD.md#previous-6266af44-deployment) includes PWA, telemetry v2 reads and option A. Cloudflare and GitHub reads use `CF_READ_TOKEN` and `GH_READ_TOKEN` with a one-hour cache. Anonymous and forged requests redirected to Access.
 - [ ] **Owner verification.** Confirm a fresh snapshot, actual history coverage, no-store responses and private machine views after sign-in. Earlier login and local OAuth tests do not verify the deployed credentials.
 - [x] **Versioned contract and Rust-to-browser data path, offline.** The
   [browser smoke](https://github.com/kimdat546/infrastructure/blob/04e9e727cc3d30d125dfafa04abe11d01af88178/apps/edge/finops-browser.ts)

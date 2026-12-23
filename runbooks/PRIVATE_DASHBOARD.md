@@ -6,8 +6,23 @@
 
 ## Current deployment
 
+**Dashboard v15, 2026-12-23 ICT (MonoInfra release record).** Production version
+`504f9b14-f15c-4dce-80bc-f8578c7da8db` serves 100% from `acd788d8` ([#63](https://github.com/kimdat546/infrastructure/pull/63) and [#64](https://github.com/kimdat546/infrastructure/pull/64)).
+Apply: 16:23:05; verify: 16:23:50 ICT. The production rollback target is
+[v14](#previous-078f3acb-deployment), `078f3acb-c2b3-4906-b1b2-bb3509634322`.
+Staging was `24599855-08fd-4f14-800f-89bb4cfd184d`, not the rollback target.
+
+MonoInfra re-read Access at about 16:04 ICT against the [checklist](#access-configuration-checklist).
+Signed in after rollout, MonoInfra saw data on Overview, Machines, Resources,
+FinOps and Activity; Compute, Projects and Network redirected to Resources,
+and Policies to Overview. GitHub Billing displayed usage figures. These were
+functional checks: no screenshot review or owner test was reported. They
+do not resolve the Cloudflare subscription-count or Workers reconciliation questions below.
+
+## Previous 078f3acb deployment
+
 **2026-12-23 ICT · owner-reported production snapshot.** Version 14
-(`078f3acb-c2b3-4906-b1b2-bb3509634322`) serves 100% of dashboard traffic.
+(`078f3acb-c2b3-4906-b1b2-bb3509634322`) served 100% of dashboard traffic.
 It was built from `43f6aff61a830fe2f585c4e33fb5bd4405841462`
 ([PR #61](https://github.com/kimdat546/infrastructure/pull/61)).
 [Main CI 51277992056](https://github.com/kimdat546/infrastructure/actions/runs/51277992056)
@@ -81,7 +96,7 @@ The dashboard adds four read-only endpoints behind the same origin, Access and a
 | /api/v1/machines | MACHINES is bound. Validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
 | /api/v1/machine-history | Hourly telemetry aggregates for the last seven days. Verify HTTP 200 for both machine endpoints after sign-in. |
 
-**Storage analytics.** The [version 14 check](#current-deployment) compared the D1 result for one specific window; it did not verify R2. FinOps reads the [fixed read-only query](../apps/edge/storage.graphql) using the existing CF_READ_TOKEN and single verified account. R2 spans UTC midnight seven days ago (inclusive) to midnight today (exclusive); D1 uses the corresponding inclusive dates through yesterday. Each dataset must supply exactly one valid group per date. Join by date, not array order. A missing group is **Unknown**, not zero. Reject unexpected dates, duplicates, invalid totals, wrong account, denial and malformed responses. Only the projection or a fixed Unknown reason is cached in the existing Cache API, at most an hour and never across a new UTC day. A storage failure does not invalidate Overview. No cron, binding migration or fallback to the old snapshot.
+**Storage analytics.** The [version 14 check](#previous-078f3acb-deployment) compared the D1 result for one specific window; it did not verify R2. FinOps reads the [fixed read-only query](../apps/edge/storage.graphql) using the existing CF_READ_TOKEN and single verified account. R2 spans UTC midnight seven days ago (inclusive) to midnight today (exclusive); D1 uses the corresponding inclusive dates through yesterday. Each dataset must supply exactly one valid group per date. Join by date, not array order. A missing group is **Unknown**, not zero. Reject unexpected dates, duplicates, invalid totals, wrong account, denial and malformed responses. Only the projection or a fixed Unknown reason is cached in the existing Cache API, at most an hour and never across a new UTC day. A storage failure does not invalidate Overview. No cron, binding migration or fallback to the old snapshot.
 
 **What Activity covers.** The [ThinkPad unit](../deploy/thinkpad/infra-pilot.service) runs `infra-updater tick`. Its [pilot](../crates/infra-native/src/bin/infra-updater/pilot.rs) sends signed lifecycle and sample-outcome events to `/v1/audit`. The [Mac LaunchAgent](../deploy/mac/dev.hypercoding.infra-agent.plist) and [VPS service](../deploy/vps/infra-vps.service) run `infra-agent push`, which sends measurements only to `/v1/samples`. The [receiver](../apps/telemetry/receiver.ts) writes audit events to `agent_audit` separately from machine samples. A ThinkPad-only audit log is therefore expected with these installers; it is not evidence that the other two machines stopped reporting. No agent reinstall or receiver change is necessary.
 
@@ -239,7 +254,7 @@ A seven-day Worker rejects grants whose **original** lifetime exceeds 604,800 se
 
 ## Install as an app (PWA)
 
-Status (2026-12-19): merged in PR #13 and **deployed** with `main` 2ba7cbe as version `f675f850` (see [Current deployment](#current-deployment)). No Access or DNS setting has changed. Unauthenticated requests for the manifest, service worker and icons get 302 to Access, as designed. Installation on a phone needs an owner session and has not been tested live.
+Status (2026-12-19): merged in PR #13 and **deployed** with `main` 2ba7cbe as version `f675f850` (see [the version 10 record](#previous-2ba7cbe-deployment)). No Access or DNS setting has changed. Unauthenticated requests for the manifest, service worker and icons get 302 to Access, as designed. Installation on a phone needs an owner session and has not been tested live.
 
 ### What ships
 - `apps/dashboard/static/manifest.webmanifest`: name *Infrastructure Control Center*, short name *Infra*, `start_url` and `scope` `/`, `display: standalone`, theme `#F7F6EE` and background `#E2E4D8` (DESIGN.md light surface and canvas). The page's `theme-color` meta tags follow light/dark (`#F7F6EE` / `#292C27`) and the in-app theme choice.
@@ -430,5 +445,5 @@ per-repository detail is logged or cached. Private HTTP responses remain
 is earliest. A denied response is not retried; missing/invalid rows, new-month
 gaps, timeouts and upstream failures show **Unknown** with a fixed reason
 instead of zero or the previous month. Other inventory reads are unchanged.
-See the [owner-reported December usage on version 14](#current-deployment).
+See the [owner-reported December usage on version 14](#previous-078f3acb-deployment).
 That dashboard read does not validate the separate Actions billing collector.

@@ -1,11 +1,12 @@
 # Worker releases: `infra release` (M5)
 
-**Current dashboard release (2026-12-23 ICT, owner report).** [Version 14](PRIVATE_DASHBOARD.md#current-deployment),
-`078f3acb-c2b3-4906-b1b2-bb3509634322`, serves 100% from `43f6aff` ([#61](https://github.com/kimdat546/infrastructure/pull/61)).
-[Main CI](https://github.com/kimdat546/infrastructure/actions/runs/51277992056) passed before deployment.
-Production plan, apply (14:57) and verify (14:58) each exited 0. The recorded rollback
-target is version 13 (`7d789e10-2d8d-4aed-aa4e-21d7fad35b5c`); staging is a separate
-version (`36f7de94-7f5c-419a-8f09-0d3498a3325e`).
+**Current dashboard release: v15 (2026-12-23 ICT).** MonoInfra recorded
+`504f9b14-f15c-4dce-80bc-f8578c7da8db` at 100% from `acd788d8` ([#63](https://github.com/kimdat546/infrastructure/pull/63) and [#64](https://github.com/kimdat546/infrastructure/pull/64)).
+Apply: 16:23:05; verify: 16:23:50 ICT. Staging: `24599855-08fd-4f14-800f-89bb4cfd184d`.
+Rollback: [production v14](PRIVATE_DASHBOARD.md#previous-078f3acb-deployment),
+`078f3acb-c2b3-4906-b1b2-bb3509634322`, not staging. The [v15 record](PRIVATE_DASHBOARD.md#current-deployment)
+distinguishes the 16:04 Access reread and signed-in functional checks from the
+outstanding visual review and owner check.
 
 **2026-12-20 ICT** · [Dashboard production](PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) passed M5 plan, apply and verify on `4fcf1bd88d26`. Version `7d789e10` replaced `68b9b121` at 100%.
 
@@ -166,7 +167,7 @@ The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps w
 
 ## Pending owner steps [chờ chủ]
 
-- **Authenticated owner read** after each future production release. The owner completed the [version 14 signed-in checks](PRIVATE_DASHBOARD.md#current-deployment). Never ask for a cookie or code.
+- **Authenticated owner read** after each future production release. The owner completed the [version 14 signed-in checks](PRIVATE_DASHBOARD.md#previous-078f3acb-deployment). Never ask for a cookie or code.
 - **Optional GitHub Actions workflow** (`workflow_dispatch`, owner only). This needs all of the following:
   1. The owner creates the repository secret `CLOUDFLARE_DEPLOY_TOKEN`: a Cloudflare **account API token** scoped to the single infra account, with exactly **Account › Workers Scripts › Edit**. No zone, DNS, Access, D1, R2 or user permissions. Optionally add an IP filter and a TTL. The tool needs nothing else: it reads deployments, versions, content and the workers.dev subdomain, and writes versions, deployments and the script's subdomain flag, all under Workers Scripts.
   2. The repository variable `INFRA_CF_ACCOUNT_ID`.
