@@ -85,6 +85,10 @@ export function boundedClient(fetcher:Fetcher,deadline:number,timeoutMs=CALL_TIM
     try {
       const response=await fetcher(url,{...init,redirect:'manual',signal:controller.signal});
       if (response.status>=300 && response.status<400) { void response.body?.cancel().catch(()=>{}); throw new LiveError(code+':redirect'); }
+      if(response.status===401||response.status===403){
+        void response.body?.cancel().catch(()=>{});
+        return {status:response.status,body:null};
+      }
       const text=await readBounded(response,code);
       let body:any=null;
       try { body=text?JSON.parse(text):null; } catch { if (response.ok) throw new LiveError(code+':json'); }
@@ -141,15 +145,54 @@ export function retainedDays(t:number,notOlderThan:number,maxDuration:number):nu
   return Math.max(0,Math.min(30,byAge,byRange));
 }
 
+export async function readAccountId(call:Client,token:string):Promise<string>{
+  const accounts=await call(CF+'/accounts?per_page=50',{method:'GET',
+    headers:{authorization:'Bearer '+token,accept:'application/json'}},'cloudflare:accounts');
+  const list=accounts.body?.result,info=accounts.body?.result_info;
+  if(accounts.status!==200||accounts.body?.success!==true||!Array.isArray(list)||list.length!==1||
+      (info?.total_count??1)!==1||(info?.total_pages??1)!==1||(info?.page??1)!==1||
+      info?.cursor||info?.next_page||typeof list[0]?.id!=='string'||!/^[a-f0-9]{32}$/.test(list[0].id))
+    throw new LiveError('cloudflare:accounts:'+accounts.status);
+  return list[0].id;
+}
+
+// The account API documents page/per_page (max 50). Count IDs, not plans or zones.
+// Never accept a first page as the total if the provider indicates more pages.
+async function subscriptionCount(call:Client,base:string,headers:Record<string,string>):Promise<number>{
+  const ids=new Set<string>();
+  let total:number|undefined,pages:number|undefined;
+  for(let page=1;page<=4;page++){
+    const r=await call(CF+base+'/subscriptions?page='+page+'&per_page=50',{method:'GET',headers},'cloudflare:subscriptions');
+    const rows=r.body?.result,info=r.body?.result_info;
+    if(r.status!==200||r.body?.success!==true||!Array.isArray(rows)||rows.length>50||info?.cursor||info?.next_page||
+       (info?.page??page)!==page||(info?.count??rows.length)!==rows.length)break;
+    const size=info?.per_page??50;
+    if(!Number.isSafeInteger(size)||size<1||size>50||rows.length>size)break;
+    if(info?.total_count!==undefined){
+      if(!count(info.total_count)||(total!==undefined&&total!==info.total_count))break;
+      total=info.total_count;
+    }
+    if(info?.total_pages!==undefined){
+      if(!count(info.total_pages)||(pages!==undefined&&pages!==info.total_pages))break;
+      pages=info.total_pages;
+    }
+    for(const row of rows){
+      if(typeof row?.id!=='string'||!row.id||ids.has(row.id))return -1;
+      ids.add(row.id);
+    }
+    if((total!==undefined&&ids.size>total)||(pages!==undefined&&page>Math.max(1,pages)))break;
+    const more=total!==undefined?ids.size<total:pages!==undefined?page<pages:rows.length===size;
+    if(pages!==undefined&&more!==(page<pages))break;
+    if(!more)return ids.size;
+    if(!rows.length)break;
+  }
+  return -1; // Unknown rather than a partial count.
+}
+
 export async function collectCloudflare(call:Client,token:string,t:number) {
   const headers={authorization:'Bearer '+token,accept:'application/json'};
   const get=(path:string,code:string)=>call(CF+path,{method:'GET',headers},'cloudflare:'+code);
-  const accounts=await get('/accounts?per_page=50','accounts');
-  const list=accounts.body?.result;
-  if (accounts.status!==200 || accounts.body?.success!==true || !Array.isArray(list) || list.length!==1 ||
-      typeof list[0]?.id!=='string' || !/^[a-f0-9]{32}$/.test(list[0].id))
-    throw new LiveError('cloudflare:accounts:'+accounts.status);
-  const account:string=list[0].id;
+  const account=await readAccountId(call,token);
   const base='/accounts/'+account;
   const lists:[string,string,string][]=[
     ['workers',base+'/workers/scripts','id'],
@@ -159,9 +202,8 @@ export async function collectCloudflare(call:Client,token:string,t:number) {
     ['zones','/zones?account.id='+account,'id'],
     ['access',base+'/access/apps','id'],
     ['tunnels',base+'/cfd_tunnel?is_deleted=false','id'],
-    ['subscriptions',base+'/subscriptions','id'],
   ];
-  const counts=await Promise.all(lists.map(async([name,path,id])=>{
+  const [counts,subscriptions]=await Promise.all([Promise.all(lists.map(async([name,path,id])=>{
     const res=await get(path,name);
     const rows=res.body?.result?.buckets??res.body?.result;
     const info=res.body?.result_info;
@@ -176,7 +218,7 @@ export async function collectCloudflare(call:Client,token:string,t:number) {
         (name==='workers' && !rows.some((x:Json)=>x.id===DASHBOARD_SCRIPT)))
       throw new LiveError('cloudflare:'+name+':scope');
     return rows.length;
-  }));
+  })),subscriptionCount(call,base,headers).catch(()=>-1)]);
   // Billing probes: 1 readable, 0 denied (403), -1 unknown. Only reachability is reported.
   const probes=await Promise.all(['usage','credits'].map(async name=>{
     try {
@@ -230,7 +272,7 @@ export async function collectCloudflare(call:Client,token:string,t:number) {
     days.push(available?[start,...(row??[0,0,0])]:[start,-1,-1,-1]);
   }
   if (byDate.size) throw new LiveError('cloudflare:graphql_history:range');
-  return {counts:counts.slice(0,7),subscriptions:counts[7],usage:probes[0],credits:probes[1],traffic,days,retained};
+  return {counts,subscriptions,usage:probes[0],credits:probes[1],traffic,days,retained};
 }
 
 export async function collectGithub(call:Client,token:string) {

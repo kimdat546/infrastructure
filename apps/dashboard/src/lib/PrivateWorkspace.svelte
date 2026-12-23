@@ -10,8 +10,10 @@
   import MetricTable from './MetricTable.svelte';
   import {decode,type Snapshot,type Inventory,type Providers,type Measured,type Historical,type Compared} from './private-api';
   let {title}:{title:string}=$props();
-  // A cold cache waits inline for apps/edge/live.ts. Leave time for Access and transport.
-  const refreshBudget=25_000, timeoutMs=refreshBudget+5_000, retryDelay=1_000;
+  // Cold inventory has 25 s; the negotiated FinOps read can then take up to
+  // 10 s. Its deadline must not mask an otherwise valid inventory response.
+  const refreshBudget=$derived(title==='FinOps'?35_000:25_000);
+  const timeoutMs=$derived(refreshBudget+5_000), retryDelay=1_000;
   let status=$state<'loading'|'retrying'|'ready'|'denied'|'timeout'|'invalid'|'error'|'network'>('loading');
   let pending=$derived(status==='loading'||status==='retrying');
   let snapshot=$state<Snapshot|null>(null);
@@ -125,7 +127,7 @@
         row('Archived repositories',String(g.archived),'Included in repository total'),sites,ready,failed,
         row('No production deployment',n(v.missing),'Vercel'),row('Other build states',n(v.other),'Includes queued or canceled builds'));
       const labels={denied:'Access denied',not_found:'No report',unknown:'Unknown',readable:'Readable'};
-      finops.push(row('Cloudflare subscriptions',b.subscriptions===null?'Unknown':String(b.subscriptions),'Subscription count only'),
+      finops.push(row('Subscriptions returned by Cloudflare API',b.subscriptions===null?'Unknown':String(b.subscriptions),'Account endpoint records, not Billing page line items or domain count'),
         row('Billing usage API',labels[b.usage],'Cloudflare billing'),row('Cloudflare credits',labels[b.credits],'Credits API access'),
         row('Vercel charges',labels[b.costs],'Current month at collection time'),
         row('GitHub Actions balance','Unknown','No verified quota balance'));

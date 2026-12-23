@@ -39,7 +39,10 @@ export type MonthlySummary = Amounts & {
   schema_version:1; source:'github_usage_summary'; scope:'personal_account';
   account:string; period:string; collected_at:string; groups:Group[]; currency:null;
 };
-export type BillingView = {state:'not_connected'|'unavailable'} |
+const reasons=['denied','invalid_summary','timeout','provider_unavailable','not_configured','month_changed'] as const;
+export type BillingReason=typeof reasons[number];
+export const isBillingReason=(r:unknown):r is BillingReason=>reasons.some(v=>v===r);
+export type BillingView = {state:'not_connected'} | {state:'unavailable';reason?:BillingReason} |
   {state:'ready'; summary:MonthlySummary; stale:boolean; expiresAt:number};
 
 function validSummary(raw: unknown, account:string, period:string, now:number): raw is MonthlySummary {
@@ -70,6 +73,7 @@ function validSummary(raw: unknown, account:string, period:string, now:number): 
 }
 
 export function billingView(value:unknown, now:number): BillingView {
+  if (fields(value,['reason']) && isBillingReason(value.reason))return {state:'unavailable',reason:value.reason};
   if (!fields(value,['expected_account','expected_period','expires_at_unix','verified_monthly_summary']))
     return {state:'unavailable'};
   const exp = value.expires_at_unix;
@@ -119,8 +123,7 @@ export class DashboardHttpError extends Error {
 }
 
 // Same scoped endpoint, one read per attempt. Never fetch a second endpoint.
-// The current v6 runtime returns plain inventory. The negotiated wrapper is
-// an offline candidate and is never reconstructed from the demo or the detail API.
+// Only an explicit FinOps negotiation can carry the owner-scoped monthly view.
 export async function privateView<T>(finops:boolean, signal:AbortSignal, inventory:(v:unknown)=>T,
     fetcher:typeof fetch=fetch, clock:()=>number=Date.now):Promise<{snapshot:T;billing:BillingView}> {
   const headers = new Headers({accept:'application/vnd.infra.inventory.v6+json'});

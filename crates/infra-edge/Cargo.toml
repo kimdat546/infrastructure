@@ -9,4 +9,5 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+infra-finops-json = { path = "../infra-finops-json" }
 serde_json = "=1.0.157"

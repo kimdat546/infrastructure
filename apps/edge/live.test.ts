@@ -267,3 +267,101 @@ test('shared decoder: retention nulls only before data, deployments all-or-nothi
   assert.throws(()=>decode({...base,vercel:{projects:null,ready:0,failed:null,missing:null,other:null}}),/deployment/);
   assert.equal(decode({...base,vercel:{projects:2,ready:1,failed:0,missing:0,other:1}}).schema_version,5);
 });
+
+test('subscriptions count complete account API pages only; never infer Billing line items',async()=>{
+  const run=async(second:object)=>{
+    const original=upstream().fetcher;
+    let pages=0;
+    const fetcher=async(url:string,init:RequestInit)=>{
+      const u=new URL(url);
+      if(!u.pathname.endsWith('/subscriptions'))return original(url,init);
+      assert.equal(u.searchParams.get('per_page'),'50');
+      assert.equal(u.searchParams.get('page'),String(++pages));
+      return Response.json(pages===1?{success:true,result:[{id:'one'},{id:'two'}],
+        result_info:{page:1,count:2,per_page:2,total_count:3}}:second);
+    };
+    const r=await collect(env,fetcher,nowMs);
+    assert.equal(pages,2);
+    return r.inventory[15];
+  };
+  const metadata={page:2,count:1,per_page:2,total_count:3};
+  assert.equal(await run({success:true,result:[{id:'three'}],result_info:metadata}),3);
+  assert.equal(await run({success:true,result:[{id:'two'}],result_info:metadata}),-1);
+  assert.equal(await run({success:true,result:[],result_info:metadata}),-1);
+  assert.equal(await run({success:true,result:[{id:'three'}],result_info:{...metadata,total_count:4}}),-1);
+});
+
+test('storage: exact seven UTC dates, bounded read, isolated one-hour results and no old snapshot',async()=>{
+  const {registerHooks}=await import('node:module');
+  const hook=registerHooks({resolve(specifier,context,next){
+    if(context.parentURL?.endsWith('/storage.ts')||context.parentURL?.endsWith('/hourly-evidence.ts')){
+      if(['./live','./hourly-evidence','../dashboard/src/lib/storage-evidence'].includes(specifier))
+        return next(specifier+'.ts',context);
+    }
+    return next(specifier,context);
+  }});
+  const {storageEvidence,storageKey}=await import('./storage.ts').finally(()=>hook.deregister());
+  const {readFileSync}=await import('node:fs');
+  const query=readFileSync('apps/edge/storage.graphql','utf8');
+  const dates=Array.from({length:7},(_,i)=>iso(midnight-(7-i)*DAY));
+  const good=()=>({accountTag:account,d1:dates.map((date,i)=>({dimensions:{date},sum:{rowsRead:i,rowsWritten:i+1}})),
+    r2:dates.map((date,i)=>({dimensions:{date},sum:{requests:i+2}})).reverse()});
+  let answer=()=>Response.json({data:{viewer:{accounts:[good()]}}});
+  let calls=0;
+  const fetcher:typeof fetch=async(url,init)=>{
+    const parsed=new URL(String(url));calls++;
+    assert.equal(parsed.origin,'https://api.cloudflare.com');assert.equal(init?.redirect,'manual');
+    assert.equal(new Headers(init?.headers).get('authorization'),'Bearer '+CF_TOKEN);
+    if(parsed.pathname.endsWith('/accounts'))return Response.json({success:true,result:[{id:account}]});
+    assert.equal(parsed.pathname,'/client/v4/graphql');assert.equal(init?.method,'POST');
+    const msg=JSON.parse(String(init.body));assert.equal(msg.query,query);
+    assert.deepEqual(msg.variables,{account,from:new Date((midnight-7*DAY)*1000).toISOString(),
+      to:new Date(midnight*1000).toISOString(),first:dates[0],last:dates[6]});
+    return answer();
+  };
+  const cache=memoryCache();
+  const read=(at=t)=>storageEvidence(cache,CF_TOKEN,query,fetcher,at);
+  const expected={status:'observed',days:dates.map((_,i)=>[midnight-(7-i)*DAY,i,i+1,i+2])};
+  assert.deepEqual(await Promise.all([read(),read()]),[expected,expected]);
+  assert.deepEqual(await read(t+3599),expected);assert.equal(calls,2);
+  answer=()=>new Response(null,{status:403});
+  assert.deepEqual(await read(t+3600),{status:'unknown',reason:'denied'});
+  assert.deepEqual(await read(t+3601),{status:'unknown',reason:'denied'});assert.equal(calls,4);
+  secretFree([...cache.store.values()].join(''));
+  const reasons:[()=>Response,string][]=[
+    [()=>Response.json({data:{viewer:{accounts:[{...good(),d1:good().d1.slice(1)}]}}}),'incomplete_days'],
+    [()=>Response.json({data:{viewer:{accounts:[{...good(),r2:good().r2.slice(1)}]}}}),'incomplete_days'],
+    [()=>Response.json({data:{viewer:{accounts:[{...good(),r2:[...good().r2.slice(1),good().r2[1]]}]}}}),'invalid_response'],
+    [()=>Response.json({data:{viewer:{accounts:[{...good(),accountTag:'wrong'}]}}}),'invalid_response'],
+    [()=>Response.json({data:{viewer:{accounts:[{...good(),d1:[{dimensions:{date:dates[0]},sum:{rowsRead:null,rowsWritten:0}},...good().d1.slice(1)]}]}}}),'invalid_response'],
+    [()=>Response.json({errors:[{message:'sensitive',extensions:{code:'authz'}}]}),'denied'],
+    [()=>new Response('not JSON'),'invalid_response'],
+    [()=>new Response(null,{status:401}),'denied'],
+  ];
+  for(const [produce,reason] of reasons){
+    cache.store.clear();answer=produce;
+    assert.deepEqual(await read(),{status:'unknown',reason});
+  }
+  // A new UTC day cannot serve yesterday's cached response even within the hour.
+  cache.store.clear();
+  cache.store.set(storageKey(midnight),JSON.stringify({at:midnight+DAY-5,value:expected}));
+  const deny:typeof fetch=async()=>new Response(null,{status:403});
+  assert.deepEqual(await storageEvidence(cache,CF_TOKEN,query,deny,midnight+DAY),{status:'unknown',reason:'denied'});
+});
+
+test('hourly evidence only caches values within the configured UTF-8 bound',async()=>{
+  const {registerHooks}=await import('node:module');
+  const hook=registerHooks({resolve(specifier,context,next){
+    return context.parentURL?.endsWith('/hourly-evidence.ts')&&specifier==='./live'?
+      next('./live.ts',context):next(specifier,context);
+  }});
+  const {hourlyEvidence}=await import('./hourly-evidence.ts').finally(()=>hook.deregister());
+  const cache=memoryCache(),key='https://example.invalid/fixture',small='A',large='雲'.repeat(10000);
+  const decode=(v:unknown)=>{if(typeof v!=='string')throw Error();return v;};
+  const read=(value:string,max:number)=>hourlyEvidence(cache,key,t,decode,async()=>value,max);
+  assert.equal(await read(large,16_384),large);
+  assert.equal(cache.store.has(key),false);
+  assert.equal(await read(large,524_288),large);
+  assert.equal(await read(small,524_288),large);
+  assert.equal(await read(small,16_384),small);
+});

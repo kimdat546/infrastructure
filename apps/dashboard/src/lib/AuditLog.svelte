@@ -20,6 +20,7 @@
 </script>
 <section aria-label="Agent audit log">
   <h2>Agent audit log</h2>
+  <p class="muted">ThinkPad (thinkpad-e480) sends updater events here. Mac and VPS send machine samples, not audit events. See Machines for their latest samples.</p>
   {#if rows.length}
     <p class="muted">Last 20 reports in order of receipt. Times below are from the device.</p>
     <label><input type="checkbox" bind:checked={problems}/> Only errors and recoveries</label>

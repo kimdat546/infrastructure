@@ -16,7 +16,7 @@
     <p class="muted">GitHub usage summary · Collected <time datetime={report.collected_at}>{report.collected_at}</time>
       · <strong>{view.stale?'Stale at refresh (24h+)':'Under 24h at refresh'}</strong></p>
   {:else}
-    <p>{view.state==='unavailable'?'No verified monthly summary.':'Private monthly billing feed not connected.'}
+    <p>{view.state==='unavailable'?(view.reason?'Unknown ('+view.reason+').':'No verified monthly summary.'):'Private monthly billing feed not connected.'}
       Account, billing month and collection time are unknown.</p>
   {/if}
   <dl>

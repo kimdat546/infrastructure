@@ -1,4 +1,6 @@
 //! Read-only Workers API. Accept only timestamped counts, never raw account responses.
+#[cfg(target_arch = "wasm32")]
+mod billing;
 pub mod history;
 pub mod reference;
 use serde_json::{Value, json};

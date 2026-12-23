@@ -270,6 +270,7 @@ version = "0.1.0"
 name = "infra-edge"
 version = "0.1.0"
 dependencies = [
+ "infra-finops-json",
  "serde_json",
 ]
 
