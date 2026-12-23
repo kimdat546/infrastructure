@@ -1,0 +1,33 @@
+[Unit]
+Description=Encrypt and verify an isolated Vaultwarden backup
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/infra-vault-backup/backup.env
+Environment=VW_STATE_DIR=/var/lib/infra-vault-backup
+StateDirectory=infra-vault-backup
+StateDirectoryMode=0700
+ExecStart=/usr/local/libexec/infra-vault-backup/backup.sh --scheduled
+TimeoutStartSec=50min
+TimeoutStopSec=1min
+Restart=no
+MemoryHigh=320M
+MemoryMax=512M
+TasksMax=32
+Nice=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=

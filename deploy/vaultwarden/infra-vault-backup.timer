@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the persistent UTC 72-hour Vaultwarden backup slot
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+AccuracySec=1s
+RandomizedDelaySec=0
+Unit=infra-vault-backup.service
+
+[Install]
+WantedBy=timers.target
