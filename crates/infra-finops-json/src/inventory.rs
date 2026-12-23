@@ -17,7 +17,7 @@ const RELEASE_WORKFLOW_SHA256: &str =
 // Secret-free offline PR/push checks (read-only token, no deploy). Editing
 // ci.yml requires updating this digest; unknown workflows stay rejected.
 pub(crate) const CI_WORKFLOW_SHA256: &str =
-    "68555306a303bac7af5be768a8289057130cc00db88bd860778381a6bb9ec301";
+    "42679b0292a8a5fcaba0e0a2c69e74f144d7f6a8d05d16a31b01ad474e58912d";
 // Paused M3 probe and pinned infra-core unit tests (workflow_dispatch only, permissions {}).
 // Must equal workflow_sha256 in policies/jobs.json; editing either needs both.
 const M3_PROBE_WORKFLOW: &str = "m3-probe.yml";
