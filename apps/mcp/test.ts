@@ -2,6 +2,7 @@
 // requests shaped like Claude Code, Codex, zptah and headless agents. Keys are
 // generated in memory; no network, Cloudflare account or deployment.
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { handle, useModule, type McpEnv } from './worker.ts';
@@ -26,6 +27,9 @@ function issue(claims: object, key = privateKey) {
 }
 const userToken = issue({ email: owner, sub: 'user-1' });
 const svcToken = issue({ common_name: svc, sub: '' });
+// JSON omits undefined nbf; the signed assertion uses the Access service-token wire format.
+const providerService = issue({ common_name: svc, sub: '', aud, nbf: undefined,
+  iat: now - 5, exp: now + 895, policy_id: 'fixture-policy', fixture_internal: 'unused' });
 
 let jwksCalls = 0;
 const fetcher = (async (url: string) => {
@@ -170,7 +174,7 @@ for (const args of [null, [], {unknown:1}, {client_id:svc}, {now:0}]) {
   assert.equal((await json(await handle(bad,on,fetcher,log,fakeRead))).error.code,-32700);
 }
 assert.equal(reads,0);
-for (const tok of [userToken,svcToken]) {
+for (const tok of [userToken,svcToken,providerService]) {
   fresh();
   const names=(await json(await handle(rpc(tok,list),on,fetcher,log,fakeRead))).result.tools;
   assert.deepEqual(names.at(-1).inputSchema,{type:'object',properties:{},additionalProperties:false});
@@ -181,12 +185,41 @@ for (const tok of [userToken,svcToken]) {
   assert.deepEqual(view.machines.map((m:{machine_id:string})=>m.machine_id),['mac','thinkpad-e480','vps']);
   assert.equal(view.reserved,false); assert.equal(view.execution_authorized,false);
 }
-assert.equal(reads,2);
+assert.equal(reads,3);
+console.log('Access service string aud / no nbf / 900s: get_machine_capacity returned the read-only projection');
 fresh();
 const refused=await json(await handle(rpc(userToken,capacity),on,fetcher,log,
   async()=>{throw Error('PRIVATE_DATABASE_ERROR');}));
 assert.equal(refused.result.isError,true);
 assert.deepEqual(JSON.parse(refused.result.content[0].text),{error:'capacity_unavailable'});
 assert(!logs.join('').includes('PRIVATE_DATABASE_ERROR'));
+// The fixed-clock signature corpus predates the measurement epoch accepted by
+// placement. Replay it against tools/list; capacity itself is exercised above.
+{
+  const fixture = JSON.parse(readFileSync('fixtures/migration/mcp-service-tokens.json', 'utf8'));
+  const cases: { name: string; accepted: boolean; kind: string; token: string }[] = fixture.cases;
+  const service = 'allowed-svc.access';
+  const env = { ...on, OWNER: 'fixture@example.test', SERVICE_TOKENS: service, CAPACITY_CLIENTS: service };
+  const fixtureKeys: typeof fetch = async url => {
+    assert.equal(url, issuer + '/cdn-cgi/access/certs');
+    return Response.json({ keys: [fixture.jwk] });
+  };
+  const clock = mock.method(Date, 'now', () => 100_000_000);
+  try {
+    fresh();
+    for (const c of cases) {
+      const r = await handle(rpc(c.token, list), env, fixtureKeys, log, fakeRead);
+      assert.equal(r.status, c.accepted ? 200 : 401, c.name);
+      const audit = JSON.parse(logs.at(-1)!);
+      if (c.accepted) {
+        assert((await json(r)).result.tools.some((t: { name: string }) => t.name === 'get_machine_capacity'), c.name);
+        assert.equal(audit.client_kind, c.kind === 'service' ? 'access_service' : 'access_user', c.name);
+      } else {
+        assert.equal(audit.client_kind, 'unauthenticated', c.name);
+      }
+      console.log('Access assertion %s: HTTP %d', c.name, r.status);
+    }
+  } finally { clock.mock.restore(); }
+}
 await import('./capacity.test.ts');
 console.log('infra-mcp-dev adapter: %d audit lines, all assertions passed', logs.length);

@@ -326,20 +326,23 @@ pub fn verify_with<'a>(
                         .is_some_and(|s| s.len() <= 1024 && s.split(' ').any(|s| s == "infra:read"))
             }
             Mode::Access => {
-                let audience_ok = claim["aud"]
-                    .as_array()
-                    .is_some_and(|a| a.len() == 1 && a[0] == c.audience)
-                    && claim["type"] == "app";
+                let audience_ok = match &claim["aud"] {
+                    Value::String(aud) => service && aud == c.audience,
+                    Value::Array(aud) => aud.len() == 1 && aud[0] == c.audience,
+                    _ => false,
+                };
+                if !audience_ok || claim["type"] != "app" {
+                    return Err(Deny::Identity);
+                }
                 if service {
                     // Service-token assertion: no user identity, exact allowlisted Client ID.
-                    audience_ok
-                        && claim.get("email").is_none()
+                    claim.get("email").is_none()
                         && claim["sub"].as_str().is_some_and(|s| s.len() <= 2048)
                         && claim["common_name"].as_str().is_some_and(|cn| {
                             client_identifier(cn) && c.service_tokens.contains(&cn)
                         })
                 } else {
-                    audience_ok && claim["email"] == c.owner && safe_value(&claim["sub"])
+                    claim["email"] == c.owner && safe_value(&claim["sub"])
                 }
             }
         };
@@ -349,10 +352,9 @@ pub fn verify_with<'a>(
     let (Some(iat), Some(exp)) = (ts(&claim["iat"]), ts(&claim["exp"])) else {
         return Err(Deny::Time);
     };
-    let nbf_ok = match (c.mode, claim.get("nbf")) {
-        (Mode::OAuth, None) => true,
-        (_, Some(v)) => ts(v).is_some_and(|n| n <= now),
-        _ => false,
+    let nbf_ok = match claim.get("nbf") {
+        None => c.mode == Mode::OAuth || service,
+        Some(v) => ts(v).is_some_and(|n| n <= now),
     };
     if iat > now || exp <= now || exp <= iat || exp - iat > 900 || !nbf_ok {
         return Err(Deny::Time);
@@ -533,7 +535,7 @@ mod tests {
             service_tokens: &allow,
         };
         let cases = f["cases"].as_array().unwrap();
-        assert!(cases.len() >= 13);
+        assert!(cases.len() >= 26);
         for c in cases {
             let r = verify(c["token"].as_str(), &cfg, 100000);
             assert_eq!(r.is_ok(), c["accepted"] == true, "{}", c["name"]);
@@ -550,16 +552,22 @@ mod tests {
                 assert_eq!(id.read_identity().subject, "fixture@example.test");
             }
         }
-        // Empty allowlist denies the otherwise valid service assertion.
+        // Neither the original nor the provider-shaped assertion grants access on its own.
         let svc = cases.iter().find(|c| c["name"] == "service_ok").unwrap();
         let closed = Config {
             service_tokens: &[],
             ..cfg
         };
-        assert!(matches!(
-            verify(svc["token"].as_str(), &closed, 100000),
-            Err(Deny::Identity)
-        ));
+        let shaped = cases
+            .iter()
+            .find(|c| c["name"] == "service_access_shape")
+            .unwrap();
+        for case in [svc, shaped] {
+            assert!(matches!(
+                verify(case["token"].as_str(), &closed, 100000),
+                Err(Deny::Identity)
+            ));
+        }
         // Service tokens are an Access-only path; OAuth config with an allowlist is invalid.
         let oauth = Config {
             mode: Mode::OAuth,
