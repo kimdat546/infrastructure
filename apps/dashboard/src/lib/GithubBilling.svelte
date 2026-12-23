@@ -24,6 +24,9 @@
       <div><dt>{m.label}</dt><dd class:unknown={!report}>{report ? displayNumber(report[m.key]) : 'Unknown'}</dd></div>
     {/each}
   </dl>
+  {#if report && !report.amounts_reconcile}
+    <p role="note">GitHub’s reported amounts do not reconcile. They may have been updated at different times.</p>
+  {/if}
   <p class="muted">Currency unknown. These are provider usage amounts, not an invoice,
     remaining quota, or a project cost. Zero net does not mean zero usage.</p>
   {#if report}

@@ -1,6 +1,6 @@
 // One read only for the authenticated FinOps negotiation. The transport never
 // parses provider JSON: decimal lexemes reach the existing Rust verifier intact.
-import {GITHUB_OWNER,type CacheLike,type LiveEnv} from './live';
+import {FRESH_SECONDS,GITHUB_OWNER,type CacheLike,type LiveEnv} from './live';
 import {hourlyEvidence} from './hourly-evidence';
 import {billingView,isBillingReason,type BillingReason,type MonthlySummary} from '../dashboard/src/lib/github-billing';
 
@@ -9,7 +9,9 @@ type Project=(body:Uint8Array,account:string,token:string,at:string)=>unknown;
 type Result={reason:BillingReason}|{summary:MonthlySummary};
 type Fetcher=(url:string,init:RequestInit)=>Promise<Response>;
 const fail=(reason:BillingReason):Result=>({reason});
-export const monthlyKey=(period:string)=>'https://infra.hypercoding.dev/__infra-cache/github-usage/v1/'+period;
+const ttl=(v:Result)=>'reason' in v && ['invalid_summary','timeout','provider_unavailable'].includes(v.reason)
+  ?300:FRESH_SECONDS;
+export const monthlyKey=(period:string)=>'https://infra.hypercoding.dev/__infra-cache/github-usage/v2/'+period;
 
 export function wasmProject(module:WebAssembly.Module):Project {
   return (body,account,token,at)=>{
@@ -78,7 +80,7 @@ export async function monthlyRead(env:LiveEnv,cache:CacheLike,project:Project,
     finally{clearTimeout(headersDeadline);clearTimeout(deadline);}
   }
   try{
-    const result=await hourlyEvidence(cache,monthlyKey(period),Math.floor(start/1000),decode,load,projectionLimit);
+    const result=await hourlyEvidence(cache,monthlyKey(period),Math.floor(start/1000),decode,load,projectionLimit,ttl);
     return new Date(clock()).toISOString().slice(0,7)===period?result:fail('month_changed');
   }catch{return fail('provider_unavailable');}
 }

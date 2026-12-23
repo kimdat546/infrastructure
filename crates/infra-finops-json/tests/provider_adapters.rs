@@ -352,7 +352,8 @@ fn exact_fixture_cli_prints_only_monthly_evidence_without_credentials() {
         v,
         infra_finops_json::dashboard::github_monthly_fixture().unwrap()
     );
-    assert_eq!(v.as_object().unwrap().len(), 11);
+    assert_eq!(v.as_object().unwrap().len(), 12);
+    assert_eq!(v["amounts_reconcile"], true);
     assert!(!v.to_string().contains("fixture-token"));
 }
 
@@ -489,4 +490,71 @@ fn dashboard_monthly_uses_the_verified_summary_and_withholds_invalid_month() {
     assert!(view(b"{}", time).is_none());
     data["usageItems"] = serde_json::json!([]);
     assert!(view(&serde_json::to_vec(&data).unwrap(), time).is_none());
+}
+
+#[test]
+fn dashboard_displays_source_amounts_without_loosening_full_report_or_read_once() {
+    use serde_json::{Value, json};
+    let row = json!({
+        "product":"Actions","sku":"actions_linux","unitType":"minutes",
+        "grossQuantity":1317,"discountQuantity":1329,
+        "grossAmount":7.902,"discountAmount":7.974,"netAmount":0
+    });
+    let src = json!({
+        "user":"fixture-user","timePeriod":{"year":2024,"month":4},"usageItems":[row]
+    });
+    let body = src.to_string();
+    let read = |bytes: &[u8]| {
+        infra_finops_json::wire::dashboard_monthly(
+            bytes,
+            "fixture-user",
+            "fixture-token",
+            "2024-04-30T15:00:00.000Z",
+        )
+    };
+    let summary = read(body.as_bytes()).unwrap();
+    for (field, expected) in [
+        ("gross_amount", 7.902),
+        ("discount_amount", 7.974),
+        ("net_amount", 0.0),
+    ] {
+        assert_eq!(summary[field].as_f64(), Some(expected));
+        assert_eq!(summary["groups"][0][field].as_f64(), Some(expected));
+    }
+    assert_eq!(summary["groups"][0]["quantity"].as_f64(), Some(1317.0));
+    assert_eq!(summary["amounts_reconcile"], false);
+    let matched = read(MONTHLY_FIXTURE.as_bytes()).unwrap();
+    assert_eq!(matched["amounts_reconcile"], true);
+    // Feed the same monetary values to both the detail and summary endpoints.
+    let detail = json!({"usageItems":[{
+        "date":"2024-04-01","product":"Actions","sku":"actions_linux","unitType":"minutes",
+        "quantity":1317,"grossAmount":7.902,"discountAmount":7.974,"netAmount":0
+    }]});
+    let report = monthly_collect(reply(200, &detail.to_string()), reply(200, &body));
+    assert_eq!(report["status"], "partial");
+    assert!(report["reported_metered_totals"].is_null());
+    assert!(report["verified_monthly_summary"].is_null());
+    assert!(report["spending_budget_usd"].is_null());
+    assert_eq!(summary_check_with(reply(200, &body))["status"], "malformed");
+
+    for (path, bad) in [
+        ("/usageItems/0/netAmount", json!(-1)),
+        ("/usageItems/0/grossAmount", Value::Null),
+        ("/usageItems/0/grossQuantity", json!("1317")),
+        ("/timePeriod/month", json!(5)),
+        ("/user", json!("fixture-other")),
+    ] {
+        let mut wrong = src.clone();
+        *wrong.pointer_mut(path).unwrap() = bad;
+        let bytes = serde_json::to_vec(&wrong).unwrap();
+        assert!(read(&bytes).is_none(), "{path}");
+    }
+    for invalid in [
+        body.replace("\"netAmount\":0,", ""),
+        body.replace("\"netAmount\":0", "\"netAmount\":1e999"),
+        body.replace("\"netAmount\":0", "\"netAmount\":2,\"netAmount\":0"),
+        format!("{body}{}", " ".repeat(1024 * 1024)),
+    ] {
+        assert!(read(invalid.as_bytes()).is_none());
+    }
 }

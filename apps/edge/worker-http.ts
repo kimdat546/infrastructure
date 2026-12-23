@@ -178,6 +178,7 @@ function allowlistedSummary(s:MonthlySummary):MonthlySummary {
   return {
     schema_version:s.schema_version,source:s.source,scope:s.scope,
     account:s.account,period:s.period,collected_at:s.collected_at,currency:null,
+    amounts_reconcile:s.amounts_reconcile,
     gross_amount:s.gross_amount,discount_amount:s.discount_amount,net_amount:s.net_amount,
     groups:s.groups.map(g=>({
       product:g.product,sku:g.sku,unit_type:g.unit_type,quantity:g.quantity,

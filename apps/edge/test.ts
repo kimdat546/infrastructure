@@ -28,7 +28,8 @@ let response='oversize';
 const CF_TOKEN='cf-fixture-'+'s'.repeat(30),GH_TOKEN='gh-fixture-'+'t'.repeat(30);
 const account='0123456789abcdef0123456789abcdef';
 let providers:'fail'|'ok'='fail';
-let billingMode:'denied'|'ok'='denied';
+let billingMode:'denied'|'ok'|'unreconciled'='denied';
+let badMonthly:((text:string)=>Response)|undefined;
 let storageReady=false;
 const providerCalls:{url:string;auth:string|null}[]=[];
 function provider(req:Request,body:any):Response {
@@ -38,8 +39,11 @@ function provider(req:Request,body:any):Response {
     assert.equal(req.headers.get('authorization'),'Bearer '+GH_TOKEN);
     if(billingMode==='denied')return Response.json({message:'private-marker'},{status:403});
     const year=Number(u.searchParams.get('year')),month=Number(u.searchParams.get('month'));
-    return Response.json({user:GITHUB_OWNER,timePeriod:{year,month},usageItems:[{product:'Actions',sku:'example-ci',
-      unitType:'minutes',grossQuantity:12,grossAmount:0.96,discountAmount:0.96,netAmount:0,repositoryName:'private-marker'}]});
+    const amounts=billingMode==='ok'?{sku:'example-ci',grossQuantity:12,grossAmount:.96,discountAmount:.96}:
+      {sku:'actions_linux',grossQuantity:1317,discountQuantity:1329,grossAmount:7.902,discountAmount:7.974};
+    const text=JSON.stringify({user:GITHUB_OWNER,timePeriod:{year,month},usageItems:[{product:'Actions',
+      unitType:'minutes',...amounts,netAmount:0,repositoryName:'private-marker'}]});
+    return badMonthly?badMonthly(text):new Response(text);
   }
   const isStorage=body?.query?.includes('query Storage');
   if(providers==='fail'&&!(storageReady&&(isStorage||u.pathname==='/client/v4/accounts')))
@@ -228,13 +232,35 @@ try {
   assert.equal(monthlyCalls(),1);await ask();assert.equal(monthlyCalls(),1);
   billingMode='ok';
   const period=new Date(now*1000).toISOString().slice(0,7);
-  await cache.delete('https://infra.hypercoding.dev/__infra-cache/github-usage/v1/'+period);
+  await cache.delete('https://infra.hypercoding.dev/__infra-cache/github-usage/v2/'+period);
   const seen=await (await ask()).json(), usage=seen.github_billing_view.verified_monthly_summary;
   assert.deepEqual(seen.inventory,compare);
   assert.deepEqual([usage.period,usage.gross_amount,usage.discount_amount,usage.net_amount,usage.currency],
     [period,.96,.96,0,null]);
   assert(!JSON.stringify(seen).includes('private-marker'));
   assert.equal(monthlyCalls(),2);
+  assert.equal(usage.amounts_reconcile,true);
+  billingMode='unreconciled';
+  const evict=()=>cache.delete('https://infra.hypercoding.dev/__infra-cache/github-usage/v2/'+period);
+  for(const corrupt of [
+    (s:string)=>new Response(s.replace('"grossAmount":7.902','"grossAmount":-7.902')),
+    (s:string)=>new Response(s.replace('"netAmount":0','"netAmount":1e999')),
+    (s:string)=>new Response(s.replace('"netAmount":0,','')),
+    (s:string)=>new Response(s.replace('"netAmount":0','"netAmount":2,"netAmount":0')),
+    (s:string)=>new Response(s.replace('"user":"'+GITHUB_OWNER+'"','"user":"fixture-other"')),
+    (s:string)=>new Response(s.replace(/"month":\d+/,'"month":0')),
+    (s:string)=>new Response(s,{headers:{link:'<https://example.invalid/p2>; rel="next"'}}),
+    ()=>new Response(' '.repeat(1_048_577))
+  ]){
+    await evict();badMonthly=corrupt;
+    assert.deepEqual(await (await ask()).json(),{inventory:compare,github_billing_view:{reason:'invalid_summary'}});
+  }
+  badMonthly=undefined;await evict();
+  const reported=(await (await ask()).json()).github_billing_view.verified_monthly_summary;
+  assert.deepEqual([reported.gross_amount,reported.discount_amount,reported.net_amount,reported.amounts_reconcile],
+    [7.902,7.974,0,false]);
+  assert.deepEqual(reported.groups,[{product:'Actions',sku:'actions_linux',unit_type:'minutes',quantity:1317,
+    gross_amount:7.902,discount_amount:7.974,net_amount:0}]);
   assert.equal(compare.policy.new_jobs_allowed,false);
   assert.deepEqual(compare.reference,{basis:'owner_reported_workers_free',daily_requests:100000,
     reset_unix:midnight+86400,threshold_pct:null,verified_remaining:null,window_closed:true});
@@ -368,7 +394,8 @@ try {
         await expect(billing.getByRole('row',{name:/Billing usage API Access denied/})).toBeVisible();
         await expect(billing.getByRole('row',{name:/Cloudflare credits API Access denied/})).toBeVisible();
         const monthly=page.getByRole('region',{name:'Monthly account usage'});
-        await expect(monthly).toContainText(/Gross usage\s*0\.96/);
+        await expect(monthly.getByRole('note')).toContainText('do not reconcile');
+        await expect(monthly).toContainText(/Gross usage\s*7\.902/);
         await expect(monthly).toContainText(/Reported net\s*0/);
         const storage=page.getByRole('region',{name:'Storage analytics'});
         await expect(storage).toContainText('721');

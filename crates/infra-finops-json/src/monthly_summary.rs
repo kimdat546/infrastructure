@@ -137,8 +137,10 @@ pub(super) fn project(
 ) -> Option<Value> {
     let account = c.username;
     let period = format!("{:04}-{:02}", c.year, c.month);
+    // This is the existing row-wise check, not arithmetic on rounded group totals.
+    // A disagreement is evidence about the source; never derive one amount from another.
+    let amounts_reconcile = endpoint["data"]["amounts_reconcile"].as_bool()?;
     if endpoint["status"] != "ok"
-        || endpoint["data"]["coverage_status"] != "reported_rows_valid"
         // A fixed single GET cannot prove completeness even if only a
         // previous/last page is linked. The v1 preview remains unchanged.
         || link.is_some_and(|value| !value.trim().is_empty())
@@ -205,6 +207,6 @@ pub(super) fn project(
         "schema_version":1,"source":"github_usage_summary","scope":"personal_account",
         "account":account,"period":period,"collected_at":c.collected_at,"groups":groups,
         "gross_amount":totals[0].json()?,"discount_amount":totals[1].json()?,"net_amount":totals[2].json()?,
-        "currency":null
+        "currency":null,"amounts_reconcile":amounts_reconcile
     }))
 }

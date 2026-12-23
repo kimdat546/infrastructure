@@ -198,7 +198,7 @@ test('FinOps keeps monthly billing owner-bound, legible on mobile, and purges it
   const now=new Date('2024-04-18T12:00:00.000Z');
   await page.clock.install({time:now});
   await page.setViewportSize({width:390,height:844});
-  const report={schema_version:1,source:'github_usage_summary',scope:'personal_account',account:'fixture-user',
+  const report={schema_version:1,source:'github_usage_summary',scope:'personal_account',amounts_reconcile:true,account:'fixture-user',
     period:'2024-04',collected_at:'2024-04-16T12:00:00.000Z',currency:null,
     gross_amount:.31,discount_amount:.31,net_amount:0,groups:[{product:'Actions',sku:'runner-example',unit_type:'minutes',
       quantity:8,gross_amount:.31,discount_amount:.31,net_amount:0}]};

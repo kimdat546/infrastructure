@@ -14,7 +14,7 @@ test('five owner pages distinguish current, missing and hourly evidence on mobil
   Object.assign(inventory,{days:Array.from({length:30},(_,i)=>[midnight-(30-i)*day,230+i*9,i%3,18]),
     reference:{basis:'owner_reported_workers_free',daily_requests:100000,reset_unix:midnight+day,threshold_pct:null,verified_remaining:null,window_closed:false}});
   const amounts={gross_amount:.48,discount_amount:.48,net_amount:0};
-  const summary={schema_version:1,source:'github_usage_summary',scope:'personal_account',account:'fixture-user',
+  const summary={schema_version:1,source:'github_usage_summary',scope:'personal_account',amounts_reconcile:true,account:'fixture-user',
     period:'2026-04',collected_at:'2026-04-18T12:00:00.000Z',currency:null,...amounts,
     groups:[{product:'Actions',sku:'linux-example',unit_type:'minutes',quantity:60,...amounts}]};
   const month={expected_account:'fixture-user',expected_period:'2026-04',expires_at_unix:now+900,verified_monthly_summary:summary};
