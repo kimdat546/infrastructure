@@ -419,7 +419,11 @@ projects provider-reported gross, discounts and net. Quantities and currency
 are distinct: the summary does not report a currency field, so the UI
 shows no currency symbol. Usage is neither an invoice nor available credit.
 
-Only validated summaries or fixed failures are cached for up to one hour in a
+The source candidate flags row-level arithmetic disagreement without changing
+the provider’s gross, discount or net. This display does not relax the full
+collector’s coverage or spending checks. The v2 cache key excludes older DTOs.
+Validated summaries and permission denials are cached for up to one hour;
+`invalid_summary`, `timeout` and `provider_unavailable` for up to five minutes in a
 Worker-internal, UTC-month-specific cache entry. No raw body, credentials or
 per-repository detail is logged or cached. Private HTTP responses remain
 `no-store`; leases end by owner expiry, 15 minutes or next UTC month, whichever

@@ -140,7 +140,13 @@ fn github_endpoint(reply: WireReply<'_>, c: &GitHubContext<'_>, summary: bool) -
 
 fn github_monthly(c: &GitHubContext<'_>, summary: WireReply<'_>) -> (Value, Option<Value>) {
     let endpoint = github_endpoint(summary, c, true);
-    let view = crate::monthly_summary::project(c, &endpoint, summary.response.body, summary.link);
+    // Full reports and read-once checks still require strict coverage, including
+    // arithmetic agreement on every row. Only the owner dashboard is advisory.
+    let view = if endpoint["data"]["coverage_status"] == "reported_rows_valid" {
+        crate::monthly_summary::project(c, &endpoint, summary.response.body, summary.link)
+    } else {
+        None
+    };
     (endpoint, view)
 }
 
@@ -168,7 +174,8 @@ pub fn dashboard_monthly(body: &[u8], account: &str, token: &str, at: &str) -> O
         accepted_plan_read: false,
         retry_after_present: false,
     };
-    github_monthly(&c, reply).1
+    let endpoint = github_endpoint(reply, &c, true);
+    crate::monthly_summary::project(&c, &endpoint, body, reply.link)
 }
 
 pub(crate) fn github_summary_check(c: &GitHubContext<'_>, reply: WireReply<'_>) -> Value {
