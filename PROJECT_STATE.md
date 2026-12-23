@@ -1,5 +1,8 @@
 # Infrastructure — current state
 
+**Dashboard · 2026-12-23 ICT (owner report):** production v14 serves all traffic; v13 is the rollback target.
+See [Dashboard and Billing](#dashboard-and-billing) for the signed-in figures and the two outstanding comparisons.
+
 **INFRA-35:** The offline VPS guard now compares bounded clock brackets instead of exact nanosecond deltas. Completion must agree with each prior capture before it can be saved. Monotonic lower bounds alone can prove spacing; deployment assumptions remain unverified.
 
 **INFRA-34:** Native fixture-only VPS spacing guard. No durable sender journal is provisioned by the VPS unit; no runtime integration, rollout or recovery approval.
@@ -28,6 +31,8 @@
 
 **INFRA-21 baseline:** #38 at `1f8d2a31` is the source reviewed for the shared-platform plan. The [capability table](runbooks/SHARED_PLATFORM.md) distinguishes observed components from proposed project interfaces. This source review made no live verification.
 
+### Milestone snapshot before the December 23 dashboard release
+
 **2026-12-20 ICT** · [Roadmap](ROADMAP.md) · [Next checks](SESSION_HANDOFF.md) · [Changelog](CHANGELOG.md) · [Detailed evidence at 9c3ee35](https://github.com/kimdat546/infrastructure/blob/9c3ee354f9e337d765e99bca5405ae0663fc6d50/PROJECT_STATE.md)
 
 GitHub and Git confirm #33 through #37 on `main` at `ae45116d45c4` and Dashboard PRs #28, #30 and #32 on `main` at `4fcf1bd88d26`. #15 remains open. Live observations below come from the linked deployment records and report. They describe individual checks, not acceptance of the entire milestone.
@@ -51,7 +56,13 @@ GitHub and Git confirm #33 through #37 on `main` at `ae45116d45c4` and Dashboard
 
 ## Dashboard and Billing
 
-[Dashboard production](runbooks/PRIVATE_DASHBOARD.md#current-deployment) runs `7d789e10` at 100% from `4fcf1bd88d26`. On 2026-12-20 ICT an existing Ardia session verified the Activity reading and audit log after internal navigation, Refresh and direct page load. The reading matched the snapshot time with no secondary Activity request. Overview v6, Refresh, Machines, machine history and FinOps passed.
+**2026-12-23 ICT, owner-reported.** [Production v14](runbooks/PRIVATE_DASHBOARD.md#current-deployment)
+(`078f3acb-c2b3-4906-b1b2-bb3509634322`, [#61](https://github.com/kimdat546/infrastructure/pull/61), `43f6aff`) serves 100%.
+The signed-in dashboard showed USD 7.89 gross and USD 0 net for GitHub December usage, 1,240,495 D1 rows read
+for December 16–22 (matching direct Cloudflare GraphQL), and 3/3 fresh machines. The dashboard's five
+Cloudflare subscriptions versus six on the Billing page remain unexplained. Workers requests were not separately reconciled.
+
+[Version 13](runbooks/PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) ran `7d789e10` at 100% from `4fcf1bd88d26`. On 2026-12-20 ICT an existing Ardia session verified the Activity reading and audit log after internal navigation, Refresh and direct page load. The reading matched the snapshot time with no secondary Activity request. Overview v6, Refresh, Machines, machine history and FinOps passed.
 
 **Activity investigation, 2026-12-20 ICT.** In a local test without a service worker, Ardia blocked `/api/v1/activity` before it reached the server (`ERR_BLOCKED_BY_CLIENT`). This reproduced with the UI rebuilt from `9c1f762` and the deployed `aed36c89e571` assets. Chromium reached the same endpoint. Simulating the block with the shipped service worker reproduced the production symptoms. The exact blocking rule remains unknown. The released UI reads these metrics from the validated v4–v6 Dashboard snapshot. The fix passed local and production checks.
 
@@ -59,7 +70,7 @@ On 2026-12-19 the owner reported an initial Overview error followed by successfu
 
 On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 month** from the Dashboard application, One-time PIN only and Accept all providers off. At 00:38 ICT a [read-only application check](runbooks/PRIVATE_DASHBOARD.md#dashboard-read-session) confirmed `session_duration` = `730h` (2,628,000 seconds). An existing owner session passed a protected read. A fresh 730-hour sign-in remains untested and the owner binding was not compared directly. No Zero Trust changes.
 
-[GitHub Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied`. Cause and monthly cost remain unknown. The daily trial ended, `HISTORY` is unbound and the old database was retained. Agent inbox was dropped.
+[GitHub Billing run 50371587506](https://github.com/kimdat546/infrastructure/actions/runs/50371587506) returned `denied`. The cause remains unknown. That separate Actions run did not establish monthly cost; the December 23 dashboard read above is a different source. The daily trial ended, `HISTORY` is unbound and the old database was retained. Agent inbox was dropped.
 
 ## Machine telemetry and VPS enrollment
 
@@ -76,6 +87,9 @@ On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 mont
 [Migration 0002 and receiver](runbooks/MACHINE_TELEMETRY.md#current-deployment) (#19, #21) went live on D1 `infra-machines` and `infra-telemetry`. Receiver version `89ab9b54` includes device bindings. The Mac LaunchAgent and [ThinkPad systemd timer](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) send schema 2 every five minutes. D1 holds latest readings in `machine_status` and history in `machine_metrics`. Neither VPS has an agent. The [placement report](reports/m6/2026-12-19-placement.md) records insufficient RAM on `azdigi` and an SSH timeout on `dst`.
 
 ## Releases
+
+For the December 23 v14 production plan, apply, verify, staging version and v13 rollback target, see the
+[release checkpoint](runbooks/RELEASE.md). The earlier releases below remain historical.
 
 [PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the staging cycle. On 2026-12-20 ICT the production plan on `33238be` was superseded without applying it. After [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed on `aed36c89e571`, a fresh plan verified `6266af44` as the rollback target. M5 released and verified `68b9b121` from the Mac with Wrangler OAuth. After [CI for #32 on main](https://github.com/kimdat546/infrastructure/actions/runs/50523379894) passed, a fresh M5 plan verified that version as the rollback target for the Activity release. Apply and verify passed for `7d789e10`. No rollback occurred.
 
