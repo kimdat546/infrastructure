@@ -74,8 +74,14 @@ a price of $0, a quota, a recommendation or permission to run.
   rows and exactly 3 aggregate result rows. Those are **returned**, not billed
   rows. At the nominal cadence the window contains 864 historical samples
   (3 × 288); SQLite may read more rows/index entries for the scan, join and
-  future checks. Exact D1 rows read varies with data and plan and has not been
-  measured. Inspect D1's `meta.rows_read` in a separately approved trial.
+  future checks. Owner's local Miniflare D1 fixture measured **7,796 rows
+  read/call**: 6 for latest + 7,790 for the window, unchanged across 1–90
+  days retained. One uncached poll every 5 minutes would read about 2.25M
+  rows/day (288 × 7,796), about 45% of a 5M-row daily Free allowance before
+  other clients. Not a production measurement or a cost guarantee. Before
+  enabling, budget aggregate polling across all clients and keep
+  `RATE_LIMIT_OVERRIDES` low per capacity client. A per-minute limit alone is
+  not a daily budget. Check actual `meta.rows_read` only in an approved trial.
 - **[chờ chủ]** Consider a 30 s per-isolate cache of the sanitized projection
   *after* admission, keyed by data source/scope, retaining its original cutoff
   (never label a cached sample newly fresh). Not implemented. No free-tier
@@ -89,6 +95,9 @@ a price of $0, a quota, a recommendation or permission to run.
   No Access, bindings, clients, deployment or cache changed here.
 
 Offline: `cargo test --locked -p infra-finops-json placement::capacity`;
-`node --test apps/mcp/capacity.test.ts` (SQLite in memory, no D1); build the
-release Wasm as above, then `node apps/mcp/test.ts` for the complete signed
-request, tool list, deny-before-read and projection tests.
+build the release Wasm as above, then set `INFRA_EDGE_QA_RUNNER` to the
+absolute path of the prepared locked QA runner and run `node apps/mcp/test.ts`
+(all signed-request and capacity tests) or `node --test apps/mcp/capacity.test.ts`
+(SQLite + local Miniflare D1). The bound cutoff is explicitly an integer:
+D1 binds JS numbers as REAL, which otherwise turns 5-minute slot IDs into
+fractions. The latest SELECT has no cutoff parameter. No remote D1 required.

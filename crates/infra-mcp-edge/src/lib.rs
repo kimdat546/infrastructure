@@ -143,7 +143,10 @@ pub fn run(input: &[u8], limiter: &mut FixedWindow) -> Value {
     if resp.read_capacity {
         // Only trusted Rust constructs this private continuation. Bind the same
         // evaluation clock for both reads; the SQL is never caller-supplied.
-        let sql = infra_finops_json::placement::QUERY.replace("unixepoch('now')", "?1");
+        // D1 binds JavaScript numbers as REAL. Preserve integer slot division
+        // at the cutoff source, not by rounding fractional slot IDs later.
+        let cutoff = "CAST(?1 AS INTEGER)";
+        let sql = infra_finops_json::placement::QUERY.replace("unixepoch('now')", cutoff);
         out["capacity_window_sql"] = json!(sql);
     }
     out

@@ -130,7 +130,7 @@ const capacity = { ...status, params: { name: 'get_machine_capacity', arguments:
 const on = { ...baseEnv, CAPACITY_READ_ENABLED: 'true', CAPACITY_CLIENTS: svc };
 const aggregate = JSON.parse(readFileSync('fixtures/placement/minevo-audit.json','utf8')).metrics.rows;
 const historical = readFileSync('crates/infra-finops-json/src/placement_window.sql','utf8')
-  .replace("unixepoch('now')", '?1');
+  .replace("unixepoch('now')", 'CAST(?1 AS INTEGER)');
 let reads = 0;
 const fakeRead = async (_db: McpEnv['MACHINES'], sql: string, at: number) => {
   reads++; assert.equal(sql,historical);
