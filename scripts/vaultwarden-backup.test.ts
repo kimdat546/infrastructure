@@ -78,7 +78,7 @@ function setup(){
     VW_LABEL:'fixture.role=vault',VW_VOLUME:'fixture-volume',VW_STATE_DIR:join(dir,'state'),VW_BUCKET:'fixture-bucket',
     VW_CERT:cert,RCLONE_CONFIG:join(dir,'rclone.conf'),LC_ALL:'C'};
   const backup=(mode='',args:string[]=[])=>run('backup.sh',args,{...env,QA_VW_MODE:mode});
-  const drill=(object:string,sha:string,good=true,prepare=false)=>run('restore-drill.sh',[object,sha,...(prepare?['--prepare']:[])],{...env,VW_RESTORE_PARENT:join(dir,'restore'),VW_CERT:good?cert:wrongCert,VW_KEY:good?key:wrongKey});
+  const drill=(object:string,sha:string,good=true,prepare=false,openssl='openssl')=>run('restore-drill.sh',[object,sha,...(prepare?['--prepare']:[])],{...env,VW_OPENSSL:openssl,VW_RESTORE_PARENT:join(dir,'restore'),VW_CERT:good?cert:wrongCert,VW_KEY:good?key:wrongKey});
   const before=readdirSync(join(dir,'data')).sort();
   const cleanup=()=>{
     assert.deepEqual(readdirSync(join(dir,'data')).sort(),before,'Container staging or source collateral');
@@ -201,16 +201,41 @@ test('monthly upload with a lost acknowledgment resumes by verifying the existin
   assert.equal(digest(readFileSync(join(q.dir,'remote',object))),original);q.cleanup();
 }));
 
-test('a failed scheduled run consumes that slot but the next 72-hour slot can proceed',async()=>fixture(async q=>{
-  const start=Date.UTC(2026,0,31,3)/1000;
-  const clock=(t:number)=>writeFileSync(join(q.dir,'clock'),String(t));
-  clock(start);
-  const failed=await q.backup('snapshot-fail',['--scheduled']);assert.notEqual(failed.code,0);
-  const prev=q.ops();assert.match(readFileSync(join(q.dir,'state/status'),'utf8'),/^last_success_unix=0\nresult=failed\n$/);
-  clock(start+86400);const skip=await q.backup('',['--scheduled']);assert.equal(skip.code,0);
-  const cleanupOnly=q.ops().slice(prev.length);assert(cleanupOnly.every(op=>['ps','inspect','recover'].includes(op)));
-  clock(start+259200);const next=await q.backup('',['--scheduled']);assert.equal(next.code,0,next.stdout);
-  assert.equal(q.ops().filter(line=>line==='snapshot').length,2);q.cleanup();
+test('scheduled backup retries next daily tick until verified; only success consumes the UTC slot',async()=>fixture(async q=>{
+  const anchor=10800,span=259200,start=anchor+Math.floor((Date.UTC(2026,0,31,3)/1000-anchor)/span)*span;
+  const clock=(day:number)=>writeFileSync(join(q.dir,'clock'),String(start+day*86400));
+  clock(0);const failed=await q.backup('snapshot-fail',['--scheduled']);assert.notEqual(failed.code,0);
+  const status=()=>readFileSync(join(q.dir,'state/status'),'utf8');
+  assert.match(status(),/^last_success_unix=0\nresult=failed\n/);
+  clock(1);const retry=await q.backup('',['--scheduled']);assert.equal(retry.code,0,retry.stdout);
+  const success=status();assert.match(success,new RegExp('^last_success_unix='+(start+86400)+'\nresult=ok\n'));
+  const ops=q.ops();
+  clock(2);const skip=await q.backup('',['--scheduled']);assert.equal(skip.code,0);
+  assert.equal(status(),success);assert.deepEqual(q.ops(),ops,'No container access on day three');
+  clock(3);const next=await q.backup('',['--scheduled']);assert.equal(next.code,0,next.stdout);
+  assert.equal(q.ops().filter(line=>line==='snapshot').length,3);q.cleanup();
+}));
+
+test('version banner is informational; successful backup must produce one new SQLite snapshot',async()=>fixture(async q=>{
+  for(const [mode,version] of [['version-alternate','1.38.2'],['version-untrusted','unknown']]){
+    assert.equal((await q.backup(mode)).code,0);
+    assert(readFileSync(join(q.dir,'state/status'),'utf8').endsWith('vaultwarden_version='+version+'\n'));q.cleanup();
+  }
+  const uploads=q.ops().filter(op=>op.startsWith('upload '));
+  for(const mode of ['snapshot-no-output','snapshot-bad-header','snapshot-extra-file']){
+    assert.notEqual((await q.backup(mode)).code,0);q.cleanup();
+    assert.deepEqual(q.ops().filter(op=>op.startsWith('upload ')),uploads);
+  }
+}));
+
+test('LibreSSL or missing OpenSSL 3 fails clearly before any R2 access or key use',async()=>fixture(async q=>{
+  const libressl=join(q.dir,'bin','libressl');
+  writeFileSync(libressl,'#!/bin/sh\nprintf "LibreSSL 3.3.6\\n"\n',{mode:0o700});
+  for(const bin of [libressl,join(q.dir,'bin','not-installed')]){
+    const r=await q.drill('monthly/2026-01.cms','0'.repeat(64),true,false,bin);
+    assert.notEqual(r.code,0);assert.match(r.stderr,/requires OpenSSL 3; set VW_OPENSSL/);
+    assert(!q.ops().some(op=>op.startsWith('download ')));q.cleanup();
+  }
 }));
 
 test('minimal vault restores into a new dedicated directory; preparing twice cannot overwrite it',async()=>fixture(async q=>{

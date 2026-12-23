@@ -2,10 +2,17 @@
 # Isolated restore workstation only. Never supply a live data directory.
 set -euo pipefail
 umask 077
-exec 2>/dev/null
+exec 3>&2 2>/dev/null
 step=config
-fail() { printf 'restore failed: %s\n' "$step" >&2; exit 1; }
+fail() { printf 'restore failed: %s\n' "$step" >&3; exit 1; }
 [[ $# == 2 || ( $# == 3 && $3 == --prepare ) ]] || fail
+# macOS /usr/bin/openssl may be LibreSSL. Select an installed OpenSSL 3
+# explicitly, or resolve openssl on PATH. Never pass credentials on the CLI.
+ossl=${VW_OPENSSL:-openssl}
+if ! v=$("$ossl" version) || [[ $v != 'OpenSSL 3.'* ]]; then
+    printf 'restore requires OpenSSL 3; set VW_OPENSSL to its executable\n' >&3
+    exit 1
+fi
 object=$1; expected=$2
 [[ $object =~ ^recent/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.cms$ || $object =~ ^monthly/[0-9]{4}-(0[1-9]|1[012])\.cms$ ]] || fail
 [[ $expected =~ ^[a-f0-9]{64}$ ]] || fail
@@ -44,14 +51,14 @@ step=download
 rclone --config "$RCLONE_CONFIG" --retries 1 --low-level-retries 1 --s3-no-check-bucket \
     copyto "r2vault:$VW_BUCKET/$object" "$work/archive.cms" >/dev/null
 step=receipt
-sum=$(openssl dgst -sha256 -r "$work/archive.cms")
+sum=$("$ossl" dgst -sha256 -r "$work/archive.cms")
 [[ ${sum%% *} == "$expected" ]] || exit 1
 step=decrypt
 # Only consume plaintext after OpenSSL has verified the complete GCM tag and
 # exited successfully. Refuse non-AuthEnvelopedData before trying a private key.
 header=$(od -An -tx1 -N15 "$work/archive.cms" | tr -d ' \n')
 [[ $header == 3080060b2a864886f70d0109100117 ]] || exit 1
-openssl cms -decrypt -binary -inform DER -in "$work/archive.cms" -recip "$VW_CERT" \
+"$ossl" cms -decrypt -binary -inform DER -in "$work/archive.cms" -recip "$VW_CERT" \
     -inkey "$VW_KEY" -out "$work/archive.tgz"
 step=validate
 python3 -I -B - "$work" "${3-}" <<'PY'

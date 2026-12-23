@@ -29,9 +29,6 @@ fi
 for n in db.sqlite3 rsa_key.pem; do
     [ -s "$data/$n" ] && [ -f "$data/$n" ] && [ ! -L "$data/$n" ] || exit 1
 done
-version=$("$binary" --version) || exit 1
-[ "${version%%'
-'*}" = 'Vaultwarden 1.37.1' ] || exit 1
 # Exclusive mkdir; a collision is not ours and must never install a cleanup trap.
 mkdir -m 700 "$stage" || exit 1
 finish() { rc=$?; trap - EXIT; rm -rf -- "$stage" || exit 1; exit "$rc"; }
@@ -49,6 +46,14 @@ env -i PATH=/usr/bin:/bin DATA_FOLDER="$stage" CONFIG_FILE="$stage/no-config.jso
     DATABASE_URL="$stage/source.sqlite3" "$binary" backup </dev/null >/dev/null
 set -- "$stage"/db_????????_??????.sqlite3
 [ "$#" -eq 1 ] && [ -s "$1" ] && [ -f "$1" ] && [ ! -L "$1" ] || exit 1
+# Accept just one new output in our exclusive directory; nothing is selected
+# by version alone. Check the complete SQLite header, including its terminal NUL.
+for item in "$stage"/* "$stage"/.[!.]* "$stage"/..?*; do
+    [ -e "$item" ] || [ -L "$item" ] || continue
+    case "$item" in "$1"|"$stage/.owner"|"$stage/source.sqlite3") ;; *) exit 1 ;; esac
+done
+header=$(od -An -tx1 -N16 "$1" | tr -d ' \n')
+[ "$header" = 53514c69746520666f726d6174203300 ] || exit 1
 mv "$1" "$stage/db.sqlite3"
 set -- db.sqlite3
 for n in rsa_key.pem attachments sends config.json; do

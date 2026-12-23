@@ -22,44 +22,43 @@ step=lock
 exec 9>>"$state/lock"
 flock -n 9 || die
 last=0
+last_version=unknown
+version_re='^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$'
 if [[ -e $state/status ]]; then
     mapfile -t status <"$state/status"
-    [[ ${#status[@]} == 2 && ${status[0]} =~ ^last_success_unix=(0|[1-9][0-9]{0,9})$ && ${status[1]} =~ ^result=(ok|failed|running)$ ]] || die
+    [[ (${#status[@]} == 2 || ${#status[@]} == 3) && ${status[0]} =~ ^last_success_unix=(0|[1-9][0-9]{0,9})$ && ${status[1]} =~ ^result=(ok|failed|running)$ ]] || die
     last=${status[0]#*=}
+    if (( ${#status[@]} == 3 )); then
+        [[ ${status[2]} == vaultwarden_version=* ]] || die
+        last_version=${status[2]#*=}
+        [[ $last_version == unknown || $last_version =~ $version_re ]] || die
+    fi
 fi
 now=$(date -u +%s)
 [[ $now =~ ^[1-9][0-9]{8,9}$ ]] || die
 (( now >= last )) || die
 # Globally anchored 72h UTC slots; do not restart the cadence at month boundaries.
 slot=$(( (now-10800)/259200 ))
-skip=false
-if [[ -e $state/slot ]]; then
-    read -r previous <"$state/slot"
-    [[ $previous =~ ^(0|[1-9][0-9]{0,6})$ ]] || die
-    (( previous <= slot )) || die
-    if [[ ${1-} == --scheduled && $slot == "$previous" ]]; then skip=true; fi
-fi
-if $skip && [[ ! -e $state/snapshot.intent ]]; then exit 0; fi
+# The atomic success status is the ONLY slot receipt; failures and interruptions
+# leave the prior success intact. There is no separate early reservation.
+if [[ ${1-} == --scheduled && ! -e $state/snapshot.intent ]] &&
+    (( last > 0 && (last-10800)/259200 == slot )); then exit 0; fi
 work=$(mktemp -d "$state/.run-XXXXXXXXXX")
 write_status() {
-    printf 'last_success_unix=%s\nresult=%s\n' "$1" "$2" >"$work/status" &&
+    printf 'last_success_unix=%s\nresult=%s\nvaultwarden_version=%s\n' "$1" "$2" "$3" >"$work/status" &&
         mv -T "$work/status" "$state/status" && sync -f "$state"
 }
 finish() {
     rc=$?
     trap - ERR EXIT HUP TERM INT
-    if (( rc != 0 )); then write_status "$last" failed || :; printf 'backup failed: %s\n' "$step"; fi
+    if (( rc != 0 )); then write_status "$last" failed "$last_version" || :; printf 'backup failed: %s\n' "$step"; fi
     rm -rf -- "$work" || rc=1
     exit "$rc"
 }
 trap finish EXIT
 trap 'exit 1' HUP TERM INT
 trap - ERR
-if ! $skip; then
-write_status "$last" running
-printf '%s\n' "$slot" >"$work/slot"
-mv -T "$work/slot" "$state/slot"; sync -f "$state"
-fi
+write_status "$last" running "$last_version"
 step=container
 ids=$(docker ps --no-trunc --filter "label=$VW_LABEL" --filter "volume=$VW_VOLUME" --format '{{.ID}}')
 [[ $ids =~ ^[0-9a-f]{64}$ ]] || exit 1
@@ -77,7 +76,17 @@ if [[ -e $state/snapshot.intent ]]; then
     docker exec -i "$ids" /bin/sh -s -- /data /vaultwarden recover "$nonce" "$marker" <"$root/snapshot.sh" >/dev/null
     rm -- "$state/snapshot.intent"; sync -f "$state"
 fi
-if $skip; then write_status "$last" failed; exit 0; fi
+if [[ ${1-} == --scheduled ]] && (( last > 0 && (last-10800)/259200 == slot )); then
+    write_status "$last" ok "$last_version"; exit 0
+fi
+# Informational only. Never print arbitrary image output or reject a working
+# backup based on the version banner. Preserve only a bounded numeric release.
+version=unknown
+if banner=$(docker exec "$ids" /vaultwarden --version); then
+    banner=${banner%%$'\n'*}
+    candidate=${banner#Vaultwarden }
+    if [[ $banner == "Vaultwarden $candidate" && $candidate =~ $version_re ]]; then version=$candidate; fi
+fi
 nonce=$(openssl rand -hex 16); marker=$(openssl rand -hex 16)
 printf '%s %s %s\n' "$context" "$nonce" "$marker" >"$work/pending"
 mv -T "$work/pending" "$state/snapshot.intent"; sync -f "$state"
@@ -141,5 +150,5 @@ else
     mv -T "$intent" "$kept"; sync -f "$state"
 fi
 step=state
-write_status "$now" ok
+write_status "$now" ok "$version"
 printf 'backup verified\n'

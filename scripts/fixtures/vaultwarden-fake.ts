@@ -16,6 +16,8 @@ if(role==='docker'){
     if(mode==='many')console.log('2'.repeat(64));
   }else if(args[0]==='inspect'&&args.includes(id)){
     log('inspect');console.log(mode==='volume-mismatch'?'volume:other':'volume:'+volume);
+  }else if(args.join(' ')==='exec '+id+' /vaultwarden --version'){
+    console.log(mode==='version-alternate'?'Vaultwarden 1.38.2':mode==='version-untrusted'?'PRIVATE-QA-MARKER':'Vaultwarden 1.37.1');
   }else if(args[0]==='exec'&&args.includes(id)&&args.includes('/data')&&args.includes('/vaultwarden')){
     log(args.includes('recover')?'recover':'exec');writeFileSync(join(root,'native-mode'),mode);
     const idx=args.indexOf('/bin/sh');
@@ -30,7 +32,11 @@ if(role==='docker'){
     log('snapshot');
     const link=process.env.DATABASE_URL!;
     if(!link||!resolve(link).startsWith(join(root,'data')+sep))throw Error('Backup must be scoped to fixture');
+    const nativeMode=readFileSync(join(root,'native-mode'),'utf8');
     const dest=join(dirname(link),'db_20260102_030405.sqlite3');
+    if(nativeMode==='snapshot-no-output')process.exit(0);
+    if(nativeMode==='snapshot-bad-header'){writeFileSync(dest,'SQLite format 3!');process.exit(0);}
+    if(nativeMode==='snapshot-extra-file')writeFileSync(join(dirname(link),'.unexpected'),'ignored?');
     const db=new DatabaseSync(link,{readOnly:true});try{db.prepare('VACUUM INTO ?').run(dest);}finally{db.close();}
     if(readFileSync(join(root,'native-mode'),'utf8')==='snapshot-fail')fail();
     console.log("Backup to '"+dest+"' was successful");
