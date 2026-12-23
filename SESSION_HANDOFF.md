@@ -1,5 +1,10 @@
 # Infrastructure handoff
 
+**INFRA-44 · 2026-12-23 ICT (owner report).** Dashboard v14 (`078f3acb`, `43f6aff` / #61)
+serves 100%; v13 (`7d789e10`) is its rollback target. See the [release and signed-in checks](runbooks/PRIVATE_DASHBOARD.md#current-deployment).
+Two comparisons remain open: five Cloudflare subscriptions on the dashboard versus six on the Billing page
+(reason unknown), and Workers requests (not separately reconciled). No release or Access change is requested.
+
 **INFRA-35:** See [VPS clock evidence](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) for v2 bracket fixtures and Linux smoke. INFRA-35-02 checks the final capture against all three earlier captures before saving it; the nine-case matrix covers a post-callback refusal with Pending and writer retained. No runtime wiring or journal recovery; calendar switch remains HOLD.
 
 **INFRA-34:** Review the [VPS sender spacing experiment](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) with the native offline fixture command. Neither sender is wired; the #51 calendar gate stays HOLD.
@@ -32,7 +37,7 @@
 
 > **M4 · VPS enrollment complete (2026-12-19).** The owner confirmed Mac, ThinkPad and one VPS on Machines (3/3). The [VPS timer](runbooks/VPS_TRACKING.md) runs every five minutes without an updater. Earlier references to a VPS installation block are historical. Keep only one sender on this host.
 
-Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
+At this December 20 checkpoint, the dashboard was verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted offline. Dashboard option A and telemetry v2 are deployed. The repository remains public. Keep private data out of Git and preserve the USD 0 incremental spend target.
 
 ## M3 · Sequential local requests, hosted jobs paused
 
@@ -47,6 +52,6 @@ Dashboard verified on `main` at `4fcf1bd88d26` (#28, #30 and #32). M1 accepted o
 **Item 1 is historical and superseded in full.** Build 1 failed. Do not retry it or edit state. Use the [current M4 checkpoint](#thinkpad-m4) above for build 2 and the current expiry. Items 2–4 remain open.
 
 1. **M4** · Confirm [ThinkPad](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) updated from bootstrap to signed `agent-1` via journal `installed` and state `active:1`. Review the offer before 2026-12-26 for replacement or owner-approved removal. Mac and ThinkPad samples already reach D1. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out. VPS installation remains blocked.
-2. **M2 and M5** · [Dashboard production](runbooks/PRIVATE_DASHBOARD.md#current-deployment) passed M5 at 01:31:04 ICT on 2026-12-20. Version `7d789e10` serves all traffic. Ardia verified Activity and its audit log on navigation, Refresh and direct load. Overview v6, Machines, machine history and FinOps also passed. Observe a natural cold load and a newly issued session when available. Leave Access, active sessions and caches alone.
-3. **Billing** · GitHub returned `denied`. Preserve `ops/billing-read-once` unchanged. No retry pending [owner remediation](ROADMAP.md#m2-acceptance-checklist). Keep old observations private and obtain owner approval before deletion.
+2. **M2 and M5** · [Version 13](runbooks/PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) passed M5 at 01:31:04 ICT on 2026-12-20 and served all traffic at that checkpoint. Ardia verified Activity and its audit log on navigation, Refresh and direct load. Overview v6, Machines, machine history and FinOps also passed. Observe a natural cold load and a newly issued session when available. Leave Access, active sessions and caches alone.
+3. **Billing** · The separate GitHub Actions read returned `denied`; the signed-in v14 dashboard observation above does not establish that this path works. Preserve `ops/billing-read-once` unchanged. No retry pending [owner remediation](ROADMAP.md#m2-acceptance-checklist). Keep old observations private and obtain owner approval before deletion.
 4. **M6** · Repeat the [provisional report](reports/m6/2026-12-19-placement.md) after at least one day and 288 samples per node. Review [remaining work](PROJECT_STATE.md#chưa-làm) before any placement decision.

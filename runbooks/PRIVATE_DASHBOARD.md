@@ -6,6 +6,21 @@
 
 ## Current deployment
 
+**2026-12-23 ICT · owner-reported production snapshot.** Version 14
+(`078f3acb-c2b3-4906-b1b2-bb3509634322`) serves 100% of dashboard traffic.
+It was built from `43f6aff61a830fe2f585c4e33fb5bd4405841462`
+([PR #61](https://github.com/kimdat546/infrastructure/pull/61)).
+[Main CI 51277992056](https://github.com/kimdat546/infrastructure/actions/runs/51277992056)
+passed before deployment. Staging version: `36f7de94-7f5c-419a-8f09-0d3498a3325e`.
+The rollback target for this production release is [version 13](#previous-7d789e10-deployment),
+`7d789e10-2d8d-4aed-aa4e-21d7fad35b5c`, not the staging version or a Git SHA.
+
+- **Release and Access:** production plan, apply (14:57) and verify (14:58) all exited 0. The workers.dev and preview URLs were disabled. An unauthenticated request got a 302 redirect to Access. The Access configuration was re-read on December 23 and was unchanged; the check made no changes.
+- **Signed-in dashboard:** GitHub December usage showed USD 7.89 gross and USD 0 net (usage, not an invoice). D1 showed 1,240,495 rows read for December 16–22, matching the owner's direct Cloudflare GraphQL result for the same dates. Machines showed fresh data for 3/3.
+- **Still open:** the dashboard showed five Cloudflare subscriptions and the Billing page six; the reason is unknown. Workers request counts were not independently reconciled. The D1 match does not verify them.
+
+## Previous 7d789e10 deployment
+
 **2026-12-20 ICT · version 13, `7d789e10`, at 100%.** M5 released [`4fcf1bd88d26`](https://github.com/kimdat546/infrastructure/commit/4fcf1bd88d26fcbec8e7fcd999ab6ed283f475c5) from the Mac with Wrangler OAuth after [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50523379894) passed. [PR #32](https://github.com/kimdat546/infrastructure/pull/32) uses the authenticated Dashboard snapshot for the Activity reading on schemas 4–6.
 
 | Module | Bytes | SHA-256 |
@@ -66,7 +81,7 @@ The dashboard adds four read-only endpoints behind the same origin, Access and a
 | /api/v1/machines | MACHINES is bound. Validates at most three latest readings. The browser can preview local files independently. See [machine telemetry](MACHINE_TELEMETRY.md). |
 | /api/v1/machine-history | Hourly telemetry aggregates for the last seven days. Verify HTTP 200 for both machine endpoints after sign-in. |
 
-**Storage analytics (source change, not a deployment).** FinOps reads the [fixed read-only query](../apps/edge/storage.graphql) using the existing CF_READ_TOKEN and single verified account. R2 spans UTC midnight seven days ago (inclusive) to midnight today (exclusive); D1 uses the corresponding inclusive dates through yesterday. Each dataset must supply exactly one valid group per date. Join by date, not array order. A missing group is **Unknown**, not zero. Reject unexpected dates, duplicates, invalid totals, wrong account, denial and malformed responses. Only the projection or a fixed Unknown reason is cached in the existing Cache API, at most an hour and never across a new UTC day. A storage failure does not invalidate Overview. No cron, binding migration or fallback to the old snapshot.
+**Storage analytics.** The [version 14 check](#current-deployment) compared the D1 result for one specific window; it did not verify R2. FinOps reads the [fixed read-only query](../apps/edge/storage.graphql) using the existing CF_READ_TOKEN and single verified account. R2 spans UTC midnight seven days ago (inclusive) to midnight today (exclusive); D1 uses the corresponding inclusive dates through yesterday. Each dataset must supply exactly one valid group per date. Join by date, not array order. A missing group is **Unknown**, not zero. Reject unexpected dates, duplicates, invalid totals, wrong account, denial and malformed responses. Only the projection or a fixed Unknown reason is cached in the existing Cache API, at most an hour and never across a new UTC day. A storage failure does not invalidate Overview. No cron, binding migration or fallback to the old snapshot.
 
 **What Activity covers.** The [ThinkPad unit](../deploy/thinkpad/infra-pilot.service) runs `infra-updater tick`. Its [pilot](../crates/infra-native/src/bin/infra-updater/pilot.rs) sends signed lifecycle and sample-outcome events to `/v1/audit`. The [Mac LaunchAgent](../deploy/mac/dev.hypercoding.infra-agent.plist) and [VPS service](../deploy/vps/infra-vps.service) run `infra-agent push`, which sends measurements only to `/v1/samples`. The [receiver](../apps/telemetry/receiver.ts) writes audit events to `agent_audit` separately from machine samples. A ThinkPad-only audit log is therefore expected with these installers; it is not evidence that the other two machines stopped reporting. No agent reinstall or receiver change is necessary.
 
@@ -199,7 +214,7 @@ A rebuild may produce different SvelteKit version strings. Verify a deployment a
 
 **Duration verified on 2026-12-20 at 00:38 ICT.** Mono's read-only GET of the Dashboard Access application confirmed `session_duration` = `730h` for **1 month**. The exact read ceiling is **730 × 3,600 = 2,628,000 seconds**, with no rounding or extra tolerance. The [policy inherits the application duration](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/#application-session-duration).
 
-**Session verification.** Mono rechecked `session_duration` = `730h` and policy inheritance at 00:52 ICT on 2026-12-20. The [post-release checks](#current-deployment) used an existing owner session. Verify a newly issued session when one becomes available naturally. Keep the [M5 production checks](RELEASE.md#dashboard-production-checks) for future releases.
+**Session verification.** Mono rechecked `session_duration` = `730h` and policy inheritance at 00:52 ICT on 2026-12-20. The [version 13 post-release checks](#previous-7d789e10-deployment) used an existing owner session. Verify a newly issued session when one becomes available naturally. Keep the [M5 production checks](RELEASE.md#dashboard-production-checks) for future releases.
 
 **Before release**, recheck the [Access configuration](#access-configuration-checklist) with existing permissions. Record only the duration, date and conclusion. Never collect assertions, cookies, credentials, identity details or full configuration exports. If the duration is unknown, keep the release on hold. If it differs, stop and update the limit and boundary tests through review.
 
@@ -389,7 +404,7 @@ If acceptance fails, keep the owner-only gate and revert the dedicated Worker to
 References include [Access token validation](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/), [application claims](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/) and [Worker modules](https://developers.cloudflare.com/workers/wrangler/bundling/).
 
 
-### GitHub monthly usage in the owner FinOps view (source candidate; no live test)
+### GitHub monthly usage in the owner FinOps view
 
 A plain inventory v6 read never fetches personal usage. Previously the release
 had no monthly reader at all; the signed synthetic bridge was test-only. With
@@ -411,5 +426,5 @@ per-repository detail is logged or cached. Private HTTP responses remain
 is earliest. A denied response is not retried; missing/invalid rows, new-month
 gaps, timeouts and upstream failures show **Unknown** with a fixed reason
 instead of zero or the previous month. Other inventory reads are unchanged.
-After an independently approved release, the owner can check the FinOps view;
-no live billing call or permission change is part of this patch.
+See the [owner-reported December usage on version 14](#current-deployment).
+That dashboard read does not validate the separate Actions billing collector.
