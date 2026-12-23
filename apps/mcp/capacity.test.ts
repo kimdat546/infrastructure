@@ -96,7 +96,7 @@ test('locked Miniflare D1: integer slots survive the numeric JS binding', async 
   const { Miniflare } = loadMiniflare();
   useModule(new WebAssembly.Module(readFileSync('target/wasm32-unknown-unknown/release/infra_mcp_edge.wasm')));
   const invoke = fixtureOwner();
-  const mf = new Miniflare({host:'127.0.0.1', modules:true, compatibilityDate:'2026-07-30',
+  const mf = new Miniflare({host:'127.0.0.1', cf:false, modules:true, compatibilityDate:'2026-07-30',
     script:'export default {fetch(){return new Response(null,{status:404})}}',
     d1Databases:['MACHINES'], d1Persist:false});
   try {

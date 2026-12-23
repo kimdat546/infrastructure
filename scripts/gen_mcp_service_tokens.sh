@@ -5,12 +5,15 @@
 # a new key, so expected results never come from the Rust code under test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tmp=$(mktemp -d)
+umask 077
+mkdir -p .local
+tmp=$(mktemp -d .local/mcp-service-keys.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 openssl genrsa -out "$tmp/k.pem" 2048 2>/dev/null
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
-hex2b64url() { xxd -r -p | b64url; }
-n=$(openssl rsa -in "$tmp/k.pem" -noout -modulus | cut -d= -f2 | hex2b64url)
+n=$(openssl pkey -in "$tmp/k.pem" -pubout -outform DER | node -e '
+  const key = require("node:crypto").createPublicKey({ key: require("node:fs").readFileSync(0), format: "der", type: "spki" });
+  process.stdout.write(key.export({ format: "jwk" }).n);')
 sign() { # $1 header json, $2 payload json
   local h p s
   h=$(printf '%s' "$1" | b64url)
@@ -22,6 +25,10 @@ H='{"alg":"RS256","typ":"JWT","kid":"svc-fixture-key"}'
 ISS='"iss":"https://fixture.cloudflareaccess.com"'
 A=$(printf 'a%.0s' $(seq 64)); B=$(printf 'b%.0s' $(seq 64))
 T='"iat":99990,"nbf":99990,"exp":100300'
+# Opaque supplemental claims are synthetic, not inputs into the trust decision.
+SVC='"common_name":"allowed-svc.access","sub":"","type":"app","policy_id":"fixture-policy","fixture_internal":"unused"'
+USER_ID='"email":"fixture@example.test","sub":"user-id","type":"app"'
+LIFE='"iat":99990,"exp":100890'
 case_line() { # name accepted kind client payload
   printf '    {"name":"%s","accepted":%s,"kind":"%s","client_id":%s,"token":"%s"}' \
     "$1" "$2" "$3" "$4" "$(sign "$H" "$5")"
@@ -34,7 +41,20 @@ case_line() { # name accepted kind client payload
   case_line service_ok true service '"allowed-svc.access"' "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
   case_line service_not_allowlisted false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"other-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
   case_line service_wrong_aud false none null "{$ISS,\"aud\":[\"$B\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
-  case_line service_aud_string false none null "{$ISS,\"aud\":\"$A\",\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
+  case_line service_aud_string true service '"allowed-svc.access"' "{$ISS,\"aud\":\"$A\",$SVC,$T}"; printf ',\n'
+  case_line service_access_shape true service '"allowed-svc.access"' "{$ISS,\"aud\":\"$A\",$SVC,$LIFE}"; printf ',\n'
+  case_line service_singleton_no_nbf true service '"allowed-svc.access"' "{$ISS,\"aud\":[\"$A\"],$SVC,$LIFE}"; printf ',\n'
+  case_line service_wrong_aud_string false none null "{$ISS,\"aud\":\"$B\",$SVC,$LIFE}"; printf ',\n'
+  case_line service_two_audiences false none null "{$ISS,\"aud\":[\"$A\",\"$B\"],$SVC,$LIFE}"; printf ',\n'
+  case_line service_nbf_future false none null "{$ISS,\"aud\":\"$A\",$SVC,$LIFE,\"nbf\":100001}"; printf ',\n'
+  case_line service_nbf_string false none null "{$ISS,\"aud\":\"$A\",$SVC,$LIFE,\"nbf\":\"99990\"}"; printf ',\n'
+  case_line service_nbf_null false none null "{$ISS,\"aud\":\"$A\",$SVC,$LIFE,\"nbf\":null}"; printf ',\n'
+  case_line service_ttl_901 false none null "{$ISS,\"aud\":\"$A\",$SVC,\"iat\":99990,\"exp\":100891}"; printf ',\n'
+  case_line service_future_iat false none null "{$ISS,\"aud\":\"$A\",$SVC,\"iat\":100001,\"exp\":100890}"; printf ',\n'
+  case_line service_shape_email false none null "{$ISS,\"aud\":\"$A\",$SVC,$LIFE,\"email\":\"fixture@example.test\"}"; printf ',\n'
+  case_line service_unlisted_string_aud false none null "{$ISS,\"aud\":\"$A\",\"common_name\":\"other-svc.access\",\"sub\":\"\",\"type\":\"app\",$LIFE}"; printf ',\n'
+  case_line user_aud_string false none null "{$ISS,\"aud\":\"$A\",$USER_ID,$T}"; printf ',\n'
+  case_line user_no_nbf false none null "{$ISS,\"aud\":[\"$A\"],$USER_ID,$LIFE}"; printf ',\n'
   case_line service_wrong_issuer false none null "{\"iss\":\"https://other.cloudflareaccess.com\",\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
   case_line service_with_email false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"email\":\"fixture@example.test\",\"sub\":\"\",\"type\":\"app\",$T}"; printf ',\n'
   case_line service_org_type false none null "{$ISS,\"aud\":[\"$A\"],\"common_name\":\"allowed-svc.access\",\"sub\":\"\",\"type\":\"org\",$T}"; printf ',\n'
