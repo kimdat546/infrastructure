@@ -2,6 +2,8 @@
   import {onMount} from 'svelte';
   import {beforeNavigate} from '$app/navigation';
   import Machines from './Machines.svelte';
+  import AuditLog from './AuditLog.svelte';
+  import {ict,age} from './dashboard-time';
   import GithubBilling from './GithubBilling.svelte';
   import {DashboardHttpError,privateView,type BillingView} from './github-billing';
   import StorageActivity from './StorageActivity.svelte';
@@ -89,65 +91,36 @@
       document.removeEventListener('visibilitychange',checkExpiry);
     };
   });
-  function inventoryRows(name:string,data:Inventory|Providers|Measured|Historical|Compared,observed:string) {
-    const c=data.counts;
+  function inventoryRows(title:string,data:Inventory|Providers|Measured|Historical|Compared){
     const row=(metric:string,value:string,evidence:string)=>({metric,value,evidence});
-    const count=(metric:string,key:keyof Inventory['counts'])=>row(metric,c[key]?.toLocaleString('en-US')??'Unknown','Cloudflare API');
-    const workers=count('Worker scripts','workers'),pages=count('Pages projects','pages');
-    const network=[count('DNS zones','zones'),count('Access applications','access'),count('Tunnels','tunnels')];
-    const invoice=row('Actual invoice','Unknown','Billing data unavailable');
-    const jobs=row('New jobs','Blocked','Quota baseline incomplete');
-    const projects=[],overview=[],finops=[],activity=[];
-    const trafficRows=[];
-    if(data.schema_version===4 || data.schema_version===5 || data.schema_version===6){
-      const {account:a,dashboard:d}=data.traffic;
-      const metric=(key:string,n:number,scope:string)=>row(key,n.toLocaleString('en-US'),scope);
-      const total=metric('Worker requests',a.requests,'Cloudflare Analytics · account');
-      const errors=metric('Worker errors',a.errors,'All Workers');
-      const dashboard=metric('Dashboard requests',d.requests,'Included in account total');
-      trafficRows.push(total,errors,metric('Worker subrequests',a.subrequests,'All Workers'),dashboard,
-        metric('Dashboard errors',d.errors,'infra-dashboard'),metric('Dashboard subrequests',d.subrequests,'infra-dashboard'));
-      finops.push(total);
-      overview.push(total,errors);
-      activity.push(dashboard,metric('Dashboard errors',d.errors,'infra-dashboard'));
-    } else {
-      trafficRows.push(row('Worker requests','Unknown','Usage unavailable'));
+    const rows=[];
+    if(title==='Resources'){
+      const labels={workers:'Worker scripts',pages:'Pages projects',d1:'D1 databases',r2:'R2 buckets',zones:'DNS zones',access:'Access applications',tunnels:'Tunnels'};
+      for(const [key,label] of Object.entries(labels)){
+        const n=data.counts[key as keyof Inventory['counts']];
+        rows.push(row(label,n===null?'Unknown':n.toLocaleString('en-US'),'Cloudflare inventory'));
+      }
+      if('github' in data){
+        const g=data.github;
+        rows.push(row('GitHub repositories',String(g.total),'Owner inventory'),row('Public repositories',String(g.public),'GitHub'),
+          row('Private repositories',String(g.private),'GitHub'),row('Archived repositories',String(g.archived),'Included in total'));
+        const v=data.vercel;
+        if(v.projects!==null)for(const [k,label] of Object.entries({projects:'Projects',ready:'Latest build ready',failed:'Failed builds',missing:'No deployment',other:'Other states'})){
+          rows.push(row('Vercel · '+label,String(v[k as keyof typeof v]),'Connected team'));
+        }
+      }
+    }else if(title==='FinOps'&&'billing' in data){
+      const b=data.billing,labels={denied:'Access denied',not_found:'No report',unknown:'Unknown',readable:'Readable'};
+      rows.push(row('Subscriptions returned by Cloudflare API',b.subscriptions===null?'Unknown':String(b.subscriptions),'Account endpoint records, not Billing page line items or domain count'),
+        row('Billing usage API',labels[b.usage],'Cloudflare billing'));
+      if(b.credits!=='unknown')rows.push(row('Cloudflare credits API',labels[b.credits],'Access status, not a balance'));
+      if(data.vercel.projects!==null&&b.costs!=='unknown')rows.push(row('Vercel costs API',labels[b.costs],'Access status, not a charge'));
     }
-    if(data.schema_version!==2){
-      const {github:g,vercel:v,billing:b}=data;
-      const repo=row('GitHub repositories',String(g.total),'Repositories owned by the account');
-      // Live Worker data has no deployment source: every deployment count is null (unknown, not zero).
-      const n=(x:number|null)=>x===null?'Unknown':String(x);
-      const none='No deployment source connected';
-      const sites=row('Vercel projects',n(v.projects),v.projects===null?none:'Connected team');
-      const ready=row('Latest production builds ready',v.projects===null?'Unknown':v.ready+' / '+v.projects,v.projects===null?none:'Vercel · one latest build per project');
-      const failed=row('Production build errors',n(v.failed),v.projects===null?none:'Latest attempt per project · uptime unknown');
-      overview.push(repo,sites,ready,failed);
-      projects.push(repo,row('Public repositories',String(g.public),'GitHub'),row('Private repositories',String(g.private),'GitHub'),
-        row('Archived repositories',String(g.archived),'Included in repository total'),sites,ready,failed,
-        row('No production deployment',n(v.missing),'Vercel'),row('Other build states',n(v.other),'Includes queued or canceled builds'));
-      const labels={denied:'Access denied',not_found:'No report',unknown:'Unknown',readable:'Readable'};
-      finops.push(row('Subscriptions returned by Cloudflare API',b.subscriptions===null?'Unknown':String(b.subscriptions),'Account endpoint records, not Billing page line items or domain count'),
-        row('Billing usage API',labels[b.usage],'Cloudflare billing'),row('Cloudflare credits',labels[b.credits],'Credits API access'),
-        row('Vercel charges',labels[b.costs],'Current month at collection time'),
-        row('GitHub Actions balance','Unknown','No verified quota balance'));
-      activity.push(ready,failed);
-    }
-    switch (name) {
-      case 'Compute':return [workers,...trafficRows,row('GitHub Actions quota','Unknown','No verified balance'),jobs];
-      case 'Machines':return [];
-      case 'Projects':return [...projects,pages,workers,count('D1 databases','d1'),count('R2 buckets','r2')];
-      case 'Network':return network;
-      case 'FinOps':return [invoice,...finops,row('Incremental cash target','$0','Policy target only'),row('Available credits','Unknown','No verified balance'),jobs];
-      case 'Activity':return [row('Inventory collected',observed,data.schema_version!==2?'Provider APIs':'Cloudflare API'),...activity,row('Event stream','Disconnected','No live feed')];
-      case 'Policies':return [row('Dashboard access','Read only','Owner session'),jobs,row('Paid overage','Blocked','Cost policy')];
-      default:return [...overview,workers,pages,count('D1 databases','d1'),count('R2 buckets','r2'),...network,invoice];
-    }
+    return rows;
   }
-  let section=$derived(snapshot?.schema_version===1 && snapshot.sections.find(s=>s.id===title.toLowerCase()));
 </script>
 <svelte:head><title>{title} · Infrastructure</title></svelte:head>
-<div class="page-title"><div><p class="eyebrow">PRIVATE WORKSPACE</p><h1>{title}</h1><p class="muted">Read-only workspace · Jobs disabled</p></div><button onclick={refresh} disabled={pending}>Refresh evidence</button></div>
+<div class="page-title"><div><p class="eyebrow">PRIVATE WORKSPACE</p><h1>{title}</h1></div><button onclick={refresh} disabled={pending}>Refresh evidence</button></div>
 {#if pending}
   <div class="notice" role="status">
     <strong>{status==='retrying'?'Retrying once after a temporary API error':'Checking API access'}</strong>
@@ -161,63 +134,36 @@
   <div class="notice" role="alert"><strong>API unavailable</strong>
     <span>{status==='invalid'?'Invalid API response.':status==='network'?'Check your connection and Access session.':'The API returned an error.'} No private evidence loaded.</span>
   </div>
-{:else if snapshot && snapshot.schema_version!==1}
-  {@const observed=new Date(snapshot.observed_unix*1000).toISOString().replace('T',' ').replace('.000Z',' UTC')}
-  {@const rows=inventoryRows(title,snapshot,observed)}
-  <div class="notice" role="status">
-    <strong>{snapshot.schema_version!==2?'Provider inventory':'Cloudflare inventory'} · {snapshot.stale?'Stale':'Snapshot'}</strong>
-    <span>Collected {observed}. The Worker re-reads provider APIs at most hourly.</span>
-  </div>
-  {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
-  {#if snapshot.schema_version!==2 && title==='Overview'}
-    <section class="totals" aria-label="Provider summary">
-      <a href="/projects/"><span>GitHub</span><strong>{snapshot.github.total}</strong><small>Repositories · {snapshot.github.private} private</small></a>
-      <a href="/compute/"><span>Cloudflare</span><strong>{snapshot.counts.workers??'Unknown'}</strong><small>Worker scripts</small></a>
-      <a href="/projects/"><span>Vercel</span><strong>{snapshot.vercel.projects===null?'Unknown':snapshot.vercel.ready+' / '+snapshot.vercel.projects}</strong><small>Latest production builds ready</small></a>
-    </section>
-  {/if}
-  {#if snapshot.schema_version===6 && ['Overview','Compute','FinOps'].includes(title)}
-    <DailyReference data={snapshot}/>
-  {/if}
-  {#if (snapshot.schema_version===5 || snapshot.schema_version===6) && ['Overview','Compute','FinOps'].includes(title)}
-    <TrafficHistory days={snapshot.days}/>
-  {/if}
-  {#if (snapshot.schema_version===4 || snapshot.schema_version===5 || snapshot.schema_version===6) && ['Overview','Compute','FinOps','Activity'].includes(title)}
-    {@const windowStart=new Date(snapshot.traffic.start*1000).toISOString().slice(0,10)}
-    {@const windowEnd=new Date(snapshot.traffic.end*1000).toISOString().slice(11,16)}
-    <p class="muted">Workers analytics · {windowStart} · 00:00–{windowEnd} UTC · Estimated traffic only. Billed usage is unknown.</p>
-  {/if}
-  {#if title==='Machines'}
-    <Machines/>
+{:else if snapshot}
+  {#if title==='Overview'&&snapshot.schema_version!==1}<Machines overview={snapshot}/>{/if}
+  {#if snapshot.schema_version!==1}
+    <div class="notice" role="status">
+      <strong>{snapshot.schema_version!==2?'Provider inventory':'Cloudflare inventory'} · {snapshot.stale?'Stale':'Snapshot'}</strong>
+      <span>Collected {ict(snapshot.observed_unix)} · {age(snapshot.observed_unix,Date.now()/1000)}. Provider APIs refresh at most hourly.</span>
+    </div>
   {:else}
-    {#if title==='FinOps' || title==='Activity'}
-      {#key title}<StorageActivity activity={title==='Activity'} {snapshot}/>{/key}
-    {/if}
-    <section><h2>{title==='Overview'?'Resources':title+' evidence'}</h2>
-    <MetricTable label={title+' evidence'} {rows}/>
-  </section>
+    <div class="notice" role="status"><strong>Authenticated read-only API</strong><span>No provider records loaded. Resource counts and costs are unknown.</span></div>
   {/if}
-  <section><h2>Execution policy</h2>
-    <div class="empty"><strong>New jobs blocked</strong><p class="muted">Quota and actual spend have not been verified. Resource counts do not establish cost.</p></div>
-  </section>
-{:else if snapshot && section}
-  <div class="notice" role="status"><strong>Authenticated read-only API</strong><span>Provider integration not connected. Execution blocked.</span></div>
-  {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
-  <section><h2>Evidence</h2><MetricTable label="Private evidence" rows={[
-    {metric:'Provider connection',value:'Not connected',evidence:'Rust API · no observed records'},
-    {metric:'Records',value:'Unknown',evidence:'No authenticated provider collection'},
-    {metric:'Actual invoice',value:'Unknown',evidence:'No verified invoice'},
-    {metric:'Incremental cash target',value:'$0',evidence:'Policy target only'},
-    {metric:'New jobs',value:'Blocked',evidence:'Server policy · quota baseline incomplete'}
-  ]}/></section>
-  <section><h2>Records</h2><div class="empty"><strong>No provider records loaded</strong><p class="muted">This does not mean there are no resources, jobs or costs.</p></div></section>
+  {#if snapshot.schema_version===1}
+    {#if title==='FinOps'}<GithubBilling view={billing}/>{/if}
+  {:else if title==='Machines'}
+    <Machines/>
+  {:else if title==='Activity'}
+    <AuditLog/>
+  {:else if title==='Resources'}
+    <section><h2>Resource inventory</h2><MetricTable label="Resources evidence" rows={inventoryRows(title,snapshot)}/></section>
+  {:else if title==='Overview'}
+    <p><strong>Workers traffic</strong> · {#if 'traffic' in snapshot}{snapshot.traffic.account.requests.toLocaleString('en-US')} requests · {snapshot.traffic.account.errors} errors · {new Date(snapshot.traffic.start*1000).toISOString().slice(0,10)} UTC{:else}Unknown{/if} · <a href="/finops/">Workers traffic in FinOps →</a></p>
+  {:else if title==='FinOps'}
+    <GithubBilling view={billing}/>
+    {#if billing.state==='ready'}<p class="muted">Monthly usage read {ict(Date.parse(billing.summary.collected_at)/1000)} · {age(Date.parse(billing.summary.collected_at)/1000,Date.now()/1000)}.</p>{/if}
+    {#if snapshot.schema_version===6}<DailyReference data={snapshot}/>{/if}
+    {#if 'days' in snapshot}<TrafficHistory days={snapshot.days}/>{/if}
+    {#if 'traffic' in snapshot}
+      <p class="muted">Workers analytics · {new Date(snapshot.traffic.start*1000).toISOString().slice(0,10)} · 00:00–{new Date(snapshot.traffic.end*1000).toISOString().slice(11,16)} UTC · Estimated usage, not a bill.</p>
+    {/if}
+    <StorageActivity/>
+    <section><h2>Provider billing</h2><MetricTable label="FinOps evidence" rows={inventoryRows(title,snapshot)}/></section>
+    <p class="muted">Invoice, available credits and Actions balance are unknown. An API access status does not establish a balance.</p>
+  {/if}
 {/if}
-
-<style>
-  .totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
-  .totals a{display:grid;gap:5px;padding:12px 14px;text-decoration:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-bottom:3px solid var(--edge);border-radius:7px}
-  .totals a:hover{border-color:var(--focus)}
-  .totals strong{font-size:24px;font-variant-numeric:tabular-nums}
-  .totals span{font-weight:600}.totals small{color:var(--muted)}
-  @media(max-width:720px){.totals{grid-template-columns:1fr;gap:7px}.totals a{grid-template-columns:1fr auto;gap:2px;padding:9px 12px}.totals strong{grid-row:1/3;grid-column:2;align-self:center;font-size:20px}}
-</style>

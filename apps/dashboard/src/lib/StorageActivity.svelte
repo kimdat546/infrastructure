@@ -1,11 +1,7 @@
 <script lang="ts">
-  import AuditLog from './AuditLog.svelte';
   import {onMount} from 'svelte';
-  import {extra,observations,type Observation} from './operations';
+  import {extra} from './operations';
   import {decodeStorage,storageReasons,type StorageDay} from './storage-evidence';
-  import type {Snapshot} from './private-api';
-  let {activity,snapshot}:{activity:boolean;snapshot:Snapshot}=$props();
-  let readings=$state<Observation[]>([]);
   let days=$state<StorageDay[]>([]);
   let status=$state('Loading records…');
   let selected=$state(1);
@@ -14,42 +10,17 @@
   const date=(x:number)=>new Date(x*1000).toISOString();
   const max=$derived(Math.max(1,...days.map(d=>d[selected])));
   onMount(()=>{
-    const now=Math.floor(Date.now()/1000);
-    // v4+ already carries the same account reading. Keep the separate read for older schemas.
-    if(activity && 'traffic' in snapshot){
-      const {requests,errors}=snapshot.traffic.account;
-      try{readings=observations([[snapshot.observed_unix,requests,errors]],now);}
-      catch{status='Additional records unavailable';}
-      return;
-    }
     const c=new AbortController();
-    const timer=setTimeout(()=>c.abort(),activity?5000:27000);
-    extra(activity?'activity':'storage',c.signal).then(data=>{
-      if(activity)readings=observations(data,now);
-      else {
-        const evidence=decodeStorage(data,Math.floor(Date.now()/1000));
-        if(evidence.status==='unknown'){status='Unknown · '+storageReasons[evidence.reason];return;}
-        days=evidence.days;
-      }
-      status='No records available';
-    }).catch(()=>status=activity?'Additional records unavailable':'Unknown · Storage analytics unavailable.').finally(()=>clearTimeout(timer));
+    const timer=setTimeout(()=>c.abort(),27000);
+    extra('storage',c.signal).then(data=>{
+      const evidence=decodeStorage(data,Math.floor(Date.now()/1000));
+      if(evidence.status==='unknown'){status='Unknown · '+storageReasons[evidence.reason];return;}
+      days=evidence.days;
+    }).catch(()=>status='Unknown · Storage analytics unavailable.').finally(()=>clearTimeout(timer));
     return ()=>{clearTimeout(timer);c.abort();};
   });
 </script>
-{#if activity}<AuditLog/>{/if}
-<section aria-label={activity?'Latest provider reading':'Storage analytics'}>
-  {#if activity}
-    <h2>Latest provider reading</h2>
-    <p class="muted">Most recent successful live read (refreshed at most hourly). Estimated account requests since UTC midnight through the last complete minute. Failed attempts are absent.</p>
-    {#if readings.length}
-      <div class="table-scroll"><table aria-label="Latest provider reading">
-        <thead><tr><th scope="col">Collected (UTC)</th><th scope="col">Worker requests</th><th scope="col">Errors</th></tr></thead>
-        <tbody>{#each readings as row}
-          <tr><th scope="row">{date(row[0]).slice(0,19).replace('T',' ')}</th><td class="mono">{value(row[1])}</td><td class="mono">{value(row[2])}</td></tr>
-        {/each}</tbody>
-      </table></div>
-    {:else}<p>{status}</p>{/if}
-  {:else}
+<section aria-label="Storage analytics">
     <header><h2>Storage analytics</h2>
       <select aria-label="Storage metric" bind:value={selected}>
         {#each labels as label,i}<option value={i+1}>{label}</option>{/each}
@@ -67,7 +38,6 @@
       </ol>
       <p class="muted">Cloudflare estimates. Operation counts do not establish billed usage or storage size.</p>
     {:else}<p>{status}</p>{/if}
-  {/if}
 </section>
 <style>
   section{border:1px solid var(--border);border-radius:8px;background:var(--surface);padding:14px}

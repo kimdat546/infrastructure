@@ -58,7 +58,7 @@ test('navigation during backoff cancels the old retry and pagehide purges restor
   await page.route(dashboard,r=>r.fulfill({status:[503,200,403][reads++],json:snapshot}));
   await page.goto('/');
   await expect(page.getByText(/Retrying once/)).toBeVisible();
-  await page.getByRole('navigation').getByRole('link',{name:'Projects'}).click();
+  await page.getByRole('navigation').getByRole('link',{name:'Resources'}).click();
   // SvelteKit yields a frame before link navigation. Stay inside the retry delay.
   await page.clock.runFor(120);
   const ready=page.getByText('Authenticated read-only API');
@@ -126,11 +126,11 @@ test('denials, redirects, ambiguous network failures, invalid data and Retry-Aft
 test('private build uses API on all routes without synthetic fallback',async({page})=>{
   await page.route('**/api/v1/dashboard',r=>r.fulfill({json:snapshot}));
   await page.goto('/');
-  for(const name of ['Overview','Compute','Machines','Projects','Network','FinOps','Activity','Policies']){
+  for(const name of ['Overview','Machines','Resources','FinOps','Activity']){
     await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
     await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
     await expect(page.getByText('Authenticated read-only API')).toBeVisible();
-    await expect(page.getByRole('row',{name:/Actual invoice Unknown/})).toBeVisible();
+    await expect(page.locator('footer')).toContainText('Read-only · Jobs disabled');
     await expect(page.getByText('No provider records loaded')).toBeVisible();
     await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
   }
@@ -159,8 +159,8 @@ test('provider counters fail closed on contradictions and clear old results',asy
   };
   let body:unknown=report;
   await page.route('**/api/v1/dashboard',r=>r.fulfill({json:body}));
-  await page.goto('/');
-  await expect(page.getByRole('region',{name:'Provider summary'})).toBeVisible();
+  await page.goto('/resources/');
+  await expect(page.getByRole('table',{name:'Resources evidence'})).toBeVisible();
   await expect(page.getByRole('row',{name:/Tunnels Unknown/})).toBeVisible();
   await expect(page.getByRole('row',{name:/Pages projects 0/})).toBeVisible();
   for (const change of [
@@ -176,37 +176,22 @@ test('provider counters fail closed on contradictions and clear old results',asy
     await page.getByRole('button',{name:'Refresh evidence'}).click();
     await done;
     await expect(page.getByRole('alert')).toContainText('API unavailable');
-    await expect(page.getByRole('region',{name:'Provider summary'})).toHaveCount(0);
+    await expect(page.getByRole('table',{name:'Resources evidence'})).toHaveCount(0);
   }
 });
 
-test('machine file preview stays local, rejects unexpected data and clears on refresh',async({page})=>{
-  const network:string[]=[];
-  const now=Math.floor(Date.now()/1000);
-  await page.route('**/api/v1/dashboard',r=>r.fulfill({json:{
-    schema_version:2,source:'cloudflare_inventory',observed_unix:now,stale:false,policy:snapshot.policy,
-    counts:{workers:1,pages:0,d1:1,r2:1,zones:1,access:1,tunnels:0}
-  }}));
-  await page.route('**/api/v1/machines',r=>r.fulfill({contentType:'application/json',body:'null'}));
-  await page.goto('/machines/');
-  await expect(page.getByText('Remote feed disconnected')).toBeVisible();
-  const file=page.getByLabel('Local JSON');
-  const input={schema:1,node:'lab',observed:now-1800,cpu_bp:5040,memory_bytes:[1024,0],network_bps:null,
-    uptime_s:0,root_bytes:null};
-  const choose=(o:object)=>file.setInputFiles({name:'preview.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(o))});
-  page.on('request',r=>network.push(r.url()));
-  await choose(input);
-  await expect(page.getByText('Local file · Unverified · Stale')).toBeVisible();
-  await expect(page.getByText('50.4%')).toBeVisible();
-  for(const change of [{node:'unknown'},{ip:'not-allowed'},{memory_bytes:[1,2]},{observed:now+1800},{cpu_bp:10001}]){
-    await choose({...input,...change});
-    await expect(page.getByRole('alert')).toContainText('Invalid or oversized sample');
-    await expect(page.getByText('50.4%')).toBeVisible();
+test('unconnected native v1 does not fetch unsupported supplemental routes',async({page})=>{
+  let other=0;
+  await page.route('**/api/v1/**',r=>{
+    if(r.request().url().endsWith('/dashboard'))return r.fulfill({json:snapshot});
+    other++;return r.fulfill({status:404});
+  });
+  for(const route of ['/','/machines/','/activity/','/finops/','/resources/']){
+    await page.goto(route);
+    await expect(page.getByText('Authenticated read-only API')).toBeVisible();
+    await expect(page.locator('input[type=file]')).toHaveCount(0);
   }
-  expect(network).toEqual([]);
-  await page.getByRole('button',{name:'Refresh evidence'}).click();
-  await expect(page.getByText('Remote feed disconnected')).toBeVisible();
-  await expect(page.getByText('50.4%')).toHaveCount(0);
+  expect(other).toBe(0);
 });
 
 test('FinOps keeps monthly billing owner-bound, legible on mobile, and purges it on expiry or denial',async({page})=>{

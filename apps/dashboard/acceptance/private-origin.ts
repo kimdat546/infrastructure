@@ -46,7 +46,11 @@ function send(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
   });
 }
 
-const names = ['Overview', 'Compute', 'Machines', 'Projects', 'Network', 'FinOps', 'Activity', 'Policies'];
+const names = ['Overview', 'Machines', 'Resources', 'FinOps', 'Activity'];
+const legacy = new Map([
+  ['/compute/', '/resources/'], ['/projects/', '/resources/'],
+  ['/network/', '/resources/'], ['/policies/', '/']
+]);
 const pathFor = (name: string) => name === 'Overview' ? '/' : '/' + name.toLowerCase() + '/';
 async function checkHttp() {
   const files = readdirSync('build/_app', { recursive: true, withFileTypes: true })
@@ -55,7 +59,7 @@ async function checkHttp() {
   const routes = names.map(pathFor);
   const expired = issue({ iat: now - 600, nbf: now - 600, exp: now - 10 });
   const forged = token.split('.').slice(0, 2).join('.') + '.' + issue({ sub: 'another' }).split('.')[2];
-  for (const path of ['/', files.find(p => p.endsWith('.js'))!, '/api/v1/dashboard']) {
+  for (const path of [...routes, ...legacy.keys(), files.find(p => p.endsWith('.js'))!, '/api/v1/dashboard']) {
     for (const value of ['', forged, expired, issue({ email: 'other@example.test' }),
       issue({ aud: ['b'.repeat(64)] }), [token, token]]) {
       assert.equal((await send(path, { [assertion]: value })).status, 401);
@@ -70,7 +74,7 @@ async function checkHttp() {
   }
   const pwa = ['/manifest.webmanifest', '/service-worker.js', '/offline.html', '/offline.css',
     ...readdirSync('build/icons').map(name => '/icons/' + name)];
-  for (const path of [...routes, ...files, ...pwa]) {
+  for (const path of [...routes, ...legacy.keys(), ...files, ...pwa]) {
     const r = await send(path);
     assert.equal(r.status, 200, path);
     const mime = path.endsWith('/') || path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
@@ -85,10 +89,10 @@ async function checkHttp() {
   const session = await send('/api/v1/session');
   assert.equal(JSON.parse(session.body.toString()).read_only, true);
   const data = JSON.parse((await send('/api/v1/dashboard')).body.toString());
-  assert.equal(data.sections.length, 8);
+  assert.equal(data.sections.length, 8); // Native v1 wire contract is not the private navigation.
   assert.equal(data.policy.actual_invoice_usd, null);
   assert.equal(data.policy.new_jobs_allowed, false);
-  console.log('Signed HTTP passed for 8 pages, %d assets and 2 endpoints', files.length);
+  console.log('Signed HTTP passed for 5 pages, 4 legacy shells, %d assets and 2 endpoints', files.length);
 }
 
 async function checkBrowser() {
@@ -99,6 +103,7 @@ async function checkBrowser() {
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     let authenticated = true;
+    const apiReads = new Set<string>();
     await page.route('**/*', async route => {
       const req = route.request();
       const url = new URL(req.url());
@@ -106,6 +111,7 @@ async function checkBrowser() {
         errors.push('unexpected destination or method');
         return route.abort();
       }
+      if (url.pathname.startsWith('/api/v1/')) apiReads.add(url.pathname);
       const headers: OutgoingHttpHeaders = {};
       if (req.headers().origin) headers.origin = req.headers().origin;
       if (!authenticated) headers[assertion] = '';
@@ -119,12 +125,20 @@ async function checkBrowser() {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.keyboard.press('Control+k');
     await page.getByRole('dialog').getByRole('button', { name: 'Overview' }).click();
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(names.length);
     for (const name of names) {
       await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
       await expect(page).toHaveURL(origin + pathFor(name));
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
       await expect(page.getByText('No provider records loaded')).toBeVisible();
       await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
+    }
+    for (const [oldPath, target] of legacy) {
+      // A pasted bookmark must pass the same signed origin, then navigate to its replacement.
+      await page.goto(origin + oldPath);
+      await expect(page).toHaveURL(origin + target);
+      await expect(page.getByRole('heading', { name: target === '/' ? 'Overview' : 'Resources', exact: true })).toBeVisible();
+      await expect(page.getByText('No provider records loaded')).toBeVisible();
     }
     await expect(page.locator('#svelte-announcer')).toHaveCSS('width', '1px');
     await page.setViewportSize({ width: 390, height: 844 });
@@ -133,6 +147,7 @@ async function checkBrowser() {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     assert.deepEqual(errors, []);
+    assert.deepEqual([...apiReads], ['/api/v1/dashboard'], 'native v1 has no supplementary evidence endpoints');
     authenticated = false;
     await page.getByRole('button', { name: 'Refresh evidence' }).click();
     await expect(page.getByRole('alert')).toContainText('Access denied');

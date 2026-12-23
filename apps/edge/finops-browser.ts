@@ -68,7 +68,7 @@ function issue(email:string,seconds=600) {
 let certRequests=0;
 let unexpectedEgress=0;
 const mf=new Miniflare({
-  host:'127.0.0.1',compatibilityDate:'2026-07-30',modulesRoot:root,
+  host:'127.0.0.1',cf:false,compatibilityDate:'2026-07-30',modulesRoot:root,
   modules:[
     {type:'ESModule',path:join(root,'finops-test-entry.js'),
       contents:"import {fixtureWorker} from './finops-test-worker.js'; export default fixtureWorker(JSON.parse("
@@ -159,6 +159,7 @@ try {
     });
     await page.goto(origin+'/finops/');
     const monthly=page.getByRole('region',{name:'Monthly account usage'});
+    await expect(page.getByRole('region',{name:'Workers history'})).toBeVisible();
     await expect(monthly.getByText(account,{exact:true})).toBeVisible();
     await expect(monthly.getByText(period,{exact:true})).toBeVisible();
     await expect(monthly.getByText(collectedAt,{exact:true})).toBeVisible();
@@ -175,6 +176,7 @@ try {
     await page.getByRole('button',{name:'Refresh evidence'}).click();
     await expect(page.getByRole('alert')).toContainText('Access denied');
     await expect(monthly).toHaveCount(0);
+    await expect(page.getByRole('region',{name:'Workers history'})).toHaveCount(0);
     await expect(page.getByText(account,{exact:true})).toHaveCount(0);
     assert.equal(dashboardReads,2);
     assert.deepEqual(pageErrors,[]);

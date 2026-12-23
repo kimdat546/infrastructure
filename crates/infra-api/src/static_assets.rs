@@ -6,10 +6,11 @@ use axum::{
 };
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
 
-const ROUTES: [&str; 8] = [
+const ROUTES: [&str; 9] = [
     "/",
     "/compute/",
     "/machines/",
+    "/resources/",
     "/projects/",
     "/network/",
     "/finops/",
