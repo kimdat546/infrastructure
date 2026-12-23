@@ -37,27 +37,61 @@ The Docker daemon and host root are trusted.
 
 ## Prepare the owner workstation and bucket
 
-1. On an encrypted, owner-only workstation, use OpenSSL **3.x** with CMS/GCM.
-   Generate a dedicated recipient; do not reuse Vaultwarden's own RSA key.
-   Run in a new private directory. Let OpenSSL prompt for the private PEM
-   passphrase (not a command argument, environment value or shell-history entry):
+1. On an encrypted, owner-only Mac, use Bash and **OpenSSL 3** (see
+   [restore prerequisites](#isolated-restore-drill-linux-or-mac)). Generate a
+   dedicated recipient in a new private directory, not Vaultwarden's own key.
+   The installation used a long-lived certificate (about 20 years).
+   `backup.sh` checks expiry before taking a backup: a 730-day certificate
+   stops new backups after two years. Record the end date and rotate before
+   expiry; a longer lifetime is not a substitute for protecting the key.
 
    ```sh
-   umask 077
-   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -aes-256-cbc -out recipient.key.pem
-   openssl req -new -x509 -sha256 -days 730 -subj '/CN=vault-backup-recipient' \
+   set +x; set -euo pipefail; umask 077; ulimit -c 0
+   ossl=${VW_OPENSSL:-openssl}
+   "$ossl" genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out recipient.key.pem
+   "$ossl" req -new -x509 -sha256 -days 7305 -subj '/CN=vault-backup-recipient' \
      -key recipient.key.pem -out recipient.crt
-   openssl x509 -in recipient.crt -noout -fingerprint -sha256 -enddate
+   "$ossl" x509 -in recipient.crt -noout -fingerprint -sha256 -enddate
    ```
 
-   Record the certificate fingerprint and keep a recoverable copy of the
-   **encrypted PEM**, matching certificate and passphrase off the VPS.
-   For the Mac workflow keep the encrypted PEM as a private Keychain item
-   and an independently accessible Bitwarden recovery copy (secure attachment
-   or secure note). Test retrieval before removing the working copy. If the
-   only Bitwarden instance is the one being backed up, it is **not** an
-   independent recovery method. Never paste the key into chat, tickets or Git.
-   Only the public `recipient.crt` and its checked fingerprint go to the VPS.
+   The installed key has **no separate passphrase**: Keychain access controls
+   protect it at rest; anyone obtaining the exported DER/base64 or plaintext
+   key can decrypt backups. Keep the working key mode 0600 and out of sync,
+   logs and shell history. Store the DER as **one line of base64**, not PEM:
+   on the installation Mac, `security find-generic-password -w` rendered a
+   multiline item as hex rather than the original PEM text.
+
+   The installed Keychain item uses account `vault-backup` and service
+   `vault-backup-recipient-key`. On rotation use new names, for example
+   `vault-backup-v2` and `vault-backup-recipient-key-v2`; do not overwrite
+   the old key. In the same private directory, feed `security -i` through
+   stdin, not a process argument. Use the same login keychain for retrieval:
+
+   ```sh
+   (
+     set +x; set +a; set -euo pipefail; umask 077; ulimit -c 0
+     ossl=${VW_OPENSSL:-openssl}
+     kc="$HOME/Library/Keychains/login.keychain-db"
+     unset key_b64
+     key_b64=$("$ossl" pkey -in recipient.key.pem -outform DER | "$ossl" base64 -A)
+     # Limit the complete command to the interactive reader's 4096-byte buffer.
+     cmd='add-generic-password -a vault-backup -s vault-backup-recipient-key -w'
+     [[ -n $key_b64 && $key_b64 != *[!A-Za-z0-9+/=]* ]]
+     (( ${#cmd} + ${#key_b64} + ${#kc} + 8 < 4096 ))
+     builtin printf '%s %s "%s"\n' "$cmd" "$key_b64" "$kc" | security -i
+     unset key_b64
+     expected=$("$ossl" x509 -in recipient.crt -pubkey -noout)
+     actual=$(security find-generic-password -a vault-backup -s vault-backup-recipient-key -w "$kc" |
+       "$ossl" base64 -d -A | "$ossl" pkey -inform DER -pubout)
+     [[ $actual == "$expected" ]]
+   )
+   ```
+
+   Escrow the same key in independently accessible Bitwarden recovery storage
+   (secure attachment or secure note) with its matching public certificate
+   and fingerprint. Test retrieval from both before removing the working key.
+   A copy in only the Vaultwarden being recovered is **not** independent.
+   Only the public certificate and checked fingerprint go to the VPS.
 
 2. On the separate owner/admin workstation select the intended account and
    dedicated private Standard R2 bucket. Keep public access disabled. List
@@ -88,8 +122,9 @@ The Docker daemon and host root are trusted.
 
 3. Create an R2 S3 credential with **Object Read & Write**, scoped to this
    bucket only, for uploading and read-back. It must have no bucket-management
-   permissions. Use a separate bucket-only **Object Read** credential for the
-   recovery workstation ([R2 token guide](https://developers.cloudflare.com/r2/api/tokens/)).
+   permissions. If the recovery workstation reads R2 with rclone, use a separate
+   bucket-only **Object Read** credential; alternatively use the operator's
+   authorized Wrangler download [below](#isolated-restore-drill-linux-or-mac) ([R2 token guide](https://developers.cloudflare.com/r2/api/tokens/)).
    The writer credential alone is *not* write-once: verify locks independently
    before relying on it. Use disposable, non-sensitive test objects under
    both locked prefixes to verify the writer cannot delete/replace them;
@@ -108,13 +143,18 @@ with CMS, and rclone supporting S3 user metadata, `--immutable` and
 tar/gzip and basic file utilities. No host sqlite3, age, Python or AWS CLI is
 required for backup. Verify these inside the exact selected image after upgrades.
 The owner checked container tools, OpenSSL 3.5.4 and the rclone 1.60.1 metadata
-shape separately; this is not a production restore test.
+shape with synthetic files before installing. See [installation evidence](#installation-evidence-2026-12-23) for the later restore drills.
 
 From the reviewed release, install in a root shell. Do not run these commands
 as part of CI. Edit selectors and credentials privately (never in shell args).
 Use `rclone config` to configure a remote named `r2vault`: backend S3,
 provider Cloudflare, private bucket endpoint from R2 settings, region auto,
-env auth disabled. Treat the entire config as a secret.
+env auth disabled. Set `no_head = true` in that `[r2vault]` S3 remote
+([rclone S3 option](https://rclone.org/s3/#s3-no-head)). With rclone 1.60.1,
+R2 accepted the PUT, but rclone's automatic HEAD with `versionId` returned
+`501 NotImplemented` and rclone exited 1. This skips that post-PUT HEAD, not
+`backup.sh`'s explicit size/metadata check, download and SHA-256 comparison.
+A failed read-back still fails the backup. Treat the entire config as a secret.
 
 ```sh
 umask 077
@@ -183,7 +223,7 @@ installation method. Missing/wrong OpenSSL fails before download. Use an
 encrypted workstation with room for the ciphertext, decrypted tar and verified
 contents; disable shell tracing, avoid screen sharing, keep core dumps off.
 
-Configure the read-only rclone remote under the same remote name. Export
+**Direct rclone read.** Configure the read-only R2 remote as `r2vault`. Export
 `VW_BUCKET`, `VW_CERT` (matching public cert), and `RCLONE_CONFIG` (private
 0400/0600 regular file). Select **one** expected object key. Prefer the SHA-256
 from an independently retained verified receipt (digest, bytes, key). If VPS
@@ -208,6 +248,36 @@ authenticates ciphertext integrity on decrypt, **not the sender**: anyone
 with the public cert can encrypt a different archive. Keep receipts out of
 band and verify the expected object and certificate independently.
 
+**Alternative: already-authorized Wrangler, no separate read token.** Under
+the owner's existing read access, use [Wrangler object get](https://developers.cloudflare.com/workers/wrangler/commands/r2/)
+to download exactly the chosen ciphertext. Supply `sha` from the independent
+receipt, or read `vw-ciphertext-sha256` on that exact R2 object through an
+already-authorized metadata view. Wrangler downloads bytes; the local alias
+does not reproduce R2 user metadata. Stop if neither source is available.
+Never copy the VPS writer credential to the recovery machine.
+
+In a private shell, set `object` to the exact `recent/…cms` or `monthly/…cms`
+receipt key, and `VW_BUCKET` and `VW_CERT` as above. Use a new private directory
+on encrypted storage, separate from the empty restore parent:
+
+```sh
+set -euo pipefail; umask 077
+[[ $VW_BUCKET =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]
+[[ $object =~ ^recent/[0-9]{8}T[0-9]{6}Z-[0-9a-f]{16}\.cms$ ||
+   $object =~ ^monthly/[0-9]{4}-(0[1-9]|1[012])\.cms$ ]]
+[[ $sha =~ ^[0-9a-f]{64}$ ]]
+stage=$(mktemp -d); stage=$(cd "$stage" && pwd -P)
+mkdir -p "$stage/objects/$VW_BUCKET/${object%/*}"
+wrangler r2 object get "$VW_BUCKET/$object" --remote --file "$stage/objects/$VW_BUCKET/$object"
+export RCLONE_CONFIG="$stage/rclone.conf" VW_BUCKET VW_CERT
+printf '[r2vault]\ntype = alias\nremote = %s/objects\n' "$stage" > "$RCLONE_CONFIG"
+```
+
+The [alias](https://rclone.org/alias/) points **above** the bucket directory:
+`r2vault:$VW_BUCKET/$object` now reads the matching local file. Run the same
+drill below with the same expected SHA. Afterwards remove this drill's staged
+ciphertext and config; nothing is deleted from R2.
+
 On the isolated workstation create a fresh mode-0700 key directory and an
 entirely separate empty 0700 restore directory. On macOS canonicalize paths
 (`/var` can be a symlink). In a dedicated Bash subshell:
@@ -220,25 +290,26 @@ entirely separate empty 0700 restore directory. On macOS canonicalize paths
   trap 'exit 1' HUP INT TERM
   VW_RESTORE_PARENT=$(mktemp -d); VW_RESTORE_PARENT=$(cd "$VW_RESTORE_PARENT" && pwd -P)
   export VW_RESTORE_PARENT VW_KEY="$kdir/recipient.key"
-  # Owner-only: retrieve the encrypted PEM into the stdin of openssl pkey.
-  # Example setup: dedicated generic Keychain item holds encrypted ASCII PEM.
-  # -w writes the item to the pipe, never to terminal, argv, env or history.
-  security find-generic-password -s vault-backup-recipient-pem -w |
-    "${VW_OPENSSL:-openssl}" pkey -out "$VW_KEY"
+  # Key bytes travel only through pipes into the private 0600 temporary file.
+  kc="$HOME/Library/Keychains/login.keychain-db"
+  security find-generic-password -a vault-backup -s vault-backup-recipient-key -w "$kc" |
+    "${VW_OPENSSL:-openssl}" base64 -d -A |
+    "${VW_OPENSSL:-openssl}" pkey -inform DER -out "$VW_KEY"
   chmod 0600 "$VW_KEY"
   bash deploy/vaultwarden/restore-drill.sh "$object" "$sha"
   rmdir "$VW_RESTORE_PARENT"
 )
 ```
 
-If Keychain does not return a parseable PEM, **stop**. To use the independent
-Bitwarden copy or recover on Linux, export only that encrypted attachment to
-a private 0600 temporary file on encrypted storage, run
-`openssl pkey -in <encrypted-PEM-path> -out "$VW_KEY"` and enter its passphrase
-interactively; include the exported file in the same trap cleanup. Never
-export an entire vault, put a PEM/passphrase in shell arguments or upload
-the private key to the VPS. A SIGKILL/power loss can leave temporary files;
-inspect your private drill directory and remove only your own remnants.
+If Keychain does not return decodable DER for the expected certificate,
+**stop**. On Linux or when using the independent Bitwarden copy, retrieve
+only this key into the private key directory. For a single-line base64 DER
+copy, pipe its contents through the same decoder and `pkey -inform DER`;
+for a PEM attachment use `pkey -in <private-attachment-path>` instead.
+Include the retrieved file in the trap cleanup. Never export an entire vault,
+put actual key material in argv/history or upload a private key to the VPS.
+SIGKILL/power loss can leave temporary files; check for this drill's own
+remnants on the encrypted workstation.
 
 Default drill downloads one ciphertext, checks SHA-256 and the CMS envelope,
 waits for authenticated decryption to complete, validates archive paths/types
@@ -285,3 +356,16 @@ with a real SQLite WAL, real OpenSSL and ShellCheck. It does not operate a
 real Coolify container or verify R2 retention, permissions, quotas, performance,
 macOS Keychain, or successful recovery of any user vault. Those are owner
 acceptance checks before relying on the backup.
+
+## Installation evidence (2026-12-23)
+
+MonoInfra reported installation from `c1a3034d`: the first backup succeeded,
+and isolated restores from both `recent/` and `monthly/` passed. The scoped
+credential received 403 for another bucket; overwrite and delete checks
+against locked objects returned 409. These checks did not restore over a
+running vault. **The first automatic timer run had not occurred** at this
+checkpoint; confirm a later `last_success_unix` and successful status before
+claiming it ran unattended.
+
+**Pending owner action:** the independent Bitwarden escrow copy has not yet
+been made. Create and verify that copy before relying on it for recovery.

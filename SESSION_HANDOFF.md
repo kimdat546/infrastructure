@@ -1,9 +1,14 @@
 # Infrastructure handoff
 
-**INFRA-44 · 2026-12-23 ICT (owner report).** Dashboard v14 (`078f3acb`, `43f6aff` / #61)
-serves 100%; v13 (`7d789e10`) is its rollback target. See the [release and signed-in checks](runbooks/PRIVATE_DASHBOARD.md#current-deployment).
-Two comparisons remain open: five Cloudflare subscriptions on the dashboard versus six on the Billing page
-(reason unknown), and Workers requests (not separately reconciled). No release or Access change is requested.
+**INFRA-48 · 2026-12-23 ICT.** Dashboard v15 (`504f9b14-f15c-4dce-80bc-f8578c7da8db`)
+serves 100% from `acd788d8` (#63/#64); apply 16:23:05, verify 16:23:50.
+Rollback: v14 (`078f3acb-c2b3-4906-b1b2-bb3509634322`); staging: `24599855-08fd-4f14-800f-89bb4cfd184d`.
+[MonoInfra's Access reread (~16:04 ICT) and signed-in checks](runbooks/PRIVATE_DASHBOARD.md#current-deployment)
+covered the five pages, four old links and GitHub Billing figures. Screenshot review and owner testing
+remain open. The subscription count and Workers request comparisons remain unresolved.
+
+[Vaultwarden installation](runbooks/VAULTWARDEN_BACKUP.md#installation-evidence-2026-12-23):
+first backup and both restore drills passed. The first automatic timer run had not occurred at this checkpoint.
 
 **INFRA-35:** See [VPS clock evidence](runbooks/VPS_TRACKING.md#offline-sender-spacing-prototype-infra-34) for v2 bracket fixtures and Linux smoke. INFRA-35-02 checks the final capture against all three earlier captures before saving it; the nine-case matrix covers a post-callback refusal with Pending and writer retained. No runtime wiring or journal recovery; calendar switch remains HOLD.
 
@@ -53,5 +58,5 @@ At this December 20 checkpoint, the dashboard was verified on `main` at `4fcf1bd
 
 1. **M4** · Confirm [ThinkPad](runbooks/THINKPAD_PILOT.md#live-status-on-2026-12-19-installed-observed) updated from bootstrap to signed `agent-1` via journal `installed` and state `active:1`. Review the offer before 2026-12-26 for replacement or owner-approved removal. Mac and ThinkPad samples already reach D1. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out. VPS installation remains blocked.
 2. **M2 and M5** · [Version 13](runbooks/PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) passed M5 at 01:31:04 ICT on 2026-12-20 and served all traffic at that checkpoint. Ardia verified Activity and its audit log on navigation, Refresh and direct load. Overview v6, Machines, machine history and FinOps also passed. Observe a natural cold load and a newly issued session when available. Leave Access, active sessions and caches alone.
-3. **Billing** · The separate GitHub Actions read returned `denied`; the signed-in v14 dashboard observation above does not establish that this path works. Preserve `ops/billing-read-once` unchanged. No retry pending [owner remediation](ROADMAP.md#m2-acceptance-checklist). Keep old observations private and obtain owner approval before deletion.
+3. **Billing** · The separate GitHub Actions read returned `denied`; the signed-in dashboard usage checks do not establish that this path works. Preserve `ops/billing-read-once` unchanged. No retry pending [owner remediation](ROADMAP.md#m2-acceptance-checklist). Keep old observations private and obtain owner approval before deletion.
 4. **M6** · Repeat the [provisional report](reports/m6/2026-12-19-placement.md) after at least one day and 288 samples per node. Review [remaining work](PROJECT_STATE.md#chưa-làm) before any placement decision.

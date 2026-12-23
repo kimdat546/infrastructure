@@ -2,7 +2,7 @@
 
 The private Workers build uses dated inventory and the [signed API](../../runbooks/PRIVATE_DASHBOARD.md). The default demo is a synthetic SvelteKit app following [DESIGN.md](../../DESIGN.md). The demo navigation retains its eight routes: Overview, FinOps, Compute, Machines, Projects, Network, Activity, Policies. The six additional routes are read-only evidence views with unknown/not-connected fields, disabled actions and no loaded real records. [CI 50141230562](https://github.com/kimdat546/infrastructure/actions/runs/50141230562): all gates pass, including 4 Chromium tests. Rust CLI produces contract v1, strict TS decoder validates it. No live credentials, authorization or provider calls; generated demo ignored by Git.
 
-## Private dashboard navigation (INFRA-46 source candidate)
+## Private dashboard navigation (v15)
 
 Five read-only pages: Overview (current machine status and attention), Machines (latest signed samples and hourly history), Resources (inventory), FinOps (traffic, storage and billing), and Activity (updater audit). After Access, old bookmarks for Compute, Projects and Network navigate to Resources; Policies navigates to Overview. The native v1 disconnected response stays supported without probing unsupported machine/audit endpoints. No chart library or new backend endpoint is used.
 
@@ -38,8 +38,9 @@ Private build: `VITE_INFRA_PRIVATE=1 npm run build` (after normal demo preparati
 
 The FinOps panel belongs to the **private** workspace. It uses an optional response
 from the already authenticated `GET /api/v1/dashboard`, not a browser call to GitHub.
-Version 14 reads the personal account’s current UTC month with the Worker’s
-existing read token. See the [owner’s release check](../../runbooks/PRIVATE_DASHBOARD.md#current-deployment).
+Since v14 the Worker has read the personal account’s current UTC month with its
+existing read token. [MonoInfra's v15 check](../../runbooks/PRIVATE_DASHBOARD.md#current-deployment)
+confirmed the signed-in panel displays figures.
 This is on-demand usage evidence, not an invoice or a scheduled collector.
 
 When the private client sends `X-Infra-View: finops-v1`
