@@ -14,15 +14,26 @@ test('synthetic records use the exact production decoders',()=>{
   assert.deepEqual(decodeServices(valid.services,t),valid.services);
 });
 test('service records accept null evidence without substituting zero',()=>{
-  const service={...valid.services!,actions:{private_minutes:null,included_minutes:null},ci:{state:null,finished_unix:null},backup:{last_success_unix:null}};
+  const service={...valid.services!,actions:{private_minutes:null,compute_used_usd:null,compute_included_usd:null},ci:{state:null,finished_unix:null},backup:{last_success_unix:null}};
+  assert.deepEqual(decodeServices(service,t),service);
+});
+test('services accept zero included USD and fractional values without inventing a quota',()=>{
+  const service={...valid.services!,actions:{private_minutes:1.5,compute_used_usd:.125,compute_included_usd:0}};
+  assert.deepEqual(decodeServices(service,t),service);
+});
+test('service observation is oldest source; newer individual timestamps are valid',()=>{
+  const service={...valid.services!,observed_unix:t-180,backup:{last_success_unix:t+60},ci:{state:'success',finished_unix:t}};
   assert.deepEqual(decodeServices(service,t),service);
 });
 test('services reject extra fields, impossible dates, timestamp contradictions, bad counts and duplicate expiry IDs',()=>{
   const s=valid.services!;
   for(const bad of [
-    null,{...s,extra:'private'},{...s,observed_unix:t+61},{...s,actions:{private_minutes:-1,included_minutes:2000}},
-    {...s,actions:{private_minutes:1.5,included_minutes:2000}},{...s,actions:{private_minutes:0,included_minutes:0}},
-    {...s,backup:{last_success_unix:t+1}},{...s,ci:{state:'unknown',finished_unix:null}},
+    null,{...s,extra:'private'},{...s,observed_unix:t+61},{...s,actions:{...s.actions,private_minutes:-1}},
+    {...s,actions:{...s.actions,compute_used_usd:Infinity}}, {...s,actions:{...s.actions,compute_included_usd:NaN}},
+    {...s,actions:{...s.actions,compute_used_usd:-.1}}, {...s,actions:{...s.actions,compute_included_usd:-.1}},
+    {...s,actions:{private_minutes:0,included_minutes:0}}, {...s,actions:{...s.actions,extra:1}},
+    {...s,actions:{private_minutes:null,compute_used_usd:0}},
+    {...s,backup:{last_success_unix:t+61}},{...s,ci:{state:'unknown',finished_unix:null}},
     {...s,expiries:[{id:'hosting',date:'2027-02-29'}]},{...s,expiries:[{id:'hosting',date:'2027-01-01'},{id:'hosting',date:'2027-01-02'}]},
     {...s,expiries:[{id:'a\n',date:'2027-01-01'}]},{...s,expiries:[{id:'unexpected',date:'2027-01-01'}]}
   ])assert.throws(()=>decodeServices(bad,t),/Invalid/);

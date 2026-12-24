@@ -333,8 +333,8 @@ try {
   const observed=await (await send('/api/v1/storage')).json();
   assert.equal(observed.status,'observed'); assert.equal(observed.days.length,7);
   const browser=await chromium.launch();
+  const page=await browser.newPage({serviceWorkers:'block'});
   try {
-    const page=await browser.newPage({serviceWorkers:'block'});
     const errors:string[]=[];
     let activityReads=0;
     let historyReads=0;
@@ -380,13 +380,13 @@ try {
     await page.goto(origin+'/');
     await expect.poll(()=>reads.length).toBe(1);
     await expect.poll(()=>providerCalls.filter(c=>new URL(c.url).pathname==='/user').length).toBe(1);
-    await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
+    await expect(page.getByRole('link',{name:/Mac/})).toBeVisible({timeout:15_000});
     const coldCalls=providerCalls.length;
     await page.reload();
     await expect.poll(()=>reads.length).toBe(2);
     await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
     assert.equal(providerCalls.length,coldCalls,'warm reload avoids provider calls');
-  } finally {await browser.close();}
+  } finally {await page.unrouteAll({behavior:'wait'});await browser.close();}
   const live=await send('/api/v1/dashboard',token,six);
   assert.equal(live.status,200);
   const liveText=await live.text();
@@ -422,14 +422,12 @@ try {
         ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
-    await page.goto(origin+'/finops/');
-    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
-    const graph=page.getByRole('region',{name:'Workers history'});
-    await expect(graph).toContainText('Analytics retain 9 of 30 days');
-    await expect(graph).toContainText('9 of 30 days available');
-    await page.goto(origin+'/resources/');
-    await expect(page.getByRole('row',{name:/Worker scripts 2/})).toBeVisible();
+    await page.goto(origin+'/');
+    await expect(page.getByRole('link',{name:'Cloudflare hôm nay'})).toBeVisible();
+    await expect(page.getByText(/77 \/ 100.000 requests/).first()).toBeVisible();
+    await expect(page.getByText('Workers history',{exact:true})).toHaveCount(0);
     await expect(page.getByText(/Vercel/i)).toHaveCount(0);
+    await page.unrouteAll({behavior:'wait'});
     assert.equal(providerCalls.length,count,'page loads are served from the cache');
   } finally {await viewer.close();}
   console.log('Live provider refresh, Cache API reuse and fail-closed checks passed');

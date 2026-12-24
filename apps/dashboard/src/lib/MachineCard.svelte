@@ -2,6 +2,7 @@
  import {num,gb,when,ago,unknown,levelLabel,type Card} from './presentation';
  let {card,now,detail=false}:{card:Card,now:number,detail?:boolean}=$props();
  let open=$state(false);
+ const showTemperature=$derived(detail&&(card.id!=='vps'||card.temperature!==null));
 </script>
 <article class="machine panel" class:detail>
  <div class="machine-title">
@@ -14,13 +15,28 @@
    </div>
  </div>
  {#if detail}<p class="muted">Lần cập nhật cuối: {card.r?when(card.r.observed)+' · '+ago(card.r.observed,now):unknown}</p>{/if}
- <div class="meters">
+ <div class="meters" class:four-metrics={showTemperature}>
  {#each card.metrics as m}
  <div class="metric" data-level={m.level}>
-  <div class="split"><span>{m.name}</span><b>{m.value==null?unknown:num(m.value)+'%'}{#if m.level==='warn'||m.level==='danger'} <small>· {levelLabel[m.level]}</small>{/if}</b></div>
+  <div class="split"><span>{m.name}</span><b>{m.value==null?unknown:num(m.value)+'%'}{#if m.level==='warn'||m.level==='danger'}<small>{' · '+levelLabel[m.level]}</small>{/if}</b></div>
   {#if m.value!=null}<progress aria-label={m.name} max="100" value={m.value}></progress>{:else}<span class="no-meter"></span>{/if}
   {#if detail&&m.free!=null}<small>Còn {gb(m.free)}</small>{/if}
  </div>
  {/each}
+ {#if showTemperature}
+ <div class="metric temperature" data-level={card.thermalLevel}>
+  <div class="split"><span>Nhiệt độ</span><b>{card.temperature??unknown}{#if card.id!=='mac'&&(card.thermalLevel==='warn'||card.thermalLevel==='danger')}<small>{' · '+levelLabel[card.thermalLevel]}</small>{/if}</b></div>
+ </div>
+ {/if}
  </div>
 </article>
+
+<style>
+ .detail .meters.four-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .detail .metric{min-width:0}
+ .detail .metric .split{display:grid;gap:2px}
+ .temperature{overflow-wrap:anywhere}
+ @media(max-width:720px){
+   .detail .meters.four-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+</style>

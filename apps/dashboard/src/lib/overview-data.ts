@@ -7,7 +7,7 @@ import type {Sample} from './machine.ts';
 
 export type Services={
   observed_unix:number;
-  actions:{private_minutes:number|null;included_minutes:number|null};
+  actions:{private_minutes:number|null;compute_used_usd:number|null;compute_included_usd:number|null};
   ci:{state:'success'|'failure'|'running'|null;finished_unix:number|null};
   backup:{last_success_unix:number|null};
   expiries:{id:string;date:string}[];
@@ -23,11 +23,11 @@ function date(v:unknown):v is string {
 export function decodeServices(v:unknown,now:number):Services{
   if(!exact(v,['observed_unix','actions','ci','backup','expiries'])
     ||!integer(v.observed_unix,now+60)||Number(v.observed_unix)<1700000000)throw Error('Invalid services');
-  const timestamp=(n:unknown)=>n===null||(integer(n,Math.min(Number(v.observed_unix),now+60))&&Number(n)>=1700000000);
+  const timestamp=(n:unknown)=>n===null||(integer(n,now+60)&&Number(n)>=1700000000);
   const a=v.actions,c=v.ci,b=v.backup;
-  if(!exact(a,['private_minutes','included_minutes'])||
-    !(a.private_minutes===null||integer(a.private_minutes,Number.MAX_SAFE_INTEGER))||
-    !(a.included_minutes===null||(integer(a.included_minutes,Number.MAX_SAFE_INTEGER)&&Number(a.included_minutes)>0))||
+  const amount=(n:unknown)=>n===null||typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=Number.MAX_SAFE_INTEGER;
+  if(!exact(a,['private_minutes','compute_used_usd','compute_included_usd'])||
+    ![a.private_minutes,a.compute_used_usd,a.compute_included_usd].every(amount)||
     !exact(c,['state','finished_unix'])||![null,'success','failure','running'].includes(c.state as never)||!timestamp(c.finished_unix)||
     !exact(b,['last_success_unix'])||!timestamp(b.last_success_unix)||
     !Array.isArray(v.expiries)||v.expiries.length>64)throw Error('Invalid services');
@@ -77,26 +77,30 @@ export function createOverviewData(publish:(v:OverviewData)=>void,opts:{
   const send=(delta:Partial<OverviewData>)=>{state={...state,...delta};publish(state);};
   let active=false,request:AbortController|null=null,interval:ReturnType<typeof setInterval>|undefined,
     staleTimer:ReturnType<typeof setTimeout>|undefined,expiry:ReturnType<typeof setTimeout>|undefined,
-    lastAttempt:number|null=null,staleMarker:number|null=null,recheckAt:number|null=null;
-  const purge=()=>{clearTimeout(expiry);clearTimeout(staleTimer);recheckAt=null;staleMarker=null;request?.abort();request=null;send({...initialOverviewData(),status:'denied',pending:false});};
+    lastAttempt:number|null=null,staleMarker:number|null=null,recheckAt:number|null=null,billingNeedsRefresh=false;
+  const purge=()=>{clearTimeout(expiry);clearTimeout(staleTimer);recheckAt=null;staleMarker=null;billingNeedsRefresh=false;request?.abort();request=null;send({...initialOverviewData(),status:'denied',pending:false});};
+  // Billing evidence has a deliberately short, month-bounded receipt. Its
+  // expiry is not evidence that the owner's Access login itself expired.
+  const usableBilling=(billing:BillingView):BillingView=>
+    billing.state==='ready'&&(now()>=billing.expiresAt||billing.summary.period!==new Date(now()).toISOString().slice(0,7))
+      ?{state:'unavailable'}:billing;
   const checkExpiry=()=>{
-    if(state.billing.state==='ready'&&(now()>=state.billing.expiresAt||state.billing.summary.period!==new Date(now()).toISOString().slice(0,7))){
-      purge();return true;
-    }
-    return false;
+    const billing=usableBilling(state.billing);
+    if(billing===state.billing)return false;
+    clearTimeout(expiry);billingNeedsRefresh=true;send({billing});return true;
   };
   function scheduleExpiry(){
     clearTimeout(expiry);checkExpiry();
     if(state.billing.state==='ready'){
       const d=new Date(now()),nextMonth=Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1);
-      expiry=setTimeout(checkExpiry,Math.max(0,Math.min(state.billing.expiresAt,nextMonth)-now()));
+      expiry=setTimeout(()=>{if(checkExpiry()&&visible())void refresh();},Math.max(0,Math.min(state.billing.expiresAt,nextMonth)-now()));
     }
   }
   // Manual redirect distinguishes expired Access from actual transport failure;
   // do not follow login redirects or retain evidence past an explicit denial.
   const fetcher:typeof fetch=async(input,init)=>{
     const r=await (opts.fetcher??fetch)(input,{...init,redirect:'manual'});
-    if(r.type==='opaqueredirect'||r.redirected||r.status===401||r.status===403||r.status>=300&&r.status<400)throw new AccessDenied();
+    if(r.type==='opaqueredirect'||r.redirected||r.status===401||r.status===403||[301,302,303,307,308].includes(r.status))throw new AccessDenied();
     return r;
   };
   async function readExtra(path:string,signal:AbortSignal){
@@ -105,7 +109,7 @@ export function createOverviewData(publish:(v:OverviewData)=>void,opts:{
   }
   async function refresh(){
     if(!active||!visible()||request||state.status==='denied')return;
-    if(checkExpiry())return;lastAttempt=now();
+    checkExpiry();billingNeedsRefresh=false;lastAttempt=now();
     const c=new AbortController();request=c;
     send({pending:true,status:state.lastRead===null?'loading':state.status});
     const timeout=setTimeout(()=>c.abort(),40_000);
@@ -134,9 +138,10 @@ export function createOverviewData(publish:(v:OverviewData)=>void,opts:{
       const value=<T>(r:PromiseSettledResult<T>,old:T):T=>r.status==='fulfilled'?r.value:retain(r)?old:null as T;
       const snapshot=main.status==='fulfilled'?main.value.snapshot:retain(main)?state.snapshot:null;
       const billing=main.status==='fulfilled'?main.value.billing:retain(main)?state.billing:{state:'not_connected'} as const;
-      send({status:network?'offline':main.status==='fulfilled'?'ready':'error',pending:false,snapshot,billing,
+      send({status:network?'offline':main.status==='fulfilled'?'ready':'error',pending:false,snapshot,billing:usableBilling(billing),
         machines:value(machines,state.machines),services:value(services,state.services),events:value(events,state.events),history:value(trend,state.history),
         lastRead:results.some(r=>r.status==='fulfilled'&&r.value!==null)?now():state.lastRead});
+      if(state.billing.state==='ready')billingNeedsRefresh=false;
       scheduleExpiry();
       if(main.status==='fulfilled'&&snapshot&&'observed_unix' in snapshot&&now()-snapshot.observed_unix*1000>STALE_MS&&staleMarker!==snapshot.observed_unix){
         staleMarker=snapshot.observed_unix;clearTimeout(staleTimer);recheckAt=now()+RECHECK_MS;armStale();
@@ -151,14 +156,14 @@ export function createOverviewData(publish:(v:OverviewData)=>void,opts:{
   }
   function stopInterval(){clearInterval(interval);interval=undefined;}
   function visibility(){
-    checkExpiry();stopInterval();clearTimeout(staleTimer);
+    const billingExpired=checkExpiry();stopInterval();clearTimeout(staleTimer);
     if(!visible())return;
-    if(recheckAt!==null&&now()>=recheckAt||lastAttempt===null||now()-(state.lastRead??lastAttempt)>=REFRESH_MS){recheckAt=null;void refresh();}
+    if(billingExpired||billingNeedsRefresh||recheckAt!==null&&now()>=recheckAt||lastAttempt===null||now()-(state.lastRead??lastAttempt)>=REFRESH_MS){recheckAt=null;void refresh();}
     else armStale();
     interval=setInterval(()=>void refresh(),REFRESH_MS);
   }
-  function restored(e:PageTransitionEvent){if(e.persisted){send({...initialOverviewData()});lastAttempt=null;visibility();}else checkExpiry();}
-  function hidden(){request?.abort();request=null;clearTimeout(expiry);clearTimeout(staleTimer);stopInterval();send(initialOverviewData());lastAttempt=null;staleMarker=null;recheckAt=null;}
+  function restored(e:PageTransitionEvent){if(e.persisted){send({...initialOverviewData()});lastAttempt=null;visibility();}else if(checkExpiry()&&visible())void refresh();}
+  function hidden(){request?.abort();request=null;clearTimeout(expiry);clearTimeout(staleTimer);stopInterval();send(initialOverviewData());lastAttempt=null;staleMarker=null;recheckAt=null;billingNeedsRefresh=false;}
   function online(){if(visible()&&state.status!=='denied')void refresh();}
   function offline(){if(state.status!=='denied')send({status:'offline'});}
   function expired(e:MessageEvent){if(e.data?.type==='access-session-expired')purge();}

@@ -166,12 +166,12 @@ try {
     // Do not expose raw account or per-SKU detail on the overview.
     await expect(page.getByText(account,{exact:true})).toHaveCount(0);
     await expect(page.getByText('example-runner',{exact:true})).toHaveCount(0);
-    await expect(page.getByText(/0[,.]00000000025/).first()).toBeVisible();
+    await expect(page.getByText(/dưới \$0,01/).first()).toBeVisible();
     browserToken=wrongOwner;
     await page.reload();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByText(account,{exact:true})).toHaveCount(0);
-    await expect(page.getByText(/0[,.]00000000025/)).toHaveCount(0);
+    await expect(page.getByText(/dưới \$0,01/)).toHaveCount(0);
     assert.equal(dashboardReads,2);
     assert.deepEqual(pageErrors,[]);
     assert.deepEqual(unexpectedBrowserRequests,[]);

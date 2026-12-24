@@ -21,7 +21,7 @@ test('fixture owner overview and detail pages are legible and accessible',async(
   await page.route('**/api/v1/dashboard',r=>r.fulfill({headers:{'cache-control':'private, no-store'},
     json:r.request().headers()['x-infra-view']==='finops-v1'?{inventory,github_billing_view:month}:inventory}));
   let healthy=true;
-  await page.route('**/api/v1/services',r=>r.fulfill({json:{observed_unix:now,actions:{private_minutes:healthy?120:1880,included_minutes:2000},ci:{state:healthy?'success':'failure',finished_unix:now-300},backup:{last_success_unix:now-(healthy?3600:97*3600)},expiries:[{id:'hosting',date:healthy?'2027-08-18':'2026-04-28'},{id:'vps',date:'2027-11-29'}]}}));
+  await page.route('**/api/v1/services',r=>r.fulfill({json:{observed_unix:now,actions:{private_minutes:healthy?120:1880,compute_used_usd:healthy?0.72:16.92,compute_included_usd:18},ci:{state:healthy?'success':'failure',finished_unix:now-300},backup:{last_success_unix:now-(healthy?3600:97*3600)},expiries:[{id:'hosting',date:healthy?'2027-08-18':'2026-04-28'},{id:'vps',date:'2027-11-29'}]}}));
   const days=Array.from({length:7},(_,i)=>[midnight-(7-i)*day,1000+i*120,24+i,i+3]);
   await page.route('**/api/v1/storage',r=>r.fulfill({json:{status:'observed',days}}));
   const event={node:'thinkpad-e480',trace:'a'.repeat(32),action:'sample',code:'accepted',observed:now-120,sent:now-110,version:1,target:1,elapsed_ms:4};
@@ -29,22 +29,31 @@ test('fixture owner overview and detail pages are legible and accessible',async(
   const latest={schema:2,cpu_bp:1250,memory_bytes:[8000000000,3000000000],root_bytes:[40000000000,19000000000],
     uptime_s:64000,swap_bytes:null,load_x100:null,network_bps:null,psi_bp:null,mem_pressure:null,thermal:null,temp_dc:null,cpu_limit_pct:null};
   const ids=['mac','thinkpad-e480','vps'] as const;
-  await page.route('**/api/v1/machines',r=>r.fulfill({json:[
+  const samples=()=>[
     {...latest,node:ids[0],observed:now-121,mem_pressure:'normal',thermal:healthy?'nominal':'serious',root_bytes:[40000000000,healthy?19000000000:1300000000]},
-    {...latest,node:ids[1],observed:now-110,temp_dc:healthy?425:912,psi_bp:{cpu:null,memory:[0,healthy?999:1000,0,0,0,0],io:null}},
-    {...latest,node:ids[2],observed:now-(healthy?120:1320),memory_bytes:[4000000000,healthy?1400000000:400000000],psi_bp:healthy?{cpu:null,memory:[0,0,0,0,0,0],io:null}:null}]}));
-  let historyCalls=0,mode:'ok'|'fail'|'empty'='ok';
-  const rows=ids.flatMap((node,h)=>Array.from({length:60},(_,i)=>({node,hour:now-i*3600,samples:10,
-    cpu_bp:i===3?0:1200+h*300+Math.round(630*Math.cos(i)),memory_used:420+i%20,memory_total:800,root_used:62+h,root_total:100,
-    temp_dc_max:node!=='thinkpad-e480'?null:420+Math.round(40*Math.sin(i)),rx_bps:null,tx_bps:null,load1_x100:null,swap_used:null,swap_total:null,
-    psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,psi_io_bp:null,mem_pressure_max:null,thermal_max:node==='mac'?[0,0,1,1,2,1,0,0][i%8]:null,cpu_limit_min:null})).filter((_,i)=>i!==5&&i!==7));
-  await page.route('**/api/v1/machine-history',r=>{historyCalls++;return mode==='fail'?r.fulfill({status:503}):r.fulfill({json:mode==='empty'?[]:rows});});
+    {...latest,node:ids[1],observed:now-110,cpu_bp:2340,memory_bytes:[8000000000,1800000000],temp_dc:healthy?425:912,psi_bp:{cpu:null,memory:[0,healthy?999:1000,0,0,0,0],io:null}},
+    {...latest,node:ids[2],observed:now-(healthy?120:1320),cpu_bp:780,memory_bytes:[4000000000,healthy?1400000000:400000000],psi_bp:healthy?{cpu:null,memory:[0,0,0,0,0,0],io:null}:null}];
+  await page.route('**/api/v1/machines',r=>r.fulfill({json:samples()}));
+  let historyCalls=0;
+  const rows=()=>samples().flatMap((sample,h)=>Array.from({length:60},(_,i)=>({
+    node:sample.node,hour:now-i*3600,samples:10,
+    cpu_bp:i===0?sample.cpu_bp:i===3?0:Math.max(0,sample.cpu_bp+Math.round(630*Math.sin(i))),
+    memory_used:i===0?sample.memory_bytes[0]-sample.memory_bytes[1]:Math.round(sample.memory_bytes[0]*(.45+.06*Math.cos(i))),
+    memory_total:sample.memory_bytes[0],
+    root_used:i===0?sample.root_bytes[0]-sample.root_bytes[1]:Math.round((sample.root_bytes[0]-sample.root_bytes[1])*(1-i/300)),
+    root_total:sample.root_bytes[0],
+    temp_dc_max:sample.node!=='thinkpad-e480'?null:i===0?sample.temp_dc:Math.round(sample.temp_dc!+40*Math.sin(i)),
+    rx_bps:null,tx_bps:null,load1_x100:null,swap_used:null,swap_total:null,
+    psi_cpu_bp:null,psi_memory_bp:null,psi_memory_full_bp:null,psi_io_bp:null,mem_pressure_max:null,
+    thermal_max:sample.node==='mac'?(i===0?(sample.thermal==='serious'?2:0):[0,0,1,1,2,1,0,0][i%8]):null,cpu_limit_min:null
+  })).filter(r=>r.hour!==now-5*3600&&r.hour!==now-7*3600));
+  await page.route('**/api/v1/machine-history',r=>{historyCalls++;return r.fulfill({json:rows()});});
   for(const [width,theme] of [[1280,'light'],[1280,'dark'],[390,'light'],[390,'dark']] as const){
     await page.setViewportSize({width,height:width===390?844:900});
     await page.emulateMedia({colorScheme:theme});
     for(const scenario of ['healthy','warning','mac','thinkpad'] as const){
       healthy=scenario==='healthy';
-      inventory.traffic.account.errors=healthy?0:9;
+      inventory.traffic.account.errors=healthy?0:5520;
       inventory.traffic.account.requests=healthy?1500:92000;
       (inventory as typeof inventory & {reference:{threshold_pct:number|null}}).reference.threshold_pct=healthy?null:90;
       const path=scenario==='mac'?'/machines/mac/':scenario==='thinkpad'?'/machines/thinkpad-e480/':'/';
@@ -56,9 +65,12 @@ test('fixture owner overview and detail pages are legible and accessible',async(
       if(scenario==='healthy'){
         await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
         await expect(page.getByText('Backup Vaultwarden',{exact:true})).toBeVisible();
+        await expect(page.getByText(/Actions private 120 phút/).first()).toBeVisible();
       }else if(scenario==='warning'){
-        await expect(page.getByText(/Mac: disk 96[,.]8/).first()).toBeVisible();
-        await expect(page.getByText(/9 lỗi/).first()).toBeVisible();
+        await expect(page.getByText(/Mac: Disk 96[,.]8/).first()).toBeVisible();
+        await expect(page.getByText(/5[.,]520 lỗi/).first()).toBeVisible();
+        await expect(page.getByText(/94%/).first()).toBeVisible();
+        await expect(page.getByText(/Actions private 1[.,]880 phút/).first()).toBeVisible();
       }else{
         await expect(page.getByRole('link',{name:'Về tổng quan'})).toBeVisible();
         await expect(page.getByRole('button',{name:'7 ngày'})).toBeVisible();
@@ -66,7 +78,17 @@ test('fixture owner overview and detail pages are legible and accessible',async(
         await page.keyboard.press('Enter');
         await page.getByRole('button',{name:'24 giờ'}).click();
       }
-      if(scenario==='mac'||scenario==='thinkpad'){await expect(page.locator('[data-series]').first()).toBeVisible();await expect(page.getByRole('slider').first()).toBeVisible();await page.getByRole('slider').first().focus();await page.keyboard.press('ArrowLeft');}
+      if(scenario==='mac'||scenario==='thinkpad'){await expect(page.locator('[data-series]').first()).toBeVisible();await expect(page.getByRole('slider').first()).toBeVisible();await page.getByRole('slider').first().focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('End');
+        const machine=scenario==='mac'?'mac':'thinkpad-e480';
+        const current=samples().find(m=>m.node===machine)!;
+        await expect(page.locator('.detail .meters .metric')).toHaveCount(4);
+        if(scenario==='mac')await expect(page.locator('[data-series="mac:Temperature"] .axis span')).toHaveText(['Quá nóng','Nóng','Hơi ấm','Bình thường']);
+        const percent=(x:number)=>x.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%';
+        for(const [metric,value] of [['CPU',percent(current.cpu_bp/100)],['RAM',percent(100*(1-current.memory_bytes[1]/current.memory_bytes[0]))],['Disk',percent(100*(1-current.root_bytes[1]/current.root_bytes[0]))],['Temperature',machine==='mac'?'Nóng':'91,2 °C']] as const){
+          await expect(page.locator('[data-series="'+machine+':'+metric+'"]').locator('strong').first()).toHaveText(value);
+        }
+        await page.evaluate(()=>{(document.activeElement as HTMLElement|null)?.blur()});
+}
       if(process.env.INFRA_TEST_CAPTURE)await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'/'+scenario+'-'+width+'-'+theme+'.png',fullPage:true,animations:'disabled'});
     }
   }
