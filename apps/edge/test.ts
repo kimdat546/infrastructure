@@ -177,7 +177,7 @@ try {
       load1_x100:401,swap_used:151,swap_total:1000,psi_cpu_bp:1501,psi_memory_bp:3001,psi_memory_full_bp:201,psi_io_bp:20,
       temp_dc_max:600,mem_pressure_max:2,thermal_max:3,cpu_limit_min:70},
     {node:'vps',hour,samples:1,cpu_bp:500,memory_used:null,memory_total:null,root_used:150,root_total:200,rx_bps:10,tx_bps:4,...none}]);
-  for(const item of ['audit','activity','storage','machines','machine-history']){
+  for(const item of ['audit','activity','storage','machines','machine-history','services']){
     const path='/api/v1/'+item;
     assert.equal((await send(path,'')).status,401);
     assert.equal((await send(path,issue({email:'wrong@example.test'}))).status,401);
@@ -204,6 +204,13 @@ try {
   assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
   assert.equal((await send('/api/v1/activity')).status,503);
   assert(providerCalls.length>0 && providerCalls.length<=31);
+  // With each provider denied, the signed read still returns the exact services DTO.
+  const sr=await send('/api/v1/services',longRead),sv=await sr.json();
+  assert.equal(sr.status,200);assert.equal(sr.headers.get('cache-control'),'private, no-store');
+  assert(Number.isSafeInteger(sv.observed_unix)&&sv.observed_unix>=now-60&&sv.observed_unix<=Math.floor(Date.now()/1000));
+  assert.deepEqual(sv,{observed_unix:sv.observed_unix,actions:{private_minutes:null,included_minutes:null},
+    ci:{state:null,finished_unix:null},backup:{last_success_unix:null},
+    expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
   const inventory=[Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
   const midnight=inventory[0]-inventory[0]%86400;
   const days=Array.from({length:30},(_,i)=>[midnight-(30-i)*86400,100+i,0,i]);

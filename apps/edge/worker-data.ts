@@ -5,6 +5,7 @@ import {hosts} from '../dashboard/src/lib/machine';
 import api from './api.wasm';
 import storageQuery from './storage.graphql';
 import {storageEvidence} from './storage';
+import {servicesRead} from './services';
 import {common,deny,type AccessEnv} from './worker-http';
 
 import {monthlyRead,wasmProject} from './github-monthly';
@@ -79,6 +80,7 @@ function json(value:unknown){
 }
 export async function supplemental(path:string,env:Env,ctx?:WaitUntil){
   const now=Math.floor(Date.now()/1000);
+  if(path==='/api/v1/services')return json(await servicesRead(env,defaultCache()));
   if(path==='/api/v1/storage'){
     return json(await storageEvidence(defaultCache(),env.CF_READ_TOKEN,storageQuery,fetch,now));
   }
