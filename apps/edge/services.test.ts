@@ -16,7 +16,8 @@ const account='0'.repeat(32),priv=owner+'/fixture-private',pub=owner+'/fixture-p
 const run={id:42,run_attempt:2,head_branch:'main',event:'push',path:'.github/workflows/ci.yml',repository:{full_name:repo},status:'completed',conclusion:'success'};
 const done='2026-12-23T01:02:03Z', uploaded='2026-12-24T06:34:56.123Z',key='recent/20261221T123456Z-000000000000001a.cms';
 const publicCI={state:'success',finished_unix:Date.parse(done)/1000},publicBackup={last_success_unix:Math.floor(Date.parse(uploaded)/1000)};
-const line=(repositoryName=priv,quantity=12)=>({repositoryName,date:'2026-12-22',product:'Actions',sku:'Actions Linux',quantity,unitType:'minutes'});
+const line=(repositoryName=priv,quantity=12)=>({repositoryName,date:'2026-12-22T00:00:00Z',product:'actions',sku:'Actions Linux',quantity,unitType:'Minutes',
+  grossAmount:.072,discountAmount:.08,netAmount:0,pricePerUnit:.006});
 const objects=(rows:any[],more=false,cursor?:string)=>({success:true,result:rows,result_info:{is_truncated:more,...(cursor?{cursor}:{})}});
 type Tweak=(u:URL,data:any,init:RequestInit)=>any;
 function harness(tweak:Tweak=(_u,d)=>d){
@@ -30,8 +31,10 @@ function harness(tweak:Tweak=(_u,d)=>d){
     assert(cf||u.origin==='https://api.github.com');assert.equal(new Headers(init.headers).get('authorization'),'Bearer '+(cf?env.CF_READ_TOKEN:env.GH_READ_TOKEN));
     let d:any;
     if(u.pathname==='/users/'+owner+'/settings/billing/usage')
-      d={usageItems:[line(),{...line(),sku:'Actions Windows',quantity:7},line(pub,999),{...line(),sku:'Storage',unitType:'GigabyteHours',quantity:.5}]};
-    else if([priv,pub].includes(u.pathname.slice(7))&&u.pathname.startsWith('/repos/'))
+      d={usageItems:[line(),{...line(),sku:'Actions Windows',quantity:7},line(pub,999),{...line(),sku:'Actions storage',unitType:'GigabyteHours',quantity:.5}]};
+    else if(u.pathname==='/user')d={login:owner,plan:{name:'pro'},profile:'private-profile-marker'};
+    else if(([priv,pub,owner+'/another-private',owner+'/another-public'].includes(u.pathname.slice(7))||
+      /^budget-[0-9]+-private$/.test(u.pathname.split('/').at(-1)??''))&&u.pathname.startsWith('/repos/'+owner+'/'))
       d={full_name:u.pathname.slice(7),visibility:u.pathname.endsWith('private')?'private':'public',private:u.pathname.endsWith('private')};
     else if(u.pathname==='/repos/'+repo+'/actions/workflows/ci.yml/runs'){
       assert.equal(u.search,'?branch=main&event=push&per_page=1');d={total_count:4,workflow_runs:[run]};
@@ -50,8 +53,8 @@ test('services projects only raw private runner minutes, last job finish and act
   const h=harness(),s=await h.read();
   assert.deepEqual(s,{observed_unix:now,actions:{private_minutes:19,included_minutes:null},ci:publicCI,backup:publicBackup,
     expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
-  const n=h.calls.length;assert.equal(n,7);await h.read();assert.equal(h.calls.length,n);
-  for(const forbidden of [pub,priv,account,key,env.GH_READ_TOKEN,env.CF_READ_TOKEN,'/infrastructure','lock-test'])
+  const n=h.calls.length;assert.equal(n,8);await h.read();assert.equal(h.calls.length,n);
+  for(const forbidden of [pub,priv,account,key,env.GH_READ_TOKEN,env.CF_READ_TOKEN,'/infrastructure','lock-test','private-profile-marker','"name":"pro"'])
     assert(!JSON.stringify([s,...h.vals.keys(),...h.vals.values()]).includes(forbidden));
 });
 test('zero needs affirmative scope evidence; empty report/month is unknown, no guessed plan allowance',async()=>{
@@ -130,17 +133,98 @@ test('null lasts under five minutes; healthy services stay cached one hour; port
   failed=false;h.time(ms+299000);assert.equal((await h.read()).actions.private_minutes,null);assert.equal(h.calls.length,n);
   h.time(ms+300000);assert.equal((await h.read()).actions.private_minutes,19);assert.equal(h.calls.length,n+3);
   h.time(ms+3599000);await h.read();assert.equal(h.calls.length,n+3);
-  h.time(ms+3600000);await h.read();assert.equal(h.calls.length,n+7);
+  h.time(ms+3600000);await h.read();assert.equal(h.calls.length,n+8);
   h.time(Date.parse('2027-01-01T00:00:01Z'));assert.equal((await h.read()).actions.private_minutes,null);
   assert(h.calls.some(c=>c.endsWith('?year=2027&month=1')));
 });
 test('bounded total calls incl pagination; disjoint budgets; no object GET; never use partial newest',async()=>{
   let pages=0;const h=harness((u,d)=>!u.pathname.endsWith('/objects')?d:objects([{key,last_modified:done}],true,'next-'+(++pages)));
   const s=await h.read();assert.equal(pages,8);assert.equal(s.backup.last_success_unix,null);assert.deepEqual(s.ci,publicCI);
-  assert.equal(s.actions.private_minutes,19);assert(h.calls.length+7<50);
+  assert.equal(s.actions.private_minutes,19);assert(h.calls.length+9<50);
 });
 test('services: absent tokens never fetch; concurrent readers share pending evidence',async()=>{
   const h=harness();const s=await h.read(1000,{GH_READ_TOKEN:'',CF_READ_TOKEN:''});
   assert.equal(h.calls.length,0);assert.equal(s.actions.private_minutes,null);assert.equal(s.backup.last_success_unix,null);assert.equal(s.ci.state,null);
-  const healthy=harness();await Promise.all([healthy.read(),healthy.read()]);assert.equal(healthy.calls.length,7);
+  const healthy=harness();await Promise.all([healthy.read(),healthy.read()]);assert.equal(healthy.calls.length,8);
+});
+
+test('true sanitized billing shape: UTC timestamp, bare names, lower-case product, capitalized units, four repo lookups',async()=>{
+  const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:[
+    line('fixture-private',12),
+    line(owner+'/another-private',23),
+    line('fixture-public',95),
+    line('another-public',64),
+    {...line('Fixture-Private',8),date:'2026-12-23'},
+    {...line('fixture-private',.25),sku:'Actions storage',unitType:'GigabyteHours'}
+  ]}:d);
+  const s=await h.read();
+  assert.deepEqual(s.actions,{private_minutes:43,included_minutes:null});
+  for(const name of ['fixture-private','fixture-public','another-private','another-public'])
+    assert.equal(h.calls.filter(c=>c==='/repos/'+owner+'/'+name).length,1);
+  for(const forbidden of ['private-profile-marker','fixture-private','another-private','fixture-public','another-public'])
+    assert(!JSON.stringify([s,...h.vals.values()]).includes(forbidden));
+});
+test('normalized duplicate across date, SKU and repo aliases and invalid numeric evidence fail closed',async()=>{
+  const dup=line('fixture-private');
+  const invalid=[
+    [dup,{...dup,date:'2026-12-22',repositoryName:owner.toUpperCase()+'/Fixture-Private',sku:'actions linux'}],
+    [{...dup,date:'2026-12-22T24:00:00Z'}],
+    [{...dup,date:'2026-12-22T00:00:60Z'}],
+    [{...dup,date:'2026-12-22T00:00:00+07:00'}],
+    [{...dup,date:'2026-11-30T00:00:00Z'}],
+    [{...dup,repositoryName:'some-other-owner/fixture-private'}],
+    [{...dup,repositoryName:'../../other'}],
+    [{...dup,quantity:1.5}],
+    ...['pricePerUnit','grossAmount','discountAmount','netAmount'].flatMap(field=>[
+      [{...dup,[field]:undefined}],[{...dup,[field]:-1}],[{...dup,[field]:'0'}]
+    ])
+  ];
+  for(const rows of invalid){
+    const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:rows}:d);
+    assert.equal((await h.read()).actions.private_minutes,null);
+    assert(!h.calls.some(c=>c==='/repos/'+priv));
+  }
+});
+test('independent /user plan evidence cannot infer a shared monetary allowance or erase private minutes',async()=>{
+  for(const response of [{login:owner,plan:{name:'free'}},{login:owner,plan:{name:'pro'}},
+    {login:owner,plan:{name:'future-unverified'}},{login:owner,plan:null},{login:owner},{login:'other',plan:{name:'free'}},
+    new Response('private-profile-marker',{status:401}),new Response('private-profile-marker',{status:403}),new Response('bad JSON')]){
+    const h=harness((u,d)=>u.pathname==='/user'?response:u.pathname.endsWith('/usage')?{usageItems:[line('fixture-private',20)]}:d);
+    const s=await h.read();assert.deepEqual(s.actions,{private_minutes:20,included_minutes:null});
+    assert.equal(h.calls.filter(c=>c==='/user').length,1);
+    for(const marker of ['private-profile-marker','future-unverified','"name":"free"','"name":"pro"'])
+      assert(!JSON.stringify([s,...h.vals.values()]).includes(marker));
+  }
+});
+test('plan failures retry after 5 minutes without refetching the successful monthly usage',async()=>{
+  let failed=true;
+  const h=harness((u,d,init)=>u.pathname==='/user'&&failed?
+    new Promise((_ok,no)=>init.signal!.addEventListener('abort',()=>no(Error('private failure')))):d);
+  assert.deepEqual((await h.read(30)).actions,{private_minutes:19,included_minutes:null});
+  failed=false;h.time(ms+299000);await h.read();assert.equal(h.calls.filter(c=>c==='/user').length,1);
+  h.time(ms+300000);await h.read();assert.equal(h.calls.filter(c=>c==='/user').length,2);
+  assert.equal(h.calls.filter(c=>c.includes('/settings/billing/usage?')).length,1);
+});
+
+test('full allowed enumeration budget including the separate plan check stays under 50 subrequests',async()=>{
+  const h=harness((u,d)=>{
+    if(u.pathname.endsWith('/usage'))return {usageItems:Array.from({length:14},(_,i)=>line('budget-'+i+'-private',1))};
+    if(u.pathname.endsWith('/jobs')){
+      const page=Number(u.searchParams.get('page'));
+      return {total_count:400,jobs:Array.from({length:100},(_,i)=>({id:(page-1)*100+i+1,
+        run_id:42,status:'completed',completed_at:done}))};
+    }
+    if(u.pathname.endsWith('/objects')){
+      const page=Number(u.searchParams.get('cursor')??1);
+      return objects([{key,last_modified:uploaded}],page<8,String(page+1));
+    }
+    return d;
+  });
+  const s=await h.read();
+  assert.deepEqual(s.actions,{private_minutes:14,included_minutes:null});
+  assert.deepEqual(s.ci,publicCI);
+  assert.deepEqual(s.backup,publicBackup);
+  assert.equal(h.calls.length,30);
+  assert.equal(h.vals.size,4);
+  assert.equal(h.calls.length+2*h.vals.size+1,39);
 });

@@ -31,6 +31,22 @@ async function gh(call:Call,token:string|undefined,path:string){
   return r.body;
 }
 
+// GitHub documents date-only rows; the actual report also uses UTC seconds.
+// Normalize both to day before duplicate detection (including case and owner aliases).
+function billingDay(value:unknown,month:string):string{
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}Z)?$/.test(value)||
+    value.slice(0,7)!==month)return bad();
+  const ms=Date.parse(value);
+  if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,value.length===10?10:19)!==value.slice(0,value.length===10?10:19))return bad();
+  return value.slice(0,10);
+}
+function billingRepo(value:unknown):string{
+  if(typeof value!=='string')return bad();
+  const lower=value.toLowerCase(),full=lower.includes('/')?lower:GITHUB_OWNER+'/'+lower;
+  if(!full.startsWith(GITHUB_OWNER+'/')||!/^[-\w.]{1,100}$/.test(full.slice(GITHUB_OWNER.length+1))||
+    /\/(?:\.|\.\.)$/.test(full))return bad();
+  return full;
+}
 async function minutes(call:Call,token:string|undefined,month:string){
   const [year,m]=month.split('-');
   const report=await gh(call,token,'/users/'+GITHUB_OWNER+'/settings/billing/usage?year='+year+'&month='+Number(m));
@@ -38,25 +54,23 @@ async function minutes(call:Call,token:string|undefined,month:string){
   if(!Array.isArray(rows)||rows.length===0||rows.length>25_000)return bad();
   const totals=new Map<string,number>(),seen=new Set<string>();
   for(const row of rows){
-    if(!obj(row)||typeof row.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date)||
-      row.date.slice(0,7)!==month||!Number.isFinite(Date.parse(row.date))||
-      new Date(row.date).toISOString().slice(0,10)!==row.date||typeof row.product!=='string'||!row.product||
+    if(!obj(row)||typeof row.product!=='string'||!row.product||
       typeof row.unitType!=='string'||!row.unitType||typeof row.sku!=='string'||!row.sku||
-      typeof row.quantity!=='number'||!Number.isFinite(row.quantity)||row.quantity<0)return bad();
+      !['quantity','discountAmount','grossAmount','netAmount','pricePerUnit'].every(k=>
+        typeof row[k]==='number'&&Number.isFinite(row[k])&&(row[k] as number)>=0))return bad();
+    const day=billingDay(row.date,month);
     if(row.product.toLowerCase()!=='actions')continue;
+    const full=billingRepo(row.repositoryName),sku=row.sku.toLowerCase();
+    const key=JSON.stringify([day,full,sku]);
+    if(seen.has(key))return bad();
+    seen.add(key);
     const unit=row.unitType.toLowerCase();
     if(unit!=='minutes'){
       // Known non-minute storage lines are not runner usage. Unknown units cannot prove a total.
       if(['gb-hours','gb-months','gigabyte-hours','gigabyte-months','gigabytehours','gigabytes','gigabytemonths'].includes(unit))continue;
       return bad();
     }
-    if(!natural(row.quantity)||typeof row.repositoryName!=='string')return bad();
-    const full=row.repositoryName.toLowerCase();
-    if(!full.startsWith(GITHUB_OWNER+'/')||!/^[-\w.]{1,100}$/.test(full.slice(GITHUB_OWNER.length+1))||
-      /\/(?:\.|\.\.)$/.test(full))return bad();
-    const key=JSON.stringify([row.date,full,row.sku]);
-    if(seen.has(key))return bad();
-    seen.add(key);
+    if(!natural(row.quantity))return bad();
     const sum=(totals.get(full)??0)+row.quantity;
     if(!natural(sum))return bad();
     totals.set(full,sum);
@@ -70,6 +84,18 @@ async function minutes(call:Call,token:string|undefined,month:string){
     if(repo.private)sum+=qty;
   }
   return natural(sum)?sum:bad();
+}
+
+// Check the authenticated account's plan separately from monthly usage. A
+// verified Free/Pro plan is not proof of a minute allowance: current GitHub
+// docs express included compute in dollars shared with other compute products.
+// Cache only this boolean evidence, never the name or full /user response.
+async function planKnown(call:Call,token:string|undefined):Promise<true>{
+  const user=await gh(call,token,'/user');
+  if(typeof user.login!=='string'||user.login.toLowerCase()!==GITHUB_OWNER||
+    !obj(user.plan)||typeof user.plan.name!=='string'||
+    !['free','pro'].includes(user.plan.name.toLowerCase()))return bad();
+  return true;
 }
 
 // updated_at on a workflow run is *not* a finish time. Use only completed
@@ -138,7 +164,7 @@ export async function servicesRead(env:LiveEnv,cache:CacheLike,fetcher:typeof fe
   },Date.now()+REFRESH_BUDGET_MS,timeout);
   async function part<T>(key:string,empty:T,valid:(v:unknown)=>boolean,partial:(v:T)=>boolean,load:()=>Promise<T>):Promise<Evidence<T>>{
     const fallback={at:now,v:empty};
-    try{return await hourlyEvidence(cache,'https://infra.hypercoding.dev/__infra-cache/services-v1/'+key,now,x=>{
+    try{return await hourlyEvidence(cache,'https://infra.hypercoding.dev/__infra-cache/services-v2/'+key,now,x=>{
       if(!obj(x)||Object.keys(x).length!==2||!natural(x.at)||x.at>now||now-x.at>=FRESH_SECONDS||!valid(x.v))return bad();
       return {at:x.at,v:x.v as T};
     },async()=>{try{return {at:now,v:await load()};}catch{return fallback;}},1024,e=>partial(e.v)?RETRY_SECONDS:FRESH_SECONDS);}
@@ -150,9 +176,11 @@ export async function servicesRead(env:LiveEnv,cache:CacheLike,fetcher:typeof fe
       [null,'success','failure','running'].includes(x.state as State)&&
       (x.finished_unix===null||(x.state!==null&&x.state!=='running'&&natural(x.finished_unix)&&x.finished_unix>0&&x.finished_unix<=now)),
       v=>v.finished_unix===null,()=>ci(call,env.GH_READ_TOKEN,now)),
-    part<number|null>('backup',null,x=>x===null||natural(x)&&x>0&&x<=now,v=>v===null,()=>backup(call,env.CF_READ_TOKEN,now))
+    part<number|null>('backup',null,x=>x===null||natural(x)&&x>0&&x<=now,v=>v===null,()=>backup(call,env.CF_READ_TOKEN,now)),
+    part<true|null>('plan',null,x=>x===null||x===true,v=>v===null,()=>planKnown(call,env.GH_READ_TOKEN))
   ]);
-  // Unknown allowance is structural, not a failed monthly minutes read; don't poll for it.
+  // Even a verified plan does not establish a numeric included-minute allowance.
+  // Do not let a /user denial discard otherwise validated private_minutes.
   return {observed_unix:Math.min(a.at,b.at,c.at),actions:{private_minutes:period(clock())===month?a.v:null,included_minutes:null},
     ci:c.v,backup:{last_success_unix:b.v},expiries:expiryDates};
 }
