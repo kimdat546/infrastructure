@@ -3,7 +3,7 @@ test('desktop demo has one overview, theme toggle and keyboard navigation',async
  await page.goto('/');
  await expect(page.getByRole('heading',{level:1})).toBeVisible();
  await expect(page.getByRole('navigation')).toHaveCount(0);
- await expect(page.getByText('Infrastructure',{exact:true}).first()).toBeVisible();
+ await expect(page.locator('.brand')).toBeVisible();
  const theme=page.getByRole('button',{name:/Chuyển sang giao diện/});
  await theme.focus(); await page.keyboard.press('Enter');
  const selected=await page.locator('html').getAttribute('data-theme');

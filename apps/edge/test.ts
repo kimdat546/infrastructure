@@ -8,6 +8,7 @@ import {loadMiniflare} from './miniflare-qa.ts';
 import {cacheKeys,GITHUB_OWNER} from './live.ts';
 const {Miniflare,Response:MfResponse}=loadMiniflare();
 const {chromium,expect} = createRequire(resolve('apps/dashboard/package.json'))('@playwright/test');
+const chromiumOptions=process.env.INFRA_CHROMIUM_PATH?{executablePath:process.env.INFRA_CHROMIUM_PATH}:{};
 const root=resolve('target/edge');
 const origin='https://infra.hypercoding.dev';
 const issuer='https://fixture.cloudflareaccess.com';
@@ -31,6 +32,9 @@ let providers:'fail'|'ok'='fail';
 let billingMode:'denied'|'ok'|'unreconciled'='denied';
 let badMonthly:((text:string)=>Response)|undefined;
 let storageReady=false;
+let servicesReady=false;
+const fixtureCI=now-7200,fixtureBackup=now-86400;
+const iso=(t:number)=>new Date(t*1000).toISOString();
 const providerCalls:{url:string;auth:string|null}[]=[];
 function provider(req:Request,body:any):Response {
   const u=new URL(req.url);
@@ -50,7 +54,31 @@ function provider(req:Request,body:any):Response {
     return Response.json({success:false},{status:401});
   const list=(result:unknown)=>Response.json({success:true,result,result_info:{page:1,total_pages:1}});
   if(u.host==='api.github.com'){
-    if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER});
+    if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER,...(servicesReady?{plan:{name:'pro'}}:{})});
+    if(servicesReady&&u.pathname==='/users/'+GITHUB_OWNER+'/settings/billing/usage'){
+      const year=u.searchParams.get('year'),month=u.searchParams.get('month')!.padStart(2,'0');
+      const date=year+'-'+month+'-01';
+      const row=(repositoryName:string,quantity:number,grossAmount:number)=>({date,repositoryName,product:'actions',
+        sku:'Actions Linux',unitType:'Minutes',quantity,grossAmount,discountAmount:grossAmount,netAmount:0,pricePerUnit:.006});
+      return Response.json({usageItems:[row('secret-project',120,.72),row('infrastructure',50,.30),
+        {date,product:'sandbox',sku:'sandbox_linux',unitType:'vCPUSeconds',quantity:456,grossAmount:2.28,
+          discountAmount:2.28,netAmount:0,pricePerUnit:.005}]});
+    }
+    if(servicesReady&&['/repos/'+GITHUB_OWNER+'/secret-project','/repos/'+GITHUB_OWNER+'/infrastructure'].includes(u.pathname)){
+      const priv=u.pathname.endsWith('/secret-project');
+      return Response.json({full_name:u.pathname.slice(7),visibility:priv?'private':'public',private:priv});
+    }
+    const infra='/repos/'+GITHUB_OWNER+'/infrastructure/actions';
+    if(servicesReady&&u.pathname===infra+'/workflows/ci.yml/runs'){
+      assert.equal(u.search,'?branch=main&event=push&per_page=1');
+      return Response.json({total_count:1,workflow_runs:[{id:42,run_attempt:2,head_branch:'main',event:'push',
+        path:'.github/workflows/ci.yml',repository:{full_name:GITHUB_OWNER+'/infrastructure'},status:'completed',conclusion:'success'}]});
+    }
+    if(servicesReady&&u.pathname===infra+'/runs/42/attempts/2/jobs'){
+      assert.equal(u.search,'?per_page=100&page=1');
+      return Response.json({total_count:2,jobs:[{id:101,run_id:42,status:'completed',completed_at:iso(fixtureCI-20)},
+        {id:102,run_id:42,status:'completed',completed_at:iso(fixtureCI)}]});
+    }
     return Response.json(u.searchParams.get('page')==='1'?[
       {id:1,name:'infrastructure',owner:{login:GITHUB_OWNER},visibility:'public',archived:false},
       {id:2,name:'secret-project',owner:{login:GITHUB_OWNER},visibility:'private',archived:true},
@@ -62,6 +90,11 @@ function provider(req:Request,body:any):Response {
   if(p==='/workers/scripts') return list([{id:'infra-dashboard'},{id:'mcp'}]);
   if(p==='/zones') return list([{id:'z',account:{id:account}}]);
   if(p==='/r2/buckets') return Response.json({success:true,result:{buckets:[]}});
+  if(servicesReady&&p==='/r2/buckets/vaultwarden-backups/objects'){
+    assert.equal(u.searchParams.get('prefix'),'recent/');
+    return Response.json({success:true,result:[{key:'recent/non-backup-lock-test'},
+      {key:'recent/20261224T000000Z-0000000000000001.cms',last_modified:iso(fixtureBackup)}],result_info:{is_truncated:false}});
+  }
   if(['/pages/projects','/access/apps','/cfd_tunnel','/subscriptions'].includes(p)) return list([{id:'x'}]);
   if(p==='/d1/database') return list([{uuid:'d'}]);
   if(p.startsWith('/billing/')) return Response.json({success:false},{status:403});
@@ -177,7 +210,7 @@ try {
       load1_x100:401,swap_used:151,swap_total:1000,psi_cpu_bp:1501,psi_memory_bp:3001,psi_memory_full_bp:201,psi_io_bp:20,
       temp_dc_max:600,mem_pressure_max:2,thermal_max:3,cpu_limit_min:70},
     {node:'vps',hour,samples:1,cpu_bp:500,memory_used:null,memory_total:null,root_used:150,root_total:200,rx_bps:10,tx_bps:4,...none}]);
-  for(const item of ['audit','activity','storage','machines','machine-history']){
+  for(const item of ['audit','activity','storage','machines','machine-history','services']){
     const path='/api/v1/'+item;
     assert.equal((await send(path,'')).status,401);
     assert.equal((await send(path,issue({email:'wrong@example.test'}))).status,401);
@@ -204,6 +237,13 @@ try {
   assert.equal((await send('/api/v1/dashboard',token,five)).status,503);
   assert.equal((await send('/api/v1/activity')).status,503);
   assert(providerCalls.length>0 && providerCalls.length<=31);
+  // With each provider denied, the signed read still returns the exact services DTO.
+  const sr=await send('/api/v1/services',longRead),sv=await sr.json();
+  assert.equal(sr.status,200);assert.equal(sr.headers.get('cache-control'),'private, no-store');
+  assert(Number.isSafeInteger(sv.observed_unix)&&sv.observed_unix>=now-60&&sv.observed_unix<=Math.floor(Date.now()/1000));
+  assert.deepEqual(sv,{observed_unix:sv.observed_unix,actions:{private_minutes:null,compute_used_usd:null,compute_included_usd:null},
+    ci:{state:null,finished_unix:null},backup:{last_success_unix:null},
+    expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
   const inventory=[Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
   const midnight=inventory[0]-inventory[0]%86400;
   const days=Array.from({length:30},(_,i)=>[midnight-(30-i)*86400,100+i,0,i]);
@@ -332,7 +372,7 @@ try {
   await cache.delete('https://infra.hypercoding.dev/__infra-cache/storage-v1/'+(now-now%86400));
   const observed=await (await send('/api/v1/storage')).json();
   assert.equal(observed.status,'observed'); assert.equal(observed.days.length,7);
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(chromiumOptions);
   const page=await browser.newPage({serviceWorkers:'block'});
   try {
     const errors:string[]=[];
@@ -358,6 +398,10 @@ try {
     await expect(page.getByRole('heading',{level:1})).toBeVisible();
     await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
     assert.equal(historyReads,0,'Overview does not request hourly samples');
+    // Real signed services endpoint returned unknown plans and provider evidence above.
+    await expect(page.locator('.service').filter({hasText:'GitHub tháng này'})).toContainText('Actions private Chưa rõ');
+    await expect(page.locator('.service').filter({hasText:'Backup Vaultwarden'})).toContainText('Chưa rõ');
+
     await page.getByRole('link',{name:/ThinkPad/}).click();
     await expect(page.getByRole('heading',{level:1,name:'ThinkPad E480',exact:true})).toBeVisible();
     await expect.poll(()=>historyReads).toBeGreaterThan(0);
@@ -370,6 +414,22 @@ try {
     console.log('Workerd with Chromium passed Overview and detail pages');
     // Only the isolated Miniflare cache.
     providers='ok';
+    servicesReady=true;
+    // Isolated cache only: switch the four service sources from known-denied to valid fixture evidence.
+    for(const key of ['usage/'+period,'ci','backup','plan'])await cache.delete(origin+'/__infra-cache/services-v3/'+key);
+    const serviceResponse=await send('/api/v1/services',longRead);
+    assert.equal(serviceResponse.status,200);
+    assert.equal(serviceResponse.headers.get('cache-control'),'private, no-store');
+    const serviceBody=await serviceResponse.json();
+    assert.deepEqual(serviceBody,{observed_unix:serviceBody.observed_unix,
+      actions:{private_minutes:120,compute_used_usd:3,compute_included_usd:18},
+      ci:{state:'success',finished_unix:fixtureCI},backup:{last_success_unix:fixtureBackup},
+      expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
+    for(const name of [CF_TOKEN,GH_TOKEN,account,'secret-project','infrastructure','recent/','sandbox_linux'])
+      assert(!JSON.stringify(serviceBody).includes(name),'services response leaked provider identifier');
+    const serviceCalls=providerCalls.length;
+    assert.deepEqual(await (await send('/api/v1/services',longRead)).json(),serviceBody);
+    assert.equal(providerCalls.length,serviceCalls,'warm services read is cache-only');
     providerCalls.length=0;
     await cache.delete(cacheKeys.data);
     await cache.delete(cacheKeys.lock);
@@ -381,6 +441,13 @@ try {
     await expect.poll(()=>reads.length).toBe(1);
     await expect.poll(()=>providerCalls.filter(c=>new URL(c.url).pathname==='/user').length).toBe(1);
     await expect(page.getByRole('link',{name:/Mac/})).toBeVisible({timeout:15_000});
+    // These are real provider-fixture values projected by servicesRead in Workerd,
+    // not a Playwright interception returning an already projected DTO.
+    const githubRow=page.locator('.service').filter({hasText:'GitHub tháng này'});
+    await expect(githubRow).toContainText('Actions private 120 phút, $3 / $18');
+    await expect(githubRow).toContainText('16,7%');
+    await expect(page.locator('.service').filter({hasText:'Backup Vaultwarden'})).toContainText('1 ngày trước');
+    await expect(page.locator('.service').filter({has:page.getByText('CI',{exact:true})})).toContainText('Thành công');
     const coldCalls=providerCalls.length;
     await page.reload();
     await expect.poll(()=>reads.length).toBe(2);
@@ -412,7 +479,7 @@ try {
   assert.equal((await send('/api/v1/dashboard',token,six)).status,200);
   assert.deepEqual((await (await send('/api/v1/activity')).json()),[[fresh.observed_unix,77,1]]);
   assert.equal(providerCalls.length,count);
-  const viewer=await chromium.launch();
+  const viewer=await chromium.launch(chromiumOptions);
   try {
     const page=await viewer.newPage({serviceWorkers:'block'});
     await page.route('**/*',async (route:any)=>{

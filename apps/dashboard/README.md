@@ -27,3 +27,5 @@ Các bộ kiểm tra gallery/preview Rust-to-TS cũ vẫn chạy offline bằng 
 
 ### Ảnh fixture
 Bốn ảnh ghép Chromium, mỗi ảnh gồm desktop 1280 px và phone 390 px, sáng và tối: [ổn](docs/preview/healthy-contact.jpg), [cảnh báo](docs/preview/warning-contact.jpg), [Mac](docs/preview/mac-contact.jpg), [ThinkPad](docs/preview/thinkpad-contact.jpg). Ảnh PNG riêng chỉ sinh vào thư mục tạm; thông số mới nhất trong biểu đồ khớp thẻ dữ liệu hiện tại.
+
+[So sánh Overview main và INFRA-49 cùng fixture, 1280 px sáng](docs/preview/style-comparison.jpg).
