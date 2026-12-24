@@ -66,3 +66,12 @@ export function reading(s:Sample):Reading{
   if(s.schema===2)return s;
   return {...s,...Object.fromEntries(overloadKeys.map(k=>[k,null])) as Overload};
 }
+
+/** Shared strict list decoder for the Worker and native browser-controller tests. */
+export function devices(input:unknown,now:number):Sample[]|null{
+  if(input===null)return null;
+  if(!Array.isArray(input)||input.length>3)throw Error('Invalid devices');
+  const samples=input.map(x=>parseSample(JSON.stringify(x),now));
+  if(new Set(samples.map(x=>x.node)).size!==samples.length)throw Error('Duplicate device');
+  return samples;
+}

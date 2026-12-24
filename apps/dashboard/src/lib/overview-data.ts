@@ -1,9 +1,8 @@
 import {privateView,type BillingView} from './github-billing.ts';
 import {decode,type Snapshot} from './private-api.ts';
-import {devices} from './operations.ts';
 import {audit,type Audit} from './audit.ts';
 import {history,type Hour} from './machine-history.ts';
-import type {Sample} from './machine.ts';
+import {devices,type Sample} from './machine.ts';
 
 export type Services={
   observed_unix:number;

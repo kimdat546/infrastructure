@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {decodeServices} from '../src/lib/overview-data.ts';
 import {demoOverviewData} from '../src/lib/overview-fixture.ts';
 import {decode} from '../src/lib/private-api.ts';
-import {devices} from '../src/lib/operations.ts';
+import {devices} from '../src/lib/machine.ts';
 import {history} from '../src/lib/machine-history.ts';
 const now=1798135000000,t=Math.floor(now/1000);
 const valid=demoOverviewData(now);
