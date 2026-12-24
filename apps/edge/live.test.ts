@@ -1,5 +1,6 @@
 // Node 24: node --test apps/edge/live.test.ts. Mocked upstream APIs only; no network, no tokens.
 import assert from 'node:assert/strict';
+import './services.test.ts';
 import {test} from 'node:test';
 import {
   FRESH_SECONDS,GITHUB_OWNER,LiveError,MAX_PROVIDER_CALLS,boundedClient,cacheKeys,collect,liveRecord,
