@@ -255,6 +255,19 @@ async function withBilling(response:Response,grant:Grant,read:()=>SyntheticBilli
   return wrapper(github_billing_view);
 }
 
+// Exact page paths only; never reflect a request-controlled redirect location.
+const legacyPages = new Set(['/machines', '/machines/', '/finops', '/finops/', '/activity', '/activity/',
+  '/resources', '/resources/', '/compute', '/compute/', '/projects', '/projects/', '/network',
+  '/network/', '/policies', '/policies/']);
+const canonicalMachinePages = new Map([
+  ['/machines/mac', '/machines/mac/'],
+  ['/machines/thinkpad-e480', '/machines/thinkpad-e480/'],
+  ['/machines/vps', '/machines/vps/']
+]);
+function pageRedirect(path:string):string|undefined {
+  return legacyPages.has(path) ? '/' : canonicalMachinePages.get(path);
+}
+
 export function createDashboardWorker<E extends AccessEnv>({assets,readApi,supplemental,readSyntheticBilling,readMonthly}:WorkerInputs<E>) {
   return {
     async fetch(request:Request,env:E,ctx?:ExecutionCtx):Promise<Response> {
@@ -279,6 +292,8 @@ export function createDashboardWorker<E extends AccessEnv>({assets,readApi,suppl
         }
         if (['/api/v1/audit','/api/v1/machines','/api/v1/machine-history','/api/v1/activity','/api/v1/storage'].includes(url.pathname))
           return withinGrant(await supplemental(url.pathname,env,ctx),auth);
+        const location=pageRedirect(url.pathname);
+        if (location!==undefined) return withinGrant(new Response(null,{status:308,headers:{...common,location}}),auth);
         if (!Object.hasOwn(assets,url.pathname)) return deny(404);
         return withinGrant(assetResponse(url.pathname,assets[url.pathname]),auth);
       } catch { return deny(503); }

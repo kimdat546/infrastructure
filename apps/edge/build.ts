@@ -29,7 +29,7 @@ const add = (route: string, path: string, mime: string) => {
   }
   assets[route] = [mime + '; charset=utf-8', text];
 };
-for (const path of ['/', '/machines/', '/resources/', '/finops/', '/activity/', '/compute/', '/projects/', '/network/', '/policies/']) {
+for (const path of ['/', '/machines/mac/', '/machines/thinkpad-e480/', '/machines/vps/']) {
   const dir = join(root, path);
   assert(lstatSync(dir).isDirectory());
   add(path, join(dir, 'index.html'), 'text/html');

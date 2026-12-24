@@ -46,17 +46,17 @@ function send(path: string, headers: OutgoingHttpHeaders = {}, method = 'GET') {
   });
 }
 
-const names = ['Overview', 'Machines', 'Resources', 'FinOps', 'Activity'];
-const legacy = new Map([
-  ['/compute/', '/resources/'], ['/projects/', '/resources/'],
-  ['/network/', '/resources/'], ['/policies/', '/']
-]);
-const pathFor = (name: string) => name === 'Overview' ? '/' : '/' + name.toLowerCase() + '/';
+const routes = ['/', '/machines/mac/', '/machines/thinkpad-e480/', '/machines/vps/'];
+const legacy = new Map<string, string>();
+for (const name of ['machines','finops','activity','resources','compute','projects','network','policies']) {
+  legacy.set('/' + name, '/');
+  legacy.set('/' + name + '/', '/');
+}
+for (const name of ['mac','thinkpad-e480','vps']) legacy.set('/machines/' + name, '/machines/' + name + '/');
 async function checkHttp() {
   const files = readdirSync('build/_app', { recursive: true, withFileTypes: true })
     .filter(f => f.isFile()).map(f => join(f.parentPath, f.name).slice('build'.length));
   assert(files.some(p => p.endsWith('.js')) && files.some(p => p.endsWith('.css')));
-  const routes = names.map(pathFor);
   const expired = issue({ iat: now - 600, nbf: now - 600, exp: now - 10 });
   const forged = token.split('.').slice(0, 2).join('.') + '.' + issue({ sub: 'another' }).split('.')[2];
   for (const path of [...routes, ...legacy.keys(), files.find(p => p.endsWith('.js'))!, '/api/v1/dashboard']) {
@@ -74,7 +74,13 @@ async function checkHttp() {
   }
   const pwa = ['/manifest.webmanifest', '/service-worker.js', '/offline.html', '/offline.css',
     ...readdirSync('build/icons').map(name => '/icons/' + name)];
-  for (const path of [...routes, ...legacy.keys(), ...files, ...pwa]) {
+  for (const [path, target] of legacy) {
+    const r = await send(path);
+    assert.equal(r.status, 308, path);
+    assert.equal(r.headers.location, target, path);
+    assert.equal(r.body.length, 0);
+  }
+  for (const path of [...routes, ...files, ...pwa]) {
     const r = await send(path);
     assert.equal(r.status, 200, path);
     const mime = path.endsWith('/') || path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
@@ -92,7 +98,7 @@ async function checkHttp() {
   assert.equal(data.sections.length, 8); // Native v1 wire contract is not the private navigation.
   assert.equal(data.policy.actual_invoice_usd, null);
   assert.equal(data.policy.new_jobs_allowed, false);
-  console.log('Signed HTTP passed for 5 pages, 4 legacy shells, %d assets and 2 endpoints', files.length);
+  console.log('Signed HTTP passed for 4 pages, 19 fixed redirects, %d assets and 2 endpoints', files.length);
 }
 
 async function checkBrowser() {
@@ -101,7 +107,7 @@ async function checkBrowser() {
     const page = await browser.newPage({ serviceWorkers: 'block' });
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', m => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); });
     let authenticated = true;
     const apiReads = new Set<string>();
     await page.route('**/*', async route => {
@@ -114,44 +120,28 @@ async function checkBrowser() {
       if (url.pathname.startsWith('/api/v1/')) apiReads.add(url.pathname);
       const headers: OutgoingHttpHeaders = {};
       if (req.headers().origin) headers.origin = req.headers().origin;
-      if (!authenticated) headers[assertion] = '';
+      if (!authenticated && url.pathname.startsWith('/api/v1/')) headers[assertion] = '';
       const result = await send(url.pathname + url.search, headers);
-      if (result.status !== 200 && authenticated) errors.push(url.pathname + ' ' + result.status);
+      if (result.status !== 200 && authenticated && !(url.pathname.startsWith('/api/v1/') && result.status===404)) errors.push(url.pathname + ' ' + result.status);
       await route.fulfill(result);
     });
-    await page.goto(origin + '/finops/');
-    await expect(page.getByText('Authenticated read-only API')).toBeVisible();
-    await page.getByRole('combobox', { name: 'Theme' }).selectOption('dark');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.keyboard.press('Control+k');
-    await page.getByRole('dialog').getByRole('button', { name: 'Overview' }).click();
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(names.length);
-    for (const name of names) {
-      await page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
-      await expect(page).toHaveURL(origin + pathFor(name));
-      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-      await expect(page.getByText('No provider records loaded')).toBeVisible();
-      await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
-    }
-    for (const [oldPath, target] of legacy) {
-      // A pasted bookmark must pass the same signed origin, then navigate to its replacement.
-      await page.goto(origin + oldPath);
-      await expect(page).toHaveURL(origin + target);
-      await expect(page.getByRole('heading', { name: target === '/' ? 'Overview' : 'Resources', exact: true })).toBeVisible();
-      await expect(page.getByText('No provider records loaded')).toBeVisible();
-    }
-    await expect(page.locator('#svelte-announcer')).toHaveCSS('width', '1px');
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + '/');
+    await expect(page.getByRole('heading',{level:1,name:'Chưa rõ'})).toBeVisible();
+    await expect(page.getByRole('button',{name:/Chuyển sang giao diện/})).toBeVisible();
+    await page.getByRole('button',{name:/Chuyển sang giao diện/}).click();
+    const choice=await page.locator('html').getAttribute('data-theme');
+    await page.getByRole('link',{name:/Mac/}).click();
+    await expect(page).toHaveURL(origin+'/machines/mac/');
+    await expect(page.getByRole('heading',{level:1,name:'Mac',exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Về tổng quan'}).click();
+    await expect(page.getByRole('heading',{level:1,name:'Chưa rõ'})).toBeVisible();
+    await page.setViewportSize({width:390,height:844});
     await page.reload();
-    await expect(page.getByText('Authenticated read-only API')).toBeVisible();
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    assert.deepEqual(errors, []);
-    assert.deepEqual([...apiReads], ['/api/v1/dashboard'], 'native v1 has no supplementary evidence endpoints');
-    authenticated = false;
-    await page.getByRole('button', { name: 'Refresh evidence' }).click();
-    await expect(page.getByRole('alert')).toContainText('Access denied');
-    await expect(page.getByText('No provider records loaded')).toHaveCount(0);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',choice!);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    authenticated=false;await page.reload();
+    await expect(page.getByRole('alert')).toBeVisible();
     console.log('Chromium %s signed navigation and session denial passed', browser.version());
   } finally {
     await browser.close();

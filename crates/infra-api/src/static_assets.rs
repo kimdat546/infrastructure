@@ -6,17 +6,23 @@ use axum::{
 };
 use std::{collections::BTreeMap, fs, io::Read, path::Path};
 
-const ROUTES: [&str; 9] = [
+const ROUTES: [&str; 4] = [
     "/",
-    "/compute/",
-    "/machines/",
-    "/resources/",
-    "/projects/",
-    "/network/",
-    "/finops/",
-    "/activity/",
-    "/policies/",
+    "/machines/mac/",
+    "/machines/thinkpad-e480/",
+    "/machines/vps/",
 ];
+fn page_redirect(path: &str) -> Option<&'static str> {
+    match path {
+        "/machines" | "/machines/" | "/finops" | "/finops/" | "/activity" | "/activity/"
+        | "/resources" | "/resources/" | "/compute" | "/compute/" | "/projects" | "/projects/"
+        | "/network" | "/network/" | "/policies" | "/policies/" => Some("/"),
+        "/machines/mac" => Some("/machines/mac/"),
+        "/machines/thinkpad-e480" => Some("/machines/thinkpad-e480/"),
+        "/machines/vps" => Some("/machines/vps/"),
+        _ => None,
+    }
+}
 // PWA files (runbooks/PRIVATE_DASHBOARD.md#install-as-an-app-pwa). Optional so older
 // artifacts still load; each must be a regular file inside the build root.
 const PWA_FILES: [(&str, &str); 10] = [
@@ -71,9 +77,12 @@ impl StaticAssets {
         }
         let mut result = Self::default();
         for route in ROUTES {
-            let dir = root.join(route.trim_matches('/'));
-            if !fs::symlink_metadata(&dir).ok()?.file_type().is_dir() {
-                return None;
+            let mut dir = root.to_path_buf();
+            for part in route.trim_matches('/').split('/').filter(|p| !p.is_empty()) {
+                dir.push(part);
+                if !fs::symlink_metadata(&dir).ok()?.file_type().is_dir() {
+                    return None;
+                }
             }
             result.insert(
                 route.to_owned(),
@@ -191,6 +200,27 @@ impl StaticAssets {
     }
 
     pub fn get(&self, path: &str) -> Option<Response> {
+        // This is reached only after the existing signed owner request gate.
+        if let Some(location) = page_redirect(path).filter(|_| !self.files.is_empty()) {
+            let mut response = Response::new(Body::empty());
+            *response.status_mut() = StatusCode::PERMANENT_REDIRECT;
+            for (key, value) in [
+                ("location", location),
+                ("cache-control", "private, no-store"),
+                ("x-content-type-options", "nosniff"),
+                ("referrer-policy", "no-referrer"),
+                ("x-frame-options", "DENY"),
+                (
+                    "content-security-policy",
+                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+                ),
+            ] {
+                response
+                    .headers_mut()
+                    .insert(key, HeaderValue::from_static(value));
+            }
+            return Some(response);
+        }
         let asset = self.files.get(path)?;
         let mut response = Response::new(Body::from(asset.content.clone()));
         *response.status_mut() = StatusCode::OK;
@@ -284,7 +314,7 @@ mod tests {
     #[test]
     fn loader_rejects_missing_page_or_missing_csp() {
         let root = build_fixture();
-        let page = root.0.join("finops/index.html");
+        let page = root.0.join("machines/mac/index.html");
         fs::remove_file(&page).unwrap();
         assert!(StaticAssets::load(&root.0).is_none());
         fs::write(
@@ -293,6 +323,49 @@ mod tests {
         )
         .unwrap();
         assert!(StaticAssets::load(&root.0).is_none());
+    }
+    #[test]
+    fn fixed_page_redirects_preserve_api_paths() {
+        let root = build_fixture();
+        let assets = StaticAssets::load(&root.0).unwrap();
+        for path in [
+            "/machines",
+            "/machines/",
+            "/finops",
+            "/finops/",
+            "/activity",
+            "/activity/",
+            "/resources",
+            "/resources/",
+            "/compute",
+            "/compute/",
+            "/projects",
+            "/projects/",
+            "/network",
+            "/network/",
+            "/policies",
+            "/policies/",
+        ] {
+            let response = assets.get(path).unwrap();
+            assert_eq!(response.status(), StatusCode::PERMANENT_REDIRECT);
+            assert_eq!(response.headers()["location"], "/");
+            assert_eq!(response.headers()["cache-control"], "private, no-store");
+        }
+        for (path, target) in [
+            ("/machines/mac", "/machines/mac/"),
+            ("/machines/thinkpad-e480", "/machines/thinkpad-e480/"),
+            ("/machines/vps", "/machines/vps/"),
+        ] {
+            assert_eq!(assets.get(path).unwrap().headers()["location"], target);
+        }
+        for path in [
+            "/api/v1/machines",
+            "/api/v1/machines/",
+            "/machines/other/",
+            "/finops%2F",
+        ] {
+            assert!(assets.get(path).is_none());
+        }
     }
     #[test]
     fn oversized_and_overbudget_assets_fail_closed() {

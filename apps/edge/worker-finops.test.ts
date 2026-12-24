@@ -79,7 +79,7 @@ function harness(value:Binding|null|false=binding,read=()=>Response.json(invento
     return Response.json({keys:[jwk]});
   });
   const worker=createDashboardWorker({
-    assets:{'/finops/':['text/html','test content only']},
+    assets:{'/':['text/html','test content only']},
     async readApi() {inventoryReads++;return read();},
     async supplemental() {return extra();},
     ...(value===false?{}:{readSyntheticBilling:()=>{billingReads++;return value;}})
@@ -196,7 +196,7 @@ test('missing injection or exact opt-in serves plain compatible inventory withou
     for(const header of unnegotiated){
       assert.equal(await (await h.send(route,issue(),header)).text(),JSON.stringify(inventory));
     }
-    assert.equal(await (await h.send('/finops/')).text(),'test content only');
+    assert.equal(await (await h.send('/')).text(),'test content only');
     assert.equal(h.reads().billingReads,0);
   } finally {h.restore();}
 });

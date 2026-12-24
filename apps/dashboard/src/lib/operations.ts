@@ -1,4 +1,4 @@
-import {parseSample,type Sample} from './machine';
+import {parseSample,type Sample} from './machine.ts';
 export type Observation=[number,number|null,number|null];
 export function observations(input:unknown,now:number):Observation[]{
   if(!Array.isArray(input)||input.length>8)throw Error('Invalid history');
