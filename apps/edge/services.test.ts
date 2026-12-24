@@ -51,16 +51,16 @@ function harness(tweak:Tweak=(_u,d)=>d){
 }
 test('services projects only raw private runner minutes, last job finish and actual upload time',async()=>{
   const h=harness(),s=await h.read();
-  assert.deepEqual(s,{observed_unix:now,actions:{private_minutes:19,included_minutes:null},ci:publicCI,backup:publicBackup,
+  assert.deepEqual(s,{observed_unix:now,actions:{private_minutes:19,compute_used_usd:.144,compute_included_usd:18},ci:publicCI,backup:publicBackup,
     expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
   const n=h.calls.length;assert.equal(n,8);await h.read();assert.equal(h.calls.length,n);
   for(const forbidden of [pub,priv,account,key,env.GH_READ_TOKEN,env.CF_READ_TOKEN,'/infrastructure','lock-test','private-profile-marker','"name":"pro"'])
     assert(!JSON.stringify([s,...h.vals.keys(),...h.vals.values()]).includes(forbidden));
 });
-test('zero needs affirmative scope evidence; empty report/month is unknown, no guessed plan allowance',async()=>{
-  for(const [rows,expected] of [[[line(pub,100)],0],[[line(priv,0)],0],[[],null],[[{...line(),date:'2026-11-30'}],null]] as const){
+test('zero requires affirmative usage evidence; empty report/month is unknown, independent plan still known',async()=>{
+  for(const [rows,expected] of [[[line(pub,100)],0],[[{...line(priv,0),grossAmount:0}],0],[[],null],[[{...line(),date:'2026-11-30'}],null]] as const){
     const s=await harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:rows,plan:{name:'pro'}}:d).read();
-    assert.deepEqual(s.actions,{private_minutes:expected,included_minutes:null});
+    assert.deepEqual(s.actions,{private_minutes:expected,compute_used_usd:expected,compute_included_usd:18});
   }
 });
 for(const [name,path] of [['actions','/settings/billing/usage'],['ci','/ci.yml/runs'],['backup','/objects']] as const){
@@ -75,7 +75,7 @@ for(const [name,path] of [['actions','/settings/billing/usage'],['ci','/ci.yml/r
         return new Response('private failure',{status:failure});
       });
       const s=await h.read(30);
-      assert.equal(s.actions.private_minutes,name==='actions'?null:19);
+      assert.deepEqual(s.actions,{private_minutes:name==='actions'?null:19,compute_used_usd:name==='actions'?null:.144,compute_included_usd:18});
       assert.deepEqual(s.ci,name==='ci'?{state:null,finished_unix:null}:publicCI);
       assert.deepEqual(s.backup,name==='backup'?{last_success_unix:null}:publicBackup);
       assert.equal(h.calls.filter(c=>c.split('?')[0].endsWith(path)).length,1);
@@ -144,7 +144,7 @@ test('bounded total calls incl pagination; disjoint budgets; no object GET; neve
 });
 test('services: absent tokens never fetch; concurrent readers share pending evidence',async()=>{
   const h=harness();const s=await h.read(1000,{GH_READ_TOKEN:'',CF_READ_TOKEN:''});
-  assert.equal(h.calls.length,0);assert.equal(s.actions.private_minutes,null);assert.equal(s.backup.last_success_unix,null);assert.equal(s.ci.state,null);
+  assert.equal(h.calls.length,0);assert.deepEqual(s.actions,{private_minutes:null,compute_used_usd:null,compute_included_usd:null});assert.equal(s.backup.last_success_unix,null);assert.equal(s.ci.state,null);
   const healthy=harness();await Promise.all([healthy.read(),healthy.read()]);assert.equal(healthy.calls.length,8);
 });
 
@@ -158,7 +158,7 @@ test('true sanitized billing shape: UTC timestamp, bare names, lower-case produc
     {...line('fixture-private',.25),sku:'Actions storage',unitType:'GigabyteHours'}
   ]}:d);
   const s=await h.read();
-  assert.deepEqual(s.actions,{private_minutes:43,included_minutes:null});
+  assert.deepEqual(s.actions,{private_minutes:43,compute_used_usd:.216,compute_included_usd:18});
   for(const name of ['fixture-private','fixture-public','another-private','another-public'])
     assert.equal(h.calls.filter(c=>c==='/repos/'+owner+'/'+name).length,1);
   for(const forbidden of ['private-profile-marker','fixture-private','another-private','fixture-public','another-public'])
@@ -175,6 +175,7 @@ test('normalized duplicate across date, SKU and repo aliases and invalid numeric
     [{...dup,repositoryName:'some-other-owner/fixture-private'}],
     [{...dup,repositoryName:'../../other'}],
     [{...dup,quantity:1.5}],
+    [{...dup,sku:'Actions storage',unitType:'Minutes'}],
     ...['pricePerUnit','grossAmount','discountAmount','netAmount'].flatMap(field=>[
       [{...dup,[field]:undefined}],[{...dup,[field]:-1}],[{...dup,[field]:'0'}]
     ])
@@ -185,12 +186,14 @@ test('normalized duplicate across date, SKU and repo aliases and invalid numeric
     assert(!h.calls.some(c=>c==='/repos/'+priv));
   }
 });
-test('independent /user plan evidence cannot infer a shared monetary allowance or erase private minutes',async()=>{
+test('independent /user plan evidence supplies documented monetary allowance without erasing usage',async()=>{
   for(const response of [{login:owner,plan:{name:'free'}},{login:owner,plan:{name:'pro'}},
     {login:owner,plan:{name:'future-unverified'}},{login:owner,plan:null},{login:owner},{login:'other',plan:{name:'free'}},
     new Response('private-profile-marker',{status:401}),new Response('private-profile-marker',{status:403}),new Response('bad JSON')]){
     const h=harness((u,d)=>u.pathname==='/user'?response:u.pathname.endsWith('/usage')?{usageItems:[line('fixture-private',20)]}:d);
-    const s=await h.read();assert.deepEqual(s.actions,{private_minutes:20,included_minutes:null});
+    const s=await h.read(),included=!(response instanceof Response)&&response.login===owner?
+      response.plan?.name==='free'?12:response.plan?.name==='pro'?18:null:null;
+    assert.deepEqual(s.actions,{private_minutes:20,compute_used_usd:.072,compute_included_usd:included});
     assert.equal(h.calls.filter(c=>c==='/user').length,1);
     for(const marker of ['private-profile-marker','future-unverified','"name":"free"','"name":"pro"'])
       assert(!JSON.stringify([s,...h.vals.values()]).includes(marker));
@@ -200,9 +203,9 @@ test('plan failures retry after 5 minutes without refetching the successful mont
   let failed=true;
   const h=harness((u,d,init)=>u.pathname==='/user'&&failed?
     new Promise((_ok,no)=>init.signal!.addEventListener('abort',()=>no(Error('private failure')))):d);
-  assert.deepEqual((await h.read(30)).actions,{private_minutes:19,included_minutes:null});
+  assert.deepEqual((await h.read(30)).actions,{private_minutes:19,compute_used_usd:.144,compute_included_usd:null});
   failed=false;h.time(ms+299000);await h.read();assert.equal(h.calls.filter(c=>c==='/user').length,1);
-  h.time(ms+300000);await h.read();assert.equal(h.calls.filter(c=>c==='/user').length,2);
+  h.time(ms+300000);assert.equal((await h.read()).actions.compute_included_usd,18);assert.equal(h.calls.filter(c=>c==='/user').length,2);
   assert.equal(h.calls.filter(c=>c.includes('/settings/billing/usage?')).length,1);
 });
 
@@ -221,10 +224,64 @@ test('full allowed enumeration budget including the separate plan check stays un
     return d;
   });
   const s=await h.read();
-  assert.deepEqual(s.actions,{private_minutes:14,included_minutes:null});
+  assert.deepEqual(s.actions,{private_minutes:14,compute_used_usd:1.008,compute_included_usd:18});
   assert.deepEqual(s.ci,publicCI);
   assert.deepEqual(s.backup,publicBackup);
   assert.equal(h.calls.length,30);
   assert.equal(h.vals.size,4);
   assert.equal(h.calls.length+2*h.vals.size+1,39);
+});
+
+test('gross decimal compute sums exact decimal values, rounds only once, and excludes public and storage',async()=>{
+  const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:[
+    {...line('fixture-private',125),grossAmount:.1,discountAmount:.5,netAmount:0},
+    {...line('fixture-private',205),grossAmount:.2,sku:'Actions Windows'},
+    {...line('fixture-private',1),grossAmount:4e-7,sku:'Actions macOS'},
+    {...line('fixture-private',1),date:'2026-12-23',grossAmount:4e-7},
+    {...line('fixture-public',777),grossAmount:99},
+    {...line('fixture-private',999),sku:'Actions storage',unitType:'GigabyteHours',grossAmount:1000}
+  ]}:d);
+  assert.deepEqual((await h.read()).actions,{private_minutes:332,compute_used_usd:.300001,compute_included_usd:18});
+  for(const [gross,want] of [[0,0],[.0000005,.000001],[.12345649,.123456],[.1234565,.123457],[Number.MAX_VALUE,null]]){
+    const result=await harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:[{...line(),grossAmount:gross}]}:d).read();
+    assert.deepEqual(result.actions,{private_minutes:12,compute_used_usd:want,compute_included_usd:18});
+  }
+});
+const sandbox=(sku:string,unitType:string,grossAmount:number)=>({...line(),product:'sandbox',repositoryName:undefined,
+  sku,unitType,grossAmount});
+test('only documented cloud sandbox compute/memory join the shared compute estimate; snapshot and separate product usage do not',async()=>{
+  const rows=[line('fixture-private',21),sandbox('sandbox_linux','vCPUSeconds',.003),
+    sandbox('Sandboxes for GitHub Copilot: Memory','GiB second',.0040004),
+    sandbox('sandbox_snapshot','GiBMonths',500),
+    {...line(),product:'codespaces',sku:'codespaces_compute_d2',unitType:'CoreHours',grossAmount:123},
+    {...line(),product:'copilot',sku:'copilot_ai_credit',unitType:'Credits',grossAmount:456}];
+  const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:rows}:d);
+  assert.deepEqual((await h.read()).actions,{private_minutes:21,compute_used_usd:.079,compute_included_usd:18});
+  assert.equal(h.calls.filter(c=>c.startsWith('/repos/'+owner+'/fixture-private')).length,1);
+});
+test('unclassifiable additional compute retains known private minutes and nulls only the USD estimate',async()=>{
+  const unknown=[
+    {...line(),product:'undocumented-product'},
+    sandbox('sandbox_future','vCPUSeconds',.003),
+    sandbox('sandbox_linux','unknown-unit',.003),
+    {...sandbox('sandbox_linux','vCPUSeconds',.003),repositoryName:'another/fixture'},
+    {...sandbox('sandbox_linux','vCPUSeconds',.003),grossAmount:undefined},
+    {...sandbox('sandbox_linux','vCPUSeconds',.003),organizationName:'some-org'}
+  ];
+  for(const extra of unknown){
+    const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:[line(),extra]}:d);
+    assert.deepEqual((await h.read()).actions,{private_minutes:12,compute_used_usd:null,compute_included_usd:18});
+  }
+  const duplicate=await harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:[line(),
+    sandbox('sandbox_linux','vCPUSeconds',.003),sandbox('Sandboxes for GitHub Copilot: Linux','vCPUSeconds',.003)]}:d).read();
+  assert.deepEqual(duplicate.actions,{private_minutes:12,compute_used_usd:null,compute_included_usd:18});
+});
+test('partial compute evidence retries in five minutes; numeric allowance and successful other sources retain one hour',async()=>{
+  let unknown=true;
+  const h=harness((u,d)=>u.pathname.endsWith('/usage')?{usageItems:unknown?[line(),{...line(),product:'undocumented'}]:[line()]}:d);
+  assert.deepEqual((await h.read()).actions,{private_minutes:12,compute_used_usd:null,compute_included_usd:18});
+  const n=h.calls.length;unknown=false;h.time(ms+299000);await h.read();assert.equal(h.calls.length,n);
+  h.time(ms+300000);assert.deepEqual((await h.read()).actions,{private_minutes:12,compute_used_usd:.072,compute_included_usd:18});
+  assert.equal(h.calls.length,n+2);
+  assert([...h.vals.keys()].every(k=>k.includes('/services-v3/')));
 });

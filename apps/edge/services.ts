@@ -47,55 +47,133 @@ function billingRepo(value:unknown):string{
     /\/(?:\.|\.\.)$/.test(full))return bad();
   return full;
 }
-async function minutes(call:Call,token:string|undefined,month:string){
+type Usage={private_minutes:number|null;compute_used_usd:number|null};
+const noUsage=():Usage=>({private_minutes:null,compute_used_usd:null});
+// Work with the parsed numbers' decimal representations, not binary floating
+// point addition. Retain all digits (including scientific notation), sum using
+// integers, then round the aggregate once to six fractional places.
+type Decimal={digits:bigint;scale:number};
+const zero=():Decimal=>({digits:0n,scale:0});
+function decimal(value:number):Decimal{
+  const [mantissa,power='0']=value.toString().split('e');
+  const [whole,fraction='']=mantissa.split('.');
+  const scale=fraction.length-Number(power);
+  const digits=BigInt(whole+fraction);
+  return scale<0?{digits:digits*10n**BigInt(-scale),scale:0}:{digits,scale};
+}
+function add(total:Decimal,row:Decimal){
+  const scale=Math.max(total.scale,row.scale);
+  total.digits=total.digits*10n**BigInt(scale-total.scale)+row.digits*10n**BigInt(scale-row.scale);
+  total.scale=scale;
+}
+function micros(value:Decimal):bigint{
+  if(value.scale<=6)return value.digits*10n**BigInt(6-value.scale);
+  const divisor=10n**BigInt(value.scale-6);
+  return (value.digits+divisor/2n)/divisor;
+}
+function toUsd(value:Decimal):number|null{
+  const micro=micros(value);
+  if(micro>BigInt(Number.MAX_SAFE_INTEGER))return null;
+  const amount=Number(micro)/1e6;
+  return micros(decimal(amount))===micro?amount:null;
+}
+// Documented shared-compute products and SKUs:
+// https://docs.github.com/en/billing/reference/product-and-sku-names
+// https://docs.github.com/en/billing/concepts/product-billing/cloud-and-local-sandboxes
+const sandboxCompute=new Set(['sandbox_linux','sandboxes for github copilot: linux']);
+const sandboxMemory=new Set(['sandbox_memory','sandboxes for github copilot: memory']);
+const sandboxStorage=new Set(['sandbox_snapshot','sandboxes for github copilot: snapshot']);
+// The official included-usage and SKU tables assign these products separate
+// allowances/AI credits/licences, not the shared compute allowance.
+const separateProducts=new Set(['packages','codespaces','ghas','ghec']);
+const separateCopilot=new Set(['coding_agent_ai_credit','code_review_premium_request','copilot_access_pay_as_you_go',
+  'copilot_ai_credit','copilot_enterprise','copilot_for_business','copilot_standalone']);
+const storageSkus=new Set(['actions storage','actions_storage','actions cache storage','actions_cache_storage',
+  'actions custom image storage','actions_custom_image_storage']);
+const storageUnits=new Set(['gb-hours','gb-months','gigabyte-hours','gigabyte-months','gigabytehours','gigabytes','gigabytemonths']);
+
+async function usage(call:Call,token:string|undefined,month:string):Promise<Usage>{
   const [year,m]=month.split('-');
   const report=await gh(call,token,'/users/'+GITHUB_OWNER+'/settings/billing/usage?year='+year+'&month='+Number(m));
   const rows=report.usageItems;
   if(!Array.isArray(rows)||rows.length===0||rows.length>25_000)return bad();
-  const totals=new Map<string,number>(),seen=new Set<string>();
+  const totals=new Map<string,{qty:number;gross:Decimal}>(),seen=new Set<string>();
+  let completeCompute=true;
+  const compute=zero();
+  const seenSandbox=new Set<string>();
   for(const row of rows){
-    if(!obj(row)||typeof row.product!=='string'||!row.product||
-      typeof row.unitType!=='string'||!row.unitType||typeof row.sku!=='string'||!row.sku||
-      !['quantity','discountAmount','grossAmount','netAmount','pricePerUnit'].every(k=>
-        typeof row[k]==='number'&&Number.isFinite(row[k])&&(row[k] as number)>=0))return bad();
-    const day=billingDay(row.date,month);
-    if(row.product.toLowerCase()!=='actions')continue;
-    const full=billingRepo(row.repositoryName),sku=row.sku.toLowerCase();
+    if(!obj(row)||typeof row.product!=='string'||!row.product)return bad();
+    const day=billingDay(row.date,month),product=row.product.toLowerCase();
+    const valid=typeof row.unitType==='string'&&!!row.unitType&&typeof row.sku==='string'&&!!row.sku&&
+      ['quantity','discountAmount','grossAmount','netAmount','pricePerUnit'].every(k=>
+        typeof row[k]==='number'&&Number.isFinite(row[k])&&(row[k] as number)>=0);
+    if(!valid){
+      if(product==='actions')return bad();
+      // Unclassifiable non-Actions evidence affects only the shared compute estimate.
+      completeCompute=false;continue;
+    }
+    const sku=(row.sku as string).toLowerCase(),unit=(row.unitType as string).toLowerCase();
+    if(product!=='actions'){
+      if(separateProducts.has(product)||(product==='copilot'&&separateCopilot.has(sku)))continue;
+      if(product!=='sandbox'){completeCompute=false;continue;}
+      // Cloud sandbox use is billed to the owner even without a repository.
+      // Require a documented SKU + compatible unit, never guess an unfamiliar row.
+      try{
+        if(row.organizationName!==undefined&&row.organizationName!==null&&row.organizationName!==''&&
+          (typeof row.organizationName!=='string'||row.organizationName.toLowerCase()!==GITHUB_OWNER))return bad();
+        const full=row.repositoryName===undefined||row.repositoryName===null||row.repositoryName===''?'':billingRepo(row.repositoryName);
+        const meter=unit.replace(/[ -]/g,'');
+        const kind=sandboxCompute.has(sku)?'cpu':sandboxMemory.has(sku)?'memory':sandboxStorage.has(sku)?'storage':null;
+        if(!kind)return bad();
+        const key=JSON.stringify([day,full,kind]);
+        if(seenSandbox.has(key))return bad();
+        seenSandbox.add(key);
+        if(kind==='cpu'&&['vcpusecond','vcpuseconds'].includes(meter)||
+          kind==='memory'&&['gibsecond','gibseconds','gibibytesecond','gibibyteseconds'].includes(meter)){
+          add(compute,decimal(row.grossAmount as number));continue;
+        }
+        if(kind==='storage'&&['gibmonth','gibmonths','gibibytemonth','gibibytemonths'].includes(meter))continue;
+        return bad();
+      }catch{completeCompute=false;continue;}
+    }
+    const full=billingRepo(row.repositoryName);
     const key=JSON.stringify([day,full,sku]);
     if(seen.has(key))return bad();
     seen.add(key);
-    const unit=row.unitType.toLowerCase();
     if(unit!=='minutes'){
       // Known non-minute storage lines are not runner usage. Unknown units cannot prove a total.
-      if(['gb-hours','gb-months','gigabyte-hours','gigabyte-months','gigabytehours','gigabytes','gigabytemonths'].includes(unit))continue;
+      if(storageUnits.has(unit))continue;
       return bad();
     }
-    if(!natural(row.quantity))return bad();
-    const sum=(totals.get(full)??0)+row.quantity;
-    if(!natural(sum))return bad();
-    totals.set(full,sum);
+    if(storageSkus.has(sku)||!natural(row.quantity))return bad();
+    const total=totals.get(full)??{qty:0,gross:zero()};
+    total.qty+=row.quantity;
+    if(!natural(total.qty))return bad();
+    add(total.gross,decimal(row.grossAmount as number));
+    totals.set(full,total);
   }
   if(totals.size>14)return bad();
   let sum=0;
-  for(const [full,qty] of totals){
+  for(const [full,total] of totals){
     const repo=await gh(call,token,'/repos/'+full);
     if(typeof repo.full_name!=='string'||repo.full_name.toLowerCase()!==full||
       !['public','private'].includes(String(repo.visibility))||repo.private!==(repo.visibility==='private'))return bad();
-    if(repo.private)sum+=qty;
+    if(repo.private){sum+=total.qty;add(compute,total.gross);}
   }
-  return natural(sum)?sum:bad();
+  if(!natural(sum))return bad();
+  return {private_minutes:sum,compute_used_usd:completeCompute?toUsd(compute):null};
 }
 
-// Check the authenticated account's plan separately from monthly usage. A
-// verified Free/Pro plan is not proof of a minute allowance: current GitHub
-// docs express included compute in dollars shared with other compute products.
-// Cache only this boolean evidence, never the name or full /user response.
-async function planKnown(call:Call,token:string|undefined):Promise<true>{
+// Monthly shared compute allowance for the two documented personal plans.
+// https://docs.github.com/en/billing/reference/product-usage-included (2026-12-25 ICT)
+const includedUSD={free:12,pro:18} as const;
+async function planAllowance(call:Call,token:string|undefined):Promise<12|18>{
   const user=await gh(call,token,'/user');
   if(typeof user.login!=='string'||user.login.toLowerCase()!==GITHUB_OWNER||
-    !obj(user.plan)||typeof user.plan.name!=='string'||
-    !['free','pro'].includes(user.plan.name.toLowerCase()))return bad();
-  return true;
+    !obj(user.plan)||typeof user.plan.name!=='string')return bad();
+  const plan=user.plan.name.toLowerCase();
+  if(plan!=='free'&&plan!=='pro')return bad();
+  return includedUSD[plan];
 }
 
 // updated_at on a workflow run is *not* a finish time. Use only completed
@@ -164,23 +242,27 @@ export async function servicesRead(env:LiveEnv,cache:CacheLike,fetcher:typeof fe
   },Date.now()+REFRESH_BUDGET_MS,timeout);
   async function part<T>(key:string,empty:T,valid:(v:unknown)=>boolean,partial:(v:T)=>boolean,load:()=>Promise<T>):Promise<Evidence<T>>{
     const fallback={at:now,v:empty};
-    try{return await hourlyEvidence(cache,'https://infra.hypercoding.dev/__infra-cache/services-v2/'+key,now,x=>{
+    try{return await hourlyEvidence(cache,'https://infra.hypercoding.dev/__infra-cache/services-v3/'+key,now,x=>{
       if(!obj(x)||Object.keys(x).length!==2||!natural(x.at)||x.at>now||now-x.at>=FRESH_SECONDS||!valid(x.v))return bad();
       return {at:x.at,v:x.v as T};
     },async()=>{try{return {at:now,v:await load()};}catch{return fallback;}},1024,e=>partial(e.v)?RETRY_SECONDS:FRESH_SECONDS);}
     catch{return fallback;}
   }
-  const [a,c,b]=await Promise.all([
-    part<number|null>('private/'+month,null,x=>x===null||natural(x),v=>v===null,()=>minutes(call,env.GH_READ_TOKEN,month)),
+  const [a,c,b,p]=await Promise.all([
+    part<Usage>('usage/'+month,noUsage(),x=>obj(x)&&Object.keys(x).length===2&&
+      (x.private_minutes===null||natural(x.private_minutes))&&
+      (x.compute_used_usd===null||(x.private_minutes!==null&&typeof x.compute_used_usd==='number'&&
+        Number.isFinite(x.compute_used_usd)&&x.compute_used_usd>=0&&toUsd(decimal(x.compute_used_usd))===x.compute_used_usd)),
+      v=>v.private_minutes===null||v.compute_used_usd===null,()=>usage(call,env.GH_READ_TOKEN,month)),
     part<CI>('ci',noCI(),x=>obj(x)&&Object.keys(x).length===2&&
       [null,'success','failure','running'].includes(x.state as State)&&
       (x.finished_unix===null||(x.state!==null&&x.state!=='running'&&natural(x.finished_unix)&&x.finished_unix>0&&x.finished_unix<=now)),
       v=>v.finished_unix===null,()=>ci(call,env.GH_READ_TOKEN,now)),
     part<number|null>('backup',null,x=>x===null||natural(x)&&x>0&&x<=now,v=>v===null,()=>backup(call,env.CF_READ_TOKEN,now)),
-    part<true|null>('plan',null,x=>x===null||x===true,v=>v===null,()=>planKnown(call,env.GH_READ_TOKEN))
+    part<12|18|null>('plan',null,x=>x===null||x===12||x===18,v=>v===null,()=>planAllowance(call,env.GH_READ_TOKEN))
   ]);
-  // Even a verified plan does not establish a numeric included-minute allowance.
-  // Do not let a /user denial discard otherwise validated private_minutes.
-  return {observed_unix:Math.min(a.at,b.at,c.at),actions:{private_minutes:period(clock())===month?a.v:null,included_minutes:null},
+  // The plan and usage are independent evidence. A plan-derived allowance
+  // and usage-derived gross compute estimate are not GitHub's remaining balance.
+  return {observed_unix:Math.min(a.at,b.at,c.at,p.at),actions:{...(period(clock())===month?a.v:noUsage()),compute_included_usd:p.v},
     ci:c.v,backup:{last_success_unix:b.v},expiries:expiryDates};
 }

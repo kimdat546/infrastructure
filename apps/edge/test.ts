@@ -208,7 +208,7 @@ try {
   const sr=await send('/api/v1/services',longRead),sv=await sr.json();
   assert.equal(sr.status,200);assert.equal(sr.headers.get('cache-control'),'private, no-store');
   assert(Number.isSafeInteger(sv.observed_unix)&&sv.observed_unix>=now-60&&sv.observed_unix<=Math.floor(Date.now()/1000));
-  assert.deepEqual(sv,{observed_unix:sv.observed_unix,actions:{private_minutes:null,included_minutes:null},
+  assert.deepEqual(sv,{observed_unix:sv.observed_unix,actions:{private_minutes:null,compute_used_usd:null,compute_included_usd:null},
     ci:{state:null,finished_unix:null},backup:{last_success_unix:null},
     expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
   const inventory=[Math.floor(now/86400)*86400-129600,11,2,-1,3,4,5,0,9,4,2,5,3,1,0,7,0,0,0,1234,3,456,22,0,2];
