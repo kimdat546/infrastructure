@@ -13,7 +13,7 @@
  let preferred:string|null=null;
  function toggle(){dark=!dark;preferred=dark?'dark':'light';setTheme();try{localStorage.setItem('infra-theme',preferred)}catch{}}
  function setTheme(){document.documentElement.dataset.theme=dark?'dark':'light';
- for(const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))tag.content=dark?'#101e20':'#f4f6f2';}
+ for(const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))tag.content=dark?'#292C27':'#F7F6EE';}
  onMount(()=>{
   let alive=true;const clock=()=>{now=Math.floor(Date.now()/1000)};clock();
   const interval=setInterval(clock,15000),media=window.matchMedia('(prefers-color-scheme: dark)');
@@ -30,7 +30,7 @@
  const metrics:Metric[]=['CPU','RAM','Disk','Temperature'];
 </script>
 <svelte:head><title>{machine?names[machine]:'Tổng quan'} · Infrastructure</title></svelte:head>
-<div class="topbar"><header class="wrap"><div class="brand"><svg aria-hidden="true" viewBox="0 0 28 28"><path d="M4 4h9v8H4zM15 4h9v8h-9zM4 14h9v10H4zM15 14h9v10h-9z"/></svg>Infrastructure</div>
+<div class="topbar"><header class="wrap"><div class="brand"><span class="brand-mark" aria-hidden="true">▦</span>Infrastructure</div>
 <div class="top-end"><small aria-live="polite">{d.pending&&!d.lastRead?'Đang tải dữ liệu…':d.lastRead?'Cập nhật '+ago(d.lastRead/1000,now):'Chưa có cập nhật'}</small>
 <button class="theme" type="button" aria-label={'Chuyển sang giao diện '+(dark?'sáng':'tối')} onclick={toggle}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{#if dark}<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>{:else}<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"/>{/if}</svg></button></div></header></div>
 <main class="wrap" id="main">
