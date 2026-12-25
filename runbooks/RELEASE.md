@@ -21,7 +21,7 @@ The tool runs these steps in order. Pin the commit, build reproducibly, record t
 
 ## INFRA-26: release scope and recovery journal (v2, offline change)
 
-Only `kimdat546/infrastructure` and the three **existing** Worker targets are in
+Only `kimdat546/infrastructure` and the four Worker targets listed below are in
 scope. The binary must match the checked-in target manifest. The plan binds the
 full source commit, stage, Worker, account fingerprint, target policy (including
 the precise probe rules), per-module digests and the verified previous platform
@@ -36,7 +36,8 @@ hash; restored bytes and candidate bytes are distinct.
 |---|---|
 | dashboard-staging | Uses its own scoped synthetic/no-data denial probes. Bootstrap is possible only under its existing manifest. No upstream staging or production Access inference. |
 | dashboard | Pass `--staging-evidence FILE` to **plan**, pointing to a local v2 successful, non-drill dashboard-staging **apply**. Same commit, build digests and account. Both plan and apply re-verify that staging version/deployment and the staging denial policy; apply uses the exact proof embedded in its plan. Production separately checks its current active version and its own Access denials before upload, then probes the deployed candidate. Staging does not replace the owner-read or CI/Access checklist below. |
-| telemetry | No telemetry staging target or approved staging equivalence is enrolled in this manifest. New production rollouts **hold**; dashboard staging cannot attest the receiver. No new Worker, exemption or permission is introduced. Old telemetry observations remain historical. |
+| telemetry-staging | Same bootstrap and bounded probe window as dashboard-staging, but the receiver denies all five requests with an empty body. No bindings, route, cron or drill. |
+| telemetry | Provide only a local **telemetry-staging** v2 successful non-drill apply from the same commit, module digests and account. Production plan and apply each recheck the live staging deployment, bytes, binding names/types and denials. Production independently checks offer health and validates its own bindings; neither lane accepts evidence from the other. |
 
 Use only the exact path printed by each successful command. Names are unique
 even within the same second; files are create-new 0600, flushed, never
@@ -53,7 +54,7 @@ and an independent status read reports **both** workers.dev and previews off.
 A lost enable/disable acknowledgement is not a status read. Bounded close
 attempts still run after warm-up or HTTP errors. A failure to confirm closure
 takes priority over a simultaneous probe error. This applies to direct verify
-and nested dashboard production plan/apply: a staging incident blocks production
+and nested dashboard or telemetry production plan/apply: a staging incident blocks production
 before upload. A plan can save a private incident even without a source receipt.
 It is not a plan or permission to run a release. No existing open endpoint is
 taken over on entry; failure of the at-rest preflight still refuses the operation.
@@ -63,16 +64,14 @@ failed, exit 4 reports that evidence was **not durably saved**. Keep the
 command, requested target, source commit, possible candidate, last requested
 platform version and recorded previous identity shown locally. Unknown is not
 a version. An unconfirmed window identifies the Worker to inspect (for a
-production dashboard plan this may be **staging**, not production). Stop all
+production plan this may be its **paired staging Worker**, not production). Stop all
 publishers. Have the owner inspect the actual deployment/version and confirm
 both window flags; do not rerun apply, infer traffic from a submitted request,
 or use an incomplete file for rollback. Use only an intact, verified recovery
 record matching that exact active deployment. If none exists, recovery requires
 separate owner review, not a guessed publish. No provider CAS is available.
 
-Telemetry **plan/apply** hold before credential discovery, building or provider
-access, with or without dashboard staging proof. This is not an exception to
-the checks for verify/rollback of a valid, scoped record already held.
+Only the exact dashboard and telemetry production pairs enter plan/apply. All other production lanes remain on HOLD. A missing or cross-lane staging record is refused before credential discovery or building. Verify/rollback still require their own valid, scoped records.
 
 Both automatic and manual recovery compare the live **deployment ID and version
 at 100%** with the recorded candidate before writing. This detects a newer version,
@@ -145,6 +144,7 @@ Exit codes: 0 = ok. 1 = refused or error, nothing changed if it happened before 
 |---|---|---|---|---|
 | `dashboard-staging` | staging | `infra-dashboard-staging` | workers.dev, on only while probing | none (required and optional both empty) |
 | `dashboard` | production | `infra-dashboard` | `https://infra.hypercoding.dev`: 302 to the Access login on 7 paths, plus a bogus `CF_Authorization` cookie, a bogus `Cf-Access-Jwt-Assertion` header and a POST | required D1 `MACHINES`, secret `AUDIENCE` `ISSUER` `OWNER` `STORAGE`; optional D1 `HISTORY`, secret `CF_READ_TOKEN` `GH_READ_TOKEN` |
+| `telemetry-staging` | staging | `infra-telemetry-staging` | workers.dev only while probing: five empty 403 responses, each with `Cache-Control: no-store` | none (required and optional both empty) |
 | `telemetry` | production | `infra-telemetry` | `https://telemetry.hypercoding.dev`: health `GET /v1/stable/thinkpad-e480` returns 200 or 204 with no-store; `/` and `GET /v1/samples` return 403; a malformed sample POST returns 400 | required D1 `MACHINES`; optional secret `VPS_KEY` `THINKPAD_KEY` `MAC_KEY` `THINKPAD_RELEASE` |
 
 Production bindings were documented in the runbooks on 2026-12-19. Each production plan checks them against the target and fails closed on differences. Review any changes in Git before release.
@@ -159,9 +159,15 @@ After owner integration, require green CI on the exact merged commit and complet
 
 The dashboard Worker rejects every origin other than `https://infra.hypercoding.dev`. It returns `403 {"error":"request_denied"}` with `private, no-store` before it checks Access or reads data. On workers.dev, the staging copy therefore serves only that denial. It has no bindings, secrets or data, so there is nothing to expose. A matching denial body, the no-store header and the live digests prove that the exact build is running. Staging cannot show Access 302 or an authenticated owner read, because there is no Access app on workers.dev. Those checks are production-only (see below).
 
+For telemetry, the receiver rejects non-production origins before reading a binding. On its workers.dev host, GET `/`, GET `/v1/stable/thinkpad-e480`, GET `/v1/samples`, POST a malformed sample to `/v1/samples` and POST `/v1/audit` must all return **403, zero body bytes, no-store**. The stage boots with no binding, D1, secret, route or cron; workers.dev and previews must be confirmed off afterwards. To bootstrap, plan and apply the exact commit to `telemetry-staging` using the dashboard staging procedure above. For a separately authorized production plan, use `--target telemetry --staging-evidence <printed-telemetry-staging-apply-file> --allow-production`.
+
+This proves only that the reviewed receiver bytes can run and deny off-origin requests. CI covers the signed/D1 paths and offer logic; the production probes separately check the offer HTTP status/cache and rejected requests. Staging does **not** attest D1, signatures, or the production offer. Adding the lane to source does not create or deploy a Worker.
+
 ### Staging drill
 
 `--drill broken-candidate` is allowed only on a target with `drill_allowed` (staging). It replaces the single `request_denied` marker in `worker.js` with `release_drill_broken`. That produces a real, deployable candidate whose body check fails, which must trigger the automatic rollback. The plan records the drilled digests, so `apply` reproduces them.
+
+Telemetry staging has `drill_allowed=false`: its refusal has an empty body and the bundle has no dashboard `request_denied` marker. No unrelated literal or source change is used to manufacture a drill.
 
 ## Staging evidence
 
@@ -182,4 +188,4 @@ The first full live cycle ran on 2026-12-19 (tool commit `a1e04ae`). The steps w
 
 - HTTP probes cannot tell which version answered. Propagation is covered by the settle wait (10–15 s) and the confirmation rounds. The API digest check is exact.
 - Stateful changes (D1 migrations) are out of scope. The tool releases code only and refuses binding changes. Migrations keep their own runbooks and need backup evidence.
-- One target at a time. The historical telemetry v2 sequence is not a staging waiver. Under v2 the telemetry rollout stays held until its own staging contract is reviewed.
+- One target at a time. The historical telemetry v2 sequence is not a staging waiver. Each new production plan needs current, matching evidence from its own staging lane; old telemetry observations and dashboard receipts are not substitutes.

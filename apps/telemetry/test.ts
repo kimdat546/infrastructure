@@ -1,3 +1,4 @@
+import './staging-qa.ts';
 import {randomBytes} from 'node:crypto';
 import {accessSync,constants,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';

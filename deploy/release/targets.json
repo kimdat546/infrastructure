@@ -293,6 +293,101 @@
       ]
     },
     {
+      "name": "telemetry-staging",
+      "kind": "staging",
+      "script": "infra-telemetry-staging",
+      "account_sha256": "4bfd0ffde547d969f7a7a6548cc349215784275a3026cf7339e51da99b5c98ae",
+      "build": "telemetry",
+      "main_module": "receiver.js",
+      "compatibility_date": "2026-07-30",
+      "compatibility_flags": [],
+      "modules": [
+        {
+          "name": "receiver.js",
+          "content_type": "application/javascript+module",
+          "source": "target/telemetry/receiver.js"
+        }
+      ],
+      "required_bindings": [],
+      "optional_bindings": [],
+      "base_url": null,
+      "workers_dev": "during_probes",
+      "bootstrap_allowed": true,
+      "drill_allowed": false,
+      "timing": {
+        "settle_seconds": 10,
+        "attempts": 12,
+        "interval_seconds": 5,
+        "confirm_rounds": 2
+      },
+      "checks": [
+        {
+          "name": "deny_root",
+          "method": "GET",
+          "path": "/",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "deny_offer",
+          "method": "GET",
+          "path": "/v1/stable/thinkpad-e480",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "deny_sample_get",
+          "method": "GET",
+          "path": "/v1/samples",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "",
+          "cache_control_contains": "no-store"
+        },
+        {
+          "name": "deny_malformed_sample",
+          "method": "POST",
+          "path": "/v1/samples",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "",
+          "cache_control_contains": "no-store",
+          "headers": [
+            [
+              "content-type",
+              "application/json"
+            ]
+          ],
+          "body": "{}"
+        },
+        {
+          "name": "deny_audit",
+          "method": "POST",
+          "path": "/v1/audit",
+          "expect_status": [
+            403
+          ],
+          "body_equals": "",
+          "cache_control_contains": "no-store",
+          "headers": [
+            [
+              "content-type",
+              "application/json"
+            ]
+          ],
+          "body": "{}"
+        }
+      ]
+    },
+    {
       "name": "telemetry",
       "kind": "production",
       "script": "infra-telemetry",

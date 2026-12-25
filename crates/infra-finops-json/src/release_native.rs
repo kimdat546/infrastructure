@@ -1003,6 +1003,33 @@ fn run_with_token(
         .find(|t| t.name == target_name)
         .ok_or("unknown target")?;
     release::rollout_lane(cmd, target)?;
+    let supplied = a
+        .staging
+        .as_deref()
+        .map(|p| load(root, p, &targets))
+        .transpose()?;
+    let staged = supplied.as_ref().or_else(|| {
+        source_doc
+            .as_ref()
+            .and_then(|p| p.get("staging"))
+            .filter(|v| !v.is_null())
+    });
+    let staging = match (cmd.as_str(), target.kind, staged) {
+        ("plan" | "apply", release::Kind::Production, proof) => {
+            let (name, script) =
+                release::staging_pair(target).ok_or("no approved staging target")?;
+            let proof = proof
+                .filter(|d| d["target"] == name)
+                .ok_or("missing or mismatched staging apply evidence")?;
+            let stage = targets
+                .iter()
+                .find(|t| t.name == name && t.script == script)
+                .ok_or("no approved staging target")?;
+            Some((stage, proof))
+        }
+        (_, _, None) => None,
+        _ => return Err("unexpected staging evidence".into()),
+    };
     let account =
         std::env::var("INFRA_CF_ACCOUNT_ID").map_err(|_| "INFRA_CF_ACCOUNT_ID is required")?;
     if !release::account_hash_ok(target, &account) {
@@ -1026,26 +1053,6 @@ fn run_with_token(
             doc["commit"].as_str().ok_or("missing source revision")?,
         )?;
     }
-    let supplied = a
-        .staging
-        .as_deref()
-        .map(|p| load(root, p, &targets))
-        .transpose()?;
-    let staged = supplied.as_ref().or_else(|| {
-        source_doc
-            .as_ref()
-            .and_then(|p| p.get("staging"))
-            .filter(|v| !v.is_null())
-    });
-    let staging = staged
-        .map(|proof| {
-            let t = targets
-                .iter()
-                .find(|t| t.name == "dashboard-staging")
-                .ok_or("no approved staging target")?;
-            Ok::<_, String>((t, proof))
-        })
-        .transpose()?;
     let work_root = journal(root).join("work");
     directory(&work_root)?;
     let stamp = std::time::SystemTime::now()
@@ -1174,7 +1181,7 @@ mod tests {
     }
 
     #[test]
-    fn telemetry_rollout_holds_before_credentials_build_or_probes() {
+    fn telemetry_missing_or_cross_lane_proof_refused_before_credentials_build_or_probes() {
         let root = fixture_root("telemetry");
         let dir = root.join("deploy/release");
         std::fs::create_dir_all(&dir).unwrap();
@@ -1185,7 +1192,7 @@ mod tests {
             let err = run_with_token(&root, &args, || panic!("unexpected token discovery"));
             assert_eq!(
                 err.unwrap_err().detail,
-                "hold: no approved staging lane for this production target"
+                "missing or mismatched staging apply evidence"
             );
             assert!(!journal(&root).join("work").exists());
         };
