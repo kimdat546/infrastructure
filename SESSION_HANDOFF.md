@@ -1,11 +1,14 @@
 # Infrastructure handoff
 
-**INFRA-48 · 2026-12-23 ICT.** Dashboard v15 (`504f9b14-f15c-4dce-80bc-f8578c7da8db`)
-serves 100% from `acd788d8` (#63/#64); apply 16:23:05, verify 16:23:50.
+**Current handoff · 2026-12-25 ICT.** Dashboard v17 and telemetry v8 are in production; their rollback targets are v16 and v7, respectively. See the [version IDs, CI and rollout times](runbooks/RELEASE.md#current-releases) and the [signed-in dashboard check](runbooks/PRIVATE_DASHBOARD.md#current-deployment).
+The remaining ThinkPad check is the [live response after build 2 expires](runbooks/THINKPAD_PILOT.md#receiver-release-and-offer-checkpoint): HTTP 200 was observed before expiry, not HTTP 204 after expiry.
+
+**Historical · INFRA-48 · 2026-12-23 ICT.** Dashboard v15 (`504f9b14-f15c-4dce-80bc-f8578c7da8db`)
+served 100% from `acd788d8` (#63/#64); apply 16:23:05, verify 16:23:50.
 Rollback: v14 (`078f3acb-c2b3-4906-b1b2-bb3509634322`); staging: `24599855-08fd-4f14-800f-89bb4cfd184d`.
-[MonoInfra's Access reread (~16:04 ICT) and signed-in checks](runbooks/PRIVATE_DASHBOARD.md#current-deployment)
+[MonoInfra's Access reread (~16:04 ICT) and signed-in checks](runbooks/PRIVATE_DASHBOARD.md#previous-504f9b14-deployment)
 covered the five pages, four old links and GitHub Billing figures. Screenshot review and owner testing
-remain open. The subscription count and Workers request comparisons remain unresolved.
+were open at that checkpoint. The subscription count and Workers request comparisons remain unresolved.
 
 [Vaultwarden installation](runbooks/VAULTWARDEN_BACKUP.md#installation-evidence-2026-12-23):
 first backup and both restore drills passed. The first automatic timer run had not occurred at this checkpoint.
@@ -50,7 +53,7 @@ At this December 20 checkpoint, the dashboard was verified on `main` at `4fcf1bd
 
 ## ThinkPad (M4)
 
-[Build 2 verified](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) on 2026-12-20 ICT from `33238be`. Journal and D1 confirmed installation and acceptance. The timer is active, bootstrap 0 is retained and build 1 stays quarantined. Keep `high=2`. Review the current offer before 2026-12-27 00:12:55 ICT. Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out.
+[Build 2 verified](runbooks/THINKPAD_PILOT.md#build-2-verified-on-2026-12-20) on 2026-12-20 ICT from `33238be`. Journal and D1 confirmed installation and acceptance. The timer is active, bootstrap 0 is retained and build 1 stays quarantined. Keep `high=2`. See the [receiver expiry checkpoint](runbooks/THINKPAD_PILOT.md#receiver-release-and-offer-checkpoint). Verify [retention](runbooks/MACHINE_TELEMETRY.md#retention-and-history) when records age out.
 
 ## Checklist
 

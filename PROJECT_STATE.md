@@ -1,7 +1,9 @@
 # Infrastructure — current state
 
-**Dashboard · 2026-12-23 ICT:** production v15 serves all traffic; v14 is the rollback target.
-See [Dashboard and Billing](#dashboard-and-billing) for the signed-in checks and their limits.
+**Production · 2026-12-25 ICT:** dashboard v17 (rollback v16); telemetry v8 (rollback v7).
+The [release record](runbooks/RELEASE.md#current-releases) gives the exact versions and verification times.
+The [signed-in dashboard check](runbooks/PRIVATE_DASHBOARD.md#current-deployment) confirmed the backup timestamp;
+the [live HTTP 204 check after ThinkPad build 2 expires](runbooks/THINKPAD_PILOT.md#receiver-release-and-offer-checkpoint) is pending.
 
 **INFRA-35:** The offline VPS guard now compares bounded clock brackets instead of exact nanosecond deltas. Completion must agree with each prior capture before it can be saved. Monotonic lower bounds alone can prove spacing; deployment assumptions remain unverified.
 
@@ -56,12 +58,12 @@ GitHub and Git confirm #33 through #37 on `main` at `ae45116d45c4` and Dashboard
 
 ## Dashboard and Billing
 
-**2026-12-23 ICT, MonoInfra.** [Production v15](runbooks/PRIVATE_DASHBOARD.md#current-deployment)
-(`504f9b14-f15c-4dce-80bc-f8578c7da8db`, `acd788d8`, #63/#64) serves 100%.
+**Historical, 2026-12-23 ICT, MonoInfra.** [Production v15](runbooks/PRIVATE_DASHBOARD.md#previous-504f9b14-deployment)
+(`504f9b14-f15c-4dce-80bc-f8578c7da8db`, `acd788d8`, #63/#64) served 100%.
 Apply 16:23:05; verify 16:23:50. Staging `24599855-08fd-4f14-800f-89bb4cfd184d`;
 rollback v14 (`078f3acb-c2b3-4906-b1b2-bb3509634322`). MonoInfra re-read Access against the checklist
 at about 16:04 ICT and confirmed data on all five pages, all four legacy redirects
-and visible GitHub Billing amounts after sign-in. No visual review or owner test yet.
+and visible GitHub Billing amounts after sign-in. No visual review or owner test was recorded at that checkpoint.
 
 **Previous, 2026-12-23 ICT, owner-reported.** [Production v14](runbooks/PRIVATE_DASHBOARD.md#previous-078f3acb-deployment)
 (`078f3acb-c2b3-4906-b1b2-bb3509634322`, [#61](https://github.com/kimdat546/infrastructure/pull/61), `43f6aff`) served 100%.
@@ -95,8 +97,7 @@ On 2026-12-20 ICT, Mono reported one owner-only Allow policy inheriting **1 mont
 
 ## Releases
 
-For the December 23 v15 apply, verify, staging version and v14 rollback target, see the
-[release checkpoint](runbooks/RELEASE.md). The earlier releases below remain historical.
+For production versions and rollback targets, see the [release record](runbooks/RELEASE.md#current-releases). The releases below are historical.
 
 [PR #22](https://github.com/kimdat546/infrastructure/pull/22) documents the staging cycle. On 2026-12-20 ICT the production plan on `33238be` was superseded without applying it. After [main CI](https://github.com/kimdat546/infrastructure/actions/runs/50519851718) passed on `aed36c89e571`, a fresh plan verified `6266af44` as the rollback target. M5 released and verified `68b9b121` from the Mac with Wrangler OAuth. After [CI for #32 on main](https://github.com/kimdat546/infrastructure/actions/runs/50523379894) passed, a fresh M5 plan verified that version as the rollback target for the Activity release. Apply and verify passed for `7d789e10`. No rollback occurred.
 
