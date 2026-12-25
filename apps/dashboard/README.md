@@ -26,6 +26,6 @@ Các ảnh preview dùng fixture và Chromium thật, không đăng nhập hoặ
 Các bộ kiểm tra gallery/preview Rust-to-TS cũ vẫn chạy offline bằng `validate-gallery.sh` và `validate-preview.sh`; không đưa dữ liệu thật lên repo.
 
 ### Ảnh fixture
-Bốn ảnh ghép Chromium, mỗi ảnh gồm desktop 1280 px và phone 390 px, sáng và tối: [ổn](docs/preview/healthy-contact.jpg), [cảnh báo](docs/preview/warning-contact.jpg), [Mac](docs/preview/mac-contact.jpg), [ThinkPad](docs/preview/thinkpad-contact.jpg). Ảnh PNG riêng chỉ sinh vào thư mục tạm; thông số mới nhất trong biểu đồ khớp thẻ dữ liệu hiện tại.
+Năm ảnh ghép Chromium, mỗi ảnh gồm desktop 1280 px và phone 390 px, sáng và tối: [ổn](docs/preview/healthy-contact.jpg), [một cảnh báo](docs/preview/single-contact.jpg), [nhiều cảnh báo](docs/preview/warning-contact.jpg), [Mac](docs/preview/mac-contact.jpg), [ThinkPad](docs/preview/thinkpad-contact.jpg). Ảnh PNG riêng chỉ sinh vào thư mục tạm; thông số mới nhất trong biểu đồ khớp thẻ dữ liệu hiện tại.
 
-[So sánh Overview main và INFRA-49 cùng fixture, 1280 px sáng](docs/preview/style-comparison.jpg).
+[So sánh Overview 43f9e76 và bản kem ấm cùng fixture, 1280 px sáng](docs/preview/style-comparison.jpg).

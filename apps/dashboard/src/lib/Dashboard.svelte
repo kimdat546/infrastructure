@@ -13,7 +13,7 @@
  let preferred:string|null=null;
  function toggle(){dark=!dark;preferred=dark?'dark':'light';setTheme();try{localStorage.setItem('infra-theme',preferred)}catch{}}
  function setTheme(){document.documentElement.dataset.theme=dark?'dark':'light';
- for(const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))tag.content=dark?'#292C27':'#F7F6EE';}
+ for(const tag of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]'))tag.content=dark?'#302B27':'#FBF7EE';}
  onMount(()=>{
   let alive=true;const clock=()=>{now=Math.floor(Date.now()/1000)};clock();
   const interval=setInterval(clock,15000),media=window.matchMedia('(prefers-color-scheme: dark)');
@@ -26,6 +26,8 @@
  });
  const data=$derived(viewModel(d,now)),card=$derived(data.cards.find(c=>c.id===machine));
  const issues=$derived(data.issues.filter(i=>i.level!=='unknown')),gaps=$derived(data.issues.filter(i=>i.level==='unknown'));
+ const groups=$derived((['danger','warn'] as const).map(level=>({level,items:issues.filter(i=>i.level===level)})).filter(g=>g.items.length));
+ const issueTitle=$derived(groups.map(g=>g.items.length+(g.level==='danger'?' việc cần xử lý':' cảnh báo')).join(', '));
  const selected=$derived(card?.r??null);
  const metrics:Metric[]=['CPU','RAM','Disk','Temperature'];
 </script>
@@ -41,18 +43,18 @@
  {#if d.status==='offline'}<div class="banner" role="status">Đang mất kết nối. {d.lastRead?'Số liệu gần nhất vẫn được giữ trên trang.':'Chưa có dữ liệu đã tải.'}</div>
  {:else if d.status==='error'}<div class="banner" role="alert">Không đọc được đầy đủ dữ liệu.</div>{/if}
  {#if !card}
- <section class="hero" class:alarm={issues.length>0} class:severe={issues[0]?.level==='danger'} class:uncertain={!issues.length&&(gaps.length>0||d.status!=='ready')} aria-labelledby="health-title">
+ <section class="hero" class:healthy={!issues.length&&!gaps.length&&d.status==='ready'} class:alarm={issues.length>0} class:severe={issues[0]?.level==='danger'} class:uncertain={!issues.length&&(gaps.length>0||d.status!=='ready')} aria-labelledby="health-title">
  <div class="hero-icon" aria-hidden="true">{issues.length?'!':gaps.length||d.status!=='ready'?'?':'✓'}</div><div>
- <h1 id="health-title">{issues.length?'Cần xử lý':gaps.length||d.status!=='ready'?'Chưa rõ':'Mọi thứ ổn'}</h1>
- {#if issues.length}<ul>{#each issues as i}<li><b class="badge" data-level={i.level}>{levelLabel[i.level]}</b> {i.text}</li>{/each}</ul>{/if}
+ <h1 id="health-title">{issues.length?issueTitle:gaps.length||d.status!=='ready'?'Chưa rõ':'Mọi thứ ổn'}</h1>
+ {#if groups.length}<div class="issue-groups">{#each groups as g}<div class="issue-group" data-level={g.level}><h2>{levelLabel[g.level]}</h2><ul>{#each g.items as i}<li>{i.text}</li>{/each}</ul></div>{/each}</div>{/if}
  {#if gaps.length}<details><summary>Chưa rõ · {gaps.length} mục</summary><ul>{#each gaps as i}<li>{i.text}</li>{/each}</ul></details>{/if}
  </div></section>
- <section aria-labelledby="machines-title"><div class="section-head"><h2 id="machines-title">Máy</h2></div>
+ <div class="overview-columns"><section aria-labelledby="machines-title"><div class="section-head"><h2 id="machines-title">Máy</h2></div>
  <div class="cards">{#each data.cards as m}<MachineCard card={m} {now}/>{/each}</div></section>
  <section aria-labelledby="services-title"><div class="section-head"><h2 id="services-title">Dịch vụ</h2></div>
  <div class="panel services">{#each data.service as s}
  <div class="service"><div>{#if s.link}<a href={s.link}>{s.name} <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 3h8v8M3 13 13 3"/></svg></a>{:else}<b>{s.name}</b>{/if}</div><p>{s.value}</p>{#if s.level==='ok'}<span class="service-ok"><span aria-hidden="true" class="dot green"></span><span class="sr-only">Bình thường</span></span>{:else}<small class="badge" data-level={s.level}>{levelLabel[s.level]}</small>{/if}</div>
- {/each}</div></section>
+ {/each}</div></section></div>
  {:else}
  <MachineCard {card} {now} detail/>
  {#if card.issues.length||machine==='thinkpad-e480'&&data.auditIssue}

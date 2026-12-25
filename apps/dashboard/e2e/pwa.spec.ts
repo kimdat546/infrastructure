@@ -44,7 +44,7 @@ test('manifest is valid, installable and linked for Access', async ({ page, requ
   const manifest = await response.json();
   expect(manifest).toMatchObject({
     id: '/', name: 'Infrastructure Control Center', short_name: 'Infra', start_url: '/', scope: '/',
-    display: 'standalone', theme_color: '#F7F6EE', background_color: '#E2E4D8'
+    display: 'standalone', theme_color: '#FBF7EE', background_color: '#ECE6D8'
   });
   expect(manifest.icons).toEqual(icons.map(i => ({ src: i.src, sizes: `${i.size}x${i.size}`, type: 'image/png', purpose: i.purpose })));
   // Chromium's own parser: no manifest errors and the installability checks pass.

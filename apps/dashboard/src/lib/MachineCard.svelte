@@ -18,7 +18,7 @@
  <div class="meters" class:four-metrics={showTemperature}>
  {#each card.metrics as m}
  <div class="metric" data-level={m.level}>
-  <div class="split"><span>{m.name}</span><b>{m.value==null?unknown:num(m.value)+'%'}{#if m.level==='warn'||m.level==='danger'}<small>{' · '+levelLabel[m.level]}</small>{/if}</b></div>
+  <div class="split"><span>{m.name}</span><b>{m.value==null?unknown:num(m.value)+'%'}{#if m.level==='warn'||m.level==='danger'}<small><span class="severity-long">{' · '+levelLabel[m.level]}</span><span class="severity-short" aria-hidden="true">{m.level==='danger'?'▲':'△'}</span></small>{/if}</b></div>
   {#if m.value!=null}<progress aria-label={m.name} max="100" value={m.value}></progress>{:else}<span class="no-meter"></span>{/if}
   {#if detail&&m.free!=null}<small>Còn {gb(m.free)}</small>{/if}
  </div>
@@ -34,7 +34,7 @@
 <style>
  .detail .meters.four-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
  .detail .metric{min-width:0}
- .detail .metric .split{display:grid;gap:2px}
+ .detail .metric .split{display:grid;gap:4px}
  .temperature{overflow-wrap:anywhere}
  @media(max-width:720px){
    .detail .meters.four-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}

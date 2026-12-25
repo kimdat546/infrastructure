@@ -1,15 +1,15 @@
 /* Offline shell (DESIGN.md tokens). Static and data-free; cached by the service worker. */
-:root{color-scheme:light;--canvas:#E2E4D8;--surface:#F7F6EE;--border:#77796b;--text:#242720;--muted:#505449;--primary:#EBA332;--focus:#235BA7}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#1D201D;--surface:#292C27;--border:#858a7d;--text:#EAEADE;--muted:#BFC5B6;--focus:#82A9ED}}
+:root{color-scheme:light;--canvas:#ECE6D8;--surface:#FBF7EE;--border:#B9AB96;--text:#2C2722;--muted:#60564B;--primary:#EBA332;--focus:#235BA7}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--canvas:#25211F;--surface:#302B27;--border:#655950;--text:#F1E8D9;--muted:#C9BCAC;--focus:#82A9ED}}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--canvas);color:var(--text);font:14px/1.5 system-ui,sans-serif;padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.offline{max-width:440px;background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:8px;padding:24px}
+.offline{max-width:440px;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:24px}
 .offline img{display:block;margin-bottom:12px}
 .eyebrow{font-size:10px;font-weight:650;letter-spacing:.1em;color:var(--muted);margin:0}
 h1{font-size:22px;line-height:1.2;margin:4px 0 8px}
 p{margin:4px 0 12px}
 .muted{color:var(--muted)}
-.button{display:inline-block;font-weight:600;padding:7px 12px;border-radius:6px;text-decoration:none;background:var(--primary);color:#242720;border:1px solid #79501a;box-shadow:0 3px #79501a;transition:transform 100ms,box-shadow 100ms}
-.button:active{transform:translateY(2px);box-shadow:0 1px #79501a}
+.button{display:inline-block;font-weight:600;padding:7px 12px;border-radius:6px;text-decoration:none;background:var(--surface);color:var(--text);border:1px solid var(--muted);box-shadow:0 3px var(--muted);transition:transform 100ms,box-shadow 100ms}
+.button:active{transform:translateY(2px);box-shadow:0 1px var(--muted)}
 .button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

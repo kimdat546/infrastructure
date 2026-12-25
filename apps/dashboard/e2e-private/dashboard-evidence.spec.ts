@@ -20,7 +20,7 @@ test('fixture owner overview and detail pages are legible and accessible',async(
   const month={expected_account:'fixture-user',expected_period:'2026-04',expires_at_unix:now+900,verified_monthly_summary:summary};
   await page.route('**/api/v1/dashboard',r=>r.fulfill({headers:{'cache-control':'private, no-store'},
     json:r.request().headers()['x-infra-view']==='finops-v1'?{inventory,github_billing_view:month}:inventory}));
-  let healthy=true;
+  let healthy=true,single=false;
   await page.route('**/api/v1/services',r=>r.fulfill({json:{observed_unix:now,actions:{private_minutes:healthy?120:1880,compute_used_usd:healthy?0.72:16.92,compute_included_usd:18},ci:{state:healthy?'success':'failure',finished_unix:now-300},backup:{last_success_unix:now-(healthy?3600:97*3600)},expiries:[{id:'hosting',date:healthy?'2027-08-18':'2026-04-28'},{id:'vps',date:'2027-11-29'}]}}));
   const days=Array.from({length:7},(_,i)=>[midnight-(7-i)*day,1000+i*120,24+i,i+3]);
   await page.route('**/api/v1/storage',r=>r.fulfill({json:{status:'observed',days}}));
@@ -30,7 +30,7 @@ test('fixture owner overview and detail pages are legible and accessible',async(
     uptime_s:64000,swap_bytes:null,load_x100:null,network_bps:null,psi_bp:null,mem_pressure:null,thermal:null,temp_dc:null,cpu_limit_pct:null};
   const ids=['mac','thinkpad-e480','vps'] as const;
   const samples=()=>[
-    {...latest,node:ids[0],observed:now-121,mem_pressure:'normal',thermal:healthy?'nominal':'serious',root_bytes:[40000000000,healthy?19000000000:1300000000]},
+    {...latest,node:ids[0],observed:now-121,mem_pressure:'normal',thermal:healthy?'nominal':'serious',root_bytes:[40000000000,single?4800000000:healthy?19000000000:1300000000]},
     {...latest,node:ids[1],observed:now-110,cpu_bp:2340,memory_bytes:[8000000000,1800000000],temp_dc:healthy?425:912,psi_bp:{cpu:null,memory:[0,healthy?999:1000,0,0,0,0],io:null}},
     {...latest,node:ids[2],observed:now-(healthy?120:1320),cpu_bp:780,memory_bytes:[4000000000,healthy?1400000000:400000000],psi_bp:healthy?{cpu:null,memory:[0,0,0,0,0,0],io:null}:null}];
   await page.route('**/api/v1/machines',r=>r.fulfill({json:samples()}));
@@ -51,14 +51,14 @@ test('fixture owner overview and detail pages are legible and accessible',async(
   for(const [width,theme] of [[1280,'light'],[1280,'dark'],[390,'light'],[390,'dark']] as const){
     await page.setViewportSize({width,height:width===390?844:900});
     await page.emulateMedia({colorScheme:theme});
-    for(const scenario of ['healthy','warning','mac','thinkpad'] as const){
-      healthy=scenario==='healthy';
+    for(const scenario of ['healthy','single','warning','mac','thinkpad'] as const){
+      single=scenario==='single';healthy=scenario==='healthy'||single;
       inventory.traffic.account.errors=healthy?0:5520;
       inventory.traffic.account.requests=healthy?1500:92000;
       (inventory as typeof inventory & {reference:{threshold_pct:number|null}}).reference.threshold_pct=healthy?null:90;
       const path=scenario==='mac'?'/machines/mac/':scenario==='thinkpad'?'/machines/thinkpad-e480/':'/';
       await page.goto(path);
-      const heading=scenario==='healthy'?'Mọi thứ ổn':scenario==='warning'?'Cần xử lý':scenario==='mac'?'Mac':'ThinkPad E480';
+      const heading=scenario==='healthy'?'Mọi thứ ổn':scenario==='warning'?/việc cần xử lý, \d+ cảnh báo$/:single?'1 cảnh báo':scenario==='mac'?'Mac':'ThinkPad E480';
       await expect(page.getByRole('heading',{level:1,name:heading,exact:true})).toBeVisible();
       await expect(page.getByRole('navigation')).toHaveCount(0);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -66,7 +66,17 @@ test('fixture owner overview and detail pages are legible and accessible',async(
         await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
         await expect(page.getByText('Backup Vaultwarden',{exact:true})).toBeVisible();
         await expect(page.getByText(/Actions private 120 phút/).first()).toBeVisible();
+      }else if(scenario==='single'){
+        await expect(page.locator('.issue-group h2')).toHaveText(['Cảnh báo']);
+        await expect(page.locator('.issue-group li')).toHaveText(['Mac: Disk 88%, còn 4,8 GB']);
       }else if(scenario==='warning'){
+        await expect(page.locator('.issue-group h2')).toHaveText(['Cần xử lý','Cảnh báo']);
+        await expect(page.locator('.issue-group li .badge')).toHaveCount(0);
+        if(width===390){
+          const meter=page.locator('.machine .metric[data-level=danger] b').first();
+          expect(await meter.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+          await expect(meter.locator('.severity-short')).toBeVisible();
+        }
         await expect(page.getByText(/Mac: Disk 96[,.]8/).first()).toBeVisible();
         await expect(page.getByText(/5[.,]520 lỗi/).first()).toBeVisible();
         await expect(page.getByText(/94%/).first()).toBeVisible();
