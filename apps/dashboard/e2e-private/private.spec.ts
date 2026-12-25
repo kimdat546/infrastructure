@@ -6,7 +6,7 @@ async function freeze(page:Page,at=instant){
   await page.clock.install({time:at});
   await page.clock.pauseAt(new Date(at.getTime()+1000));
 }
-async function fixture(page:Page,opt:{stale?:boolean;at?:Date}={}){
+async function fixture(page:Page,opt:{stale?:boolean;at?:Date;missingNet?:'first'|'always'}={}){
   let at=opt.at??instant,data=demoOverviewData(at.getTime());
   let calls=0,mode:'ok'|'deny'|'redirect'|'network'|'bad'|'pending'='ok',release:()=>void=()=>{};
   const gate=Promise.withResolvers<void>();
@@ -24,7 +24,7 @@ async function fixture(page:Page,opt:{stale?:boolean;at?:Date}={}){
       const snapshot=data.snapshot!;
       return r.fulfill({json:{inventory:opt.stale&&'observed_unix' in snapshot?{...snapshot,observed_unix:snapshot.observed_unix-3601,traffic:{
           ...('traffic' in snapshot?snapshot.traffic:{}),end:Math.floor((snapshot.observed_unix-3601)/60)*60}}:snapshot,
-        github_billing_view:data.billing.state==='ready'?{expected_account:'fixture-user',expected_period:data.billing.summary.period,
+        github_billing_view:opt.missingNet==='always'||(opt.missingNet==='first'&&calls===1)?{reason:'provider_unavailable'}:data.billing.state==='ready'?{expected_account:'fixture-user',expected_period:data.billing.summary.period,
           expires_at_unix:Math.floor(at.getTime()/1000)+899,verified_monthly_summary:data.billing.summary}:{reason:'not_configured'}},
         headers:{'cache-control':'private, no-store'}});
     }
@@ -122,4 +122,24 @@ test('UTC month rollover while offline invalidates billing alone and retries onc
   f.mode('ok');f.renew(new Date(at.getTime()+125_000));
   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await expect(page.getByText('Mọi thứ ổn',{exact:true})).toBeVisible();
+});
+
+test('browser lastRead with subsecond precision never reports a future sample',async({page})=>{
+  await page.clock.setFixedTime(new Date(instant.getTime()+550));
+  await fixture(page);await page.goto('/');
+  await expect(page.getByText('Mọi thứ ổn',{exact:true})).toBeVisible();
+  await expect(page.locator('.top-end small')).toHaveText('Cập nhật vừa xong');
+});
+for(const missingNet of ['first','always'] as const)test('stale inventory pending billing reread: '+missingNet,async({page})=>{
+  await freeze(page);const f=await fixture(page,{stale:true,missingNet});await page.goto('/');
+  const gh=page.locator('.service').filter({hasText:'GitHub tháng này'});
+  await expect(gh).toContainText('Đang cập nhật');
+  await expect(gh).not.toContainText('Phải trả $0');
+  await expect(gh).not.toContainText('Chưa rõ');
+  await expect(page.locator('.hero details')).toHaveCount(0);
+  await expect(page.getByRole('heading',{level:1})).not.toHaveText('Mọi thứ ổn');
+  await page.clock.fastForward(30_000);
+  await expect(gh).toContainText(missingNet==='first'?'Phải trả $0':'Phải trả Chưa rõ');
+  await expect(gh).not.toContainText('Đang cập nhật');
+  await page.clock.fastForward(60_000);expect(f.calls()).toBe(2);
 });

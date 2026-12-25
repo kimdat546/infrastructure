@@ -67,7 +67,8 @@ test('fixture owner overview and detail pages are legible and accessible',async(
         await expect(page.getByText('Backup Vaultwarden',{exact:true})).toBeVisible();
         await expect(page.getByText(/Actions private 120 phút/).first()).toBeVisible();
       }else if(scenario==='single'){
-        await expect(page.locator('.issue-group h2')).toHaveText(['Cảnh báo']);
+        await expect(page.locator('.issue-group h2')).toHaveCount(0);
+        await expect(page.getByRole('list',{name:'Cảnh báo',exact:true})).toBeVisible();
         await expect(page.locator('.issue-group li')).toHaveText(['Mac: Disk 88%, còn 4,8 GB']);
       }else if(scenario==='warning'){
         await expect(page.locator('.issue-group h2')).toHaveText(['Cần xử lý','Cảnh báo']);

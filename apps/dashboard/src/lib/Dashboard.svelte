@@ -28,12 +28,13 @@
  const issues=$derived(data.issues.filter(i=>i.level!=='unknown')),gaps=$derived(data.issues.filter(i=>i.level==='unknown'));
  const groups=$derived((['danger','warn'] as const).map(level=>({level,items:issues.filter(i=>i.level===level)})).filter(g=>g.items.length));
  const issueTitle=$derived(groups.map(g=>g.items.length+(g.level==='danger'?' việc cần xử lý':' cảnh báo')).join(', '));
+ const updating=$derived(data.service.some(s=>s.level==='updating'));
  const selected=$derived(card?.r??null);
  const metrics:Metric[]=['CPU','RAM','Disk','Temperature'];
 </script>
 <svelte:head><title>{machine?names[machine]:'Tổng quan'} · Infrastructure</title></svelte:head>
 <div class="topbar"><header class="wrap"><div class="brand"><span class="brand-mark" aria-hidden="true">▦</span>Infrastructure</div>
-<div class="top-end"><small aria-live="polite">{d.pending&&!d.lastRead?'Đang tải dữ liệu…':d.lastRead?'Cập nhật '+ago(d.lastRead/1000,now):'Chưa có cập nhật'}</small>
+<div class="top-end"><small aria-live="polite">{d.pending&&!d.lastRead?'Đang tải dữ liệu…':d.lastRead?'Cập nhật '+ago(Math.min(Math.floor(d.lastRead/1000),now),now):'Chưa có cập nhật'}</small>
 <button class="theme" type="button" aria-label={'Chuyển sang giao diện '+(dark?'sáng':'tối')} onclick={toggle}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{#if dark}<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>{:else}<path d="M20 15.5A8.5 8.5 0 0 1 8.5 4a8.5 8.5 0 1 0 11.5 11.5Z"/>{/if}</svg></button></div></header></div>
 <main class="wrap" id="main">
  {#if machine}<a class="back" href="/">← Về tổng quan</a>{/if}
@@ -43,17 +44,17 @@
  {#if d.status==='offline'}<div class="banner" role="status">Đang mất kết nối. {d.lastRead?'Số liệu gần nhất vẫn được giữ trên trang.':'Chưa có dữ liệu đã tải.'}</div>
  {:else if d.status==='error'}<div class="banner" role="alert">Không đọc được đầy đủ dữ liệu.</div>{/if}
  {#if !card}
- <section class="hero" class:healthy={!issues.length&&!gaps.length&&d.status==='ready'} class:alarm={issues.length>0} class:severe={issues[0]?.level==='danger'} class:uncertain={!issues.length&&(gaps.length>0||d.status!=='ready')} aria-labelledby="health-title">
- <div class="hero-icon" aria-hidden="true">{issues.length?'!':gaps.length||d.status!=='ready'?'?':'✓'}</div><div>
- <h1 id="health-title">{issues.length?issueTitle:gaps.length||d.status!=='ready'?'Chưa rõ':'Mọi thứ ổn'}</h1>
- {#if groups.length}<div class="issue-groups">{#each groups as g}<div class="issue-group" data-level={g.level}><h2>{levelLabel[g.level]}</h2><ul>{#each g.items as i}<li>{i.text}</li>{/each}</ul></div>{/each}</div>{/if}
+ <section class="hero" class:healthy={!issues.length&&!gaps.length&&!updating&&d.status==='ready'} class:alarm={issues.length>0} class:severe={issues[0]?.level==='danger'} class:uncertain={!issues.length&&(gaps.length>0||d.status!=='ready')} aria-labelledby="health-title">
+ <div class="hero-icon" aria-hidden="true">{issues.length?'!':gaps.length||d.status!=='ready'?'?':updating?'…':'✓'}</div><div>
+ <h1 id="health-title">{issues.length?issueTitle:gaps.length||d.status!=='ready'?'Chưa rõ':updating?'Đang cập nhật':'Mọi thứ ổn'}</h1>
+ {#if groups.length}<div class="issue-groups">{#each groups as g}<div class="issue-group" data-level={g.level}>{#if groups.length>1}<h2>{levelLabel[g.level]}</h2>{/if}<ul aria-label={groups.length===1?levelLabel[g.level]:undefined}>{#each g.items as i}<li>{i.text}</li>{/each}</ul></div>{/each}</div>{/if}
  {#if gaps.length}<details><summary>Chưa rõ · {gaps.length} mục</summary><ul>{#each gaps as i}<li>{i.text}</li>{/each}</ul></details>{/if}
  </div></section>
  <div class="overview-columns"><section aria-labelledby="machines-title"><div class="section-head"><h2 id="machines-title">Máy</h2></div>
  <div class="cards">{#each data.cards as m}<MachineCard card={m} {now}/>{/each}</div></section>
  <section aria-labelledby="services-title"><div class="section-head"><h2 id="services-title">Dịch vụ</h2></div>
  <div class="panel services">{#each data.service as s}
- <div class="service"><div>{#if s.link}<a href={s.link}>{s.name} <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 3h8v8M3 13 13 3"/></svg></a>{:else}<b>{s.name}</b>{/if}</div><p>{s.value}</p>{#if s.level==='ok'}<span class="service-ok"><span aria-hidden="true" class="dot green"></span><span class="sr-only">Bình thường</span></span>{:else}<small class="badge" data-level={s.level}>{levelLabel[s.level]}</small>{/if}</div>
+ <div class="service"><div>{#if s.link}<a href={s.link}>{s.name} <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 3h8v8M3 13 13 3"/></svg></a>{:else}<b>{s.name}</b>{/if}</div><p>{s.value}</p>{#if s.level==='ok'}<span class="service-ok"><span aria-hidden="true" class="dot green"></span><span class="sr-only">Bình thường</span></span>{:else if s.level!=='updating'}<small class="badge" data-level={s.level}>{levelLabel[s.level]}</small>{/if}</div>
  {/each}</div></section></div>
  {:else}
  <MachineCard {card} {now} detail/>
