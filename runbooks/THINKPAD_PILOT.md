@@ -212,7 +212,11 @@ All times below are ICT (UTC+7). Sources are GitHub Actions, the ThinkPad servic
 
 **Recovery.** The updater falls back to bootstrap 0 if a local probe of build 2 fails. Preserve the high-water mark and all state. For an updater regression, use the locked replacement procedure below with the retained root-owned 0755 binary `/opt/infra-pilot/infra-updater.d1f0221`, SHA-256 `fc631df42bf1dc04812e39360c86e7822f64b4fd2bcb40cf3b4def96a135202b`. This older updater cannot execute slots on the noexec state mount. Expect fallback to bootstrap and verify the journal and D1. No live rollback was exercised.
 
-Review the signed offer before **2026-12-27 00:12:55 ICT**. The installed slot keeps running after expiry. The updater checks the offered manifest’s expiry before comparing its build to the local high-water mark, so serving an expired offer causes a `manifest` event at each update check, even on a current machine. In source (not yet deployed), the receiver returns HTTP 204 from the expiry second onward, which the updater treats as no new offer. To offer a release again, sign a higher build number.
+## Receiver release and offer checkpoint
+
+**2026-12-25 ICT.** Production telemetry v8 includes INFRA-51 ([PR #69](https://github.com/kimdat546/infrastructure/pull/69)); see the [release record](RELEASE.md#current-releases) for the source, apply/verify times and v7 rollback. The ThinkPad offer endpoint still returned **HTTP 200**: signed build 2 had not expired.
+
+**Pending live check:** after **2026-12-27 00:12:55 ICT**, confirm that the endpoint returns **HTTP 204**. That production response has **not** been verified. The deployed receiver suppresses an offer from its expiry second onward; the updater treats 204 as no new offer. The installed slot keeps running. Without suppression the updater would verify expiry before comparing the build to its high-water mark and record a `manifest` event on each check. To offer a release again, sign a higher build number.
 
 ## Live status on 2026-12-19 (installed, observed)
 
@@ -249,7 +253,7 @@ The diagnostic updater from `main` at `d1f0221` (PR #26) was installed, SHA-256 
 **Stop, remove, revoke.**
 - Pause updates only: `sudo touch /etc/infra-pilot/pause`.
 - Stop sampling: `sudo systemctl disable --now infra-pilot.timer` (wait for the running tick).
-- Only after owner approval, withdraw the release offer with `wrangler secret delete THINKPAD_RELEASE --name infra-telemetry` and confirm the endpoint returns 204. See the [current expiry](#build-2-verified-on-2026-12-20).
+- Only after owner approval, withdraw the release offer with `wrangler secret delete THINKPAD_RELEASE --name infra-telemetry` and confirm the endpoint returns 204. See the [expiry checkpoint](#receiver-release-and-offer-checkpoint).
 - Revoke the device: `wrangler secret delete THINKPAD_KEY --name infra-telemetry`; only after that remove `/etc/infra-pilot/device.key`.
 - Uninstall (after stopping): `sudo rm /etc/systemd/system/infra-pilot.{service,timer} && sudo systemctl daemon-reload`, then remove `/opt/infra-pilot`, `/etc/infra-pilot` and `/var/lib/private/infra-pilot`. Those deletions remove local state and keys: ask the owner first. D1 rows age out by retention (30/90 days).
 - Release key loss or rotation needs a new `AGENT_RELEASE_KEY` and a supervised replacement of `/etc/infra-pilot/release.pub` (see Lifecycle).
@@ -293,7 +297,7 @@ The local test uses a disposable Ed25519 key and actual Linux binary. It checks 
 2. [Migration 0002](MACHINE_TELEMETRY.md#telemetry-v2-migration) was applied to the existing D1 database. Both Workers use MACHINES. The dashboard issues SELECT only, although D1 bindings can write. Do not reapply the migration.
 3. The dedicated receiver is live with device keys and a signed offer. Check unsigned request denial and manifest signatures. A missing THINKPAD_RELEASE returns HTTP 204 for GET /v1/stable/thinkpad-e480.
 4. Verify Access redirects without a session. In the owner session compare Machines and Activity with the service journal. Preserve Access and data during recovery.
-5. Keep the timer enabled. Follow the [current checkpoint](#build-2-verified-on-2026-12-20). Recheck tags, release runs, high-water and the current offer before selecting the next build. Verify the signed public manifest and asset before promoting the exact manifest bytes. Confirm journal `installed`, state `active` and `high`, an `accepted` event for that build and fresh D1 status and history. Delivery reports can take an hour after a successful transition.
+5. Keep the timer enabled. Follow the [offer checkpoint](#receiver-release-and-offer-checkpoint). Recheck tags, release runs, high-water and the current offer before selecting the next build. Verify the signed public manifest and asset before promoting the exact manifest bytes. Confirm journal `installed`, state `active` and `high`, an `accepted` event for that build and fresh D1 status and history. Delivery reports can take an hour after a successful transition.
 
 ## Telemetry v2 and the pilot
 

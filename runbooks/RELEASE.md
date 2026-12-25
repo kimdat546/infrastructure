@@ -1,6 +1,19 @@
 # Worker releases: `infra release` (M5)
 
-**Current dashboard release: v16 (2026-12-25 ICT).** Production `069a0d73-6e62-49cb-8332-6546421b5e6a` from `438373b9` ([#67](https://github.com/kimdat546/infrastructure/pull/67), [#68](https://github.com/kimdat546/infrastructure/pull/68)); apply and verify passed around 14:33–14:34 ICT. [Main CI 51746741175](https://github.com/kimdat546/infrastructure/actions/runs/51746741175): 4/4. Roll back to production v15 `504f9b14-f15c-4dce-80bc-f8578c7da8db`. The [v16 record](PRIVATE_DASHBOARD.md#current-deployment) lists the Access readback, owner's check and four open issues at rollout.
+## Current releases
+
+Production as of **2026-12-25**. Times below are ICT; the intervals are approximate.
+
+| Worker | Production version | Source and main CI | Apply and verify | Production rollback |
+|---|---|---|---|---|
+| Dashboard | v17 `4b16ce4f-8e3d-4c33-8031-c7afb7a39dd3` | `69f1075d` ([PR #70](https://github.com/kimdat546/infrastructure/pull/70)); [51754357665](https://github.com/kimdat546/infrastructure/actions/runs/51754357665), 4/4 | Passed, 16:30–16:31 | [v16](PRIVATE_DASHBOARD.md#previous-069a0d73-deployment) `069a0d73-6e62-49cb-8332-6546421b5e6a` |
+| Telemetry | v8 `77116b8a-f53c-496a-8223-fb2e112360bd` | `eeff8c65` ([PR #71](https://github.com/kimdat546/infrastructure/pull/71), includes INFRA-51 / [PR #69](https://github.com/kimdat546/infrastructure/pull/69)); [51784205568](https://github.com/kimdat546/infrastructure/actions/runs/51784205568), 4/4 | Passed, 19:27–19:28 | v7 `0e42207b-d46d-437d-b3b3-034873e70997` |
+
+Telemetry staging: bootstrap created `infra-telemetry-staging` without bindings. Staging apply and verify passed; workers.dev was enabled only during probes. After the production rollout, Mac and ThinkPad sent new samples at 19:30, VPS at 19:32. See the [dashboard Access and owner checks](PRIVATE_DASHBOARD.md#current-deployment) and the [still-pending live ThinkPad expiry check](THINKPAD_PILOT.md#receiver-release-and-offer-checkpoint).
+
+## Release history
+
+**Previous dashboard release: v16 (2026-12-25 ICT).** Production `069a0d73-6e62-49cb-8332-6546421b5e6a` from `438373b9` ([#67](https://github.com/kimdat546/infrastructure/pull/67), [#68](https://github.com/kimdat546/infrastructure/pull/68)); apply and verify passed around 14:33–14:34 ICT. [Main CI 51746741175](https://github.com/kimdat546/infrastructure/actions/runs/51746741175): 4/4. Its rollback target was production v15 `504f9b14-f15c-4dce-80bc-f8578c7da8db`. The [v16 record](PRIVATE_DASHBOARD.md#previous-069a0d73-deployment) lists the Access readback, owner's check and four open issues at rollout.
 
 **Previous dashboard release: v15 (2026-12-23 ICT).** MonoInfra recorded
 `504f9b14-f15c-4dce-80bc-f8578c7da8db` at 100% from `acd788d8` ([#63](https://github.com/kimdat546/infrastructure/pull/63) and [#64](https://github.com/kimdat546/infrastructure/pull/64)).
@@ -8,7 +21,7 @@ Apply: 16:23:05; verify: 16:23:50 ICT. Staging: `24599855-08fd-4f14-800f-89bb4cf
 Rollback: [production v14](PRIVATE_DASHBOARD.md#previous-078f3acb-deployment),
 `078f3acb-c2b3-4906-b1b2-bb3509634322`, not staging. The [v15 record](PRIVATE_DASHBOARD.md#previous-504f9b14-deployment)
 distinguishes the 16:04 Access reread and signed-in functional checks from the
-outstanding visual review and owner check.
+then-outstanding visual review and owner check.
 
 **2026-12-20 ICT** · [Dashboard production](PRIVATE_DASHBOARD.md#previous-7d789e10-deployment) passed M5 plan, apply and verify on `4fcf1bd88d26`. Version `7d789e10` replaced `68b9b121` at 100%.
 
@@ -161,7 +174,7 @@ The dashboard Worker rejects every origin other than `https://infra.hypercoding.
 
 For telemetry, the receiver rejects non-production origins before reading a binding. On its workers.dev host, GET `/`, GET `/v1/stable/thinkpad-e480`, GET `/v1/samples`, POST a malformed sample to `/v1/samples` and POST `/v1/audit` must all return **403, zero body bytes, no-store**. The stage boots with no binding, D1, secret, route or cron; workers.dev and previews must be confirmed off afterwards. To bootstrap, plan and apply the exact commit to `telemetry-staging` using the dashboard staging procedure above. For a separately authorized production plan, use `--target telemetry --staging-evidence <printed-telemetry-staging-apply-file> --allow-production`.
 
-This proves only that the reviewed receiver bytes can run and deny off-origin requests. CI covers the signed/D1 paths and offer logic; the production probes separately check the offer HTTP status/cache and rejected requests. Staging does **not** attest D1, signatures, or the production offer. Adding the lane to source does not create or deploy a Worker.
+This proves only that the reviewed receiver bytes can run and deny off-origin requests. CI covers the signed/D1 paths and offer logic; the production probes separately check the offer HTTP status/cache and rejected requests. Staging does **not** attest D1, signatures, or the production offer. For the staging bootstrap and production rollout, see [Current releases](#current-releases).
 
 ### Staging drill
 
