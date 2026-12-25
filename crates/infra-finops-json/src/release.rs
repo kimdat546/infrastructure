@@ -198,6 +198,18 @@ pub fn parse_targets(bytes: &[u8]) -> Result<Vec<Target>, String> {
         if t.bootstrap_allowed && !t.required_bindings.is_empty() {
             return bad("bootstrap creates a script without bindings");
         }
+        if (t.name == "telemetry-staging" || t.script == "infra-telemetry-staging")
+            && (t.name != "telemetry-staging"
+                || t.script != "infra-telemetry-staging"
+                || t.build != "telemetry"
+                || t.kind != Kind::Staging
+                || t.workers_dev != WorkersDev::DuringProbes
+                || t.drill_allowed
+                || !t.required_bindings.is_empty()
+                || !t.optional_bindings.is_empty())
+        {
+            return bad("telemetry staging must be isolated, bindingless and non-drill");
+        }
         let tm = &t.timing;
         if tm.attempts == 0
             || tm.attempts > 60
@@ -656,11 +668,31 @@ pub struct Inputs<'a> {
     pub staging: Option<(&'a Target, &'a Value)>,
 }
 
+// Resolve from the approved production identity, never from a caller-selected proof.
+pub(crate) fn staging_pair(target: &Target) -> Option<(&'static str, &'static str)> {
+    if target.kind != Kind::Production {
+        return None;
+    }
+    match (
+        target.name.as_str(),
+        target.script.as_str(),
+        target.build.as_str(),
+    ) {
+        ("dashboard", "infra-dashboard", "dashboard") => {
+            Some(("dashboard-staging", "infra-dashboard-staging"))
+        }
+        ("telemetry", "infra-telemetry", "telemetry") => {
+            Some(("telemetry-staging", "infra-telemetry-staging"))
+        }
+        _ => None,
+    }
+}
+
 // No account access or probing is needed to know that this lane is closed.
 pub(crate) fn rollout_lane(command: &str, target: &Target) -> Result<(), String> {
     if matches!(command, "plan" | "apply")
         && target.kind == Kind::Production
-        && (target.name != "dashboard" || target.script != "infra-dashboard")
+        && staging_pair(target).is_none()
     {
         return Err("hold: no approved staging lane for this production target".into());
     }
@@ -786,15 +818,12 @@ pub(crate) fn validate_record(t: &Target, doc: &Value, schema: &str) -> Result<(
 }
 
 // Production evidence must describe the *same* reviewed build, not a green
-// check for another Worker. Telemetry has no approved paired staging target.
+// check for another Worker, even another enrolled production lane.
 fn staging_gate(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Result<Value, String> {
     match (i.target.kind, i.staging) {
         (Kind::Staging, None) => Ok(Value::Null),
         (Kind::Production, Some((stage, proof)))
-            if i.target.name == "dashboard"
-                && i.target.script == "infra-dashboard"
-                && stage.name == "dashboard-staging"
-                && stage.script == "infra-dashboard-staging"
+            if staging_pair(i.target) == Some((stage.name.as_str(), stage.script.as_str()))
                 && stage.kind == Kind::Staging
                 && stage.account_sha256 == i.target.account_sha256
                 && stage.build == i.target.build =>
@@ -803,7 +832,7 @@ fn staging_gate(i: &Inputs<'_>, api: &mut dyn Api, probe: &mut dyn Probe) -> Res
             if proof["command"] != "apply"
                 || proof["outcome"] != "released"
                 || proof["ok"] != true
-                || !proof["drill"].is_null()
+                || proof.get("drill") != Some(&Value::Null)
                 || proof["commit"] != i.commit
                 || proof["modules"] != json!(digests(i.modules))
             {
@@ -1882,8 +1911,8 @@ mod tests {
     impl ReleaseWorld {
         fn worker(&self, script: &str) -> Fake {
             match script {
-                "infra-dashboard-staging" => self.staging.clone(),
-                "infra-dashboard" => self.production.clone(),
+                "infra-dashboard-staging" | "infra-telemetry-staging" => self.staging.clone(),
+                "infra-dashboard" | "infra-telemetry" => self.production.clone(),
                 _ => panic!("unexpected Worker"),
             }
         }
@@ -2006,6 +2035,135 @@ mod tests {
             verify(&p, ACCOUNT, &rb, &mut api, &mut probe).unwrap()["ok"],
             true
         );
+    }
+
+    fn manifest_target(name: &str) -> Target {
+        parse_targets(include_bytes!("../../../deploy/release/targets.json"))
+            .unwrap()
+            .into_iter()
+            .find(|t| t.name == name)
+            .unwrap()
+    }
+
+    struct ReceiverProbe;
+
+    impl Probe for ReceiverProbe {
+        fn send(&mut self, base: &str, check: &Check) -> Result<Reply, String> {
+            let status = if base == "https://staging.example" {
+                403
+            } else {
+                assert_eq!(base, "https://telemetry.hypercoding.dev");
+                match (check.method.as_str(), check.path.as_str()) {
+                    ("GET", "/v1/stable/thinkpad-e480") => 204,
+                    ("POST", "/v1/samples") => 400,
+                    ("GET", "/" | "/v1/samples") => 403,
+                    _ => panic!("unexpected production probe"),
+                }
+            };
+            Ok(Reply {
+                status,
+                cache_control: Some("no-store".into()),
+                ..Reply::default()
+            })
+        }
+        fn sleep(&mut self, _: u64) {}
+    }
+
+    #[test]
+    fn telemetry_bootstrap_and_bound_promotion_recheck_the_limited_stage() {
+        let mut s = manifest_target("telemetry-staging");
+        let mut p = manifest_target("telemetry");
+        s.account_sha256 = sha256_hex(ACCOUNT.as_bytes());
+        p.account_sha256 = s.account_sha256.clone();
+        let mut mods = worker("fixture receiver");
+        mods[0].name = "receiver.js".into();
+        let stage = empty();
+        let si = inputs(&s, &mods, None);
+        let sp = plan(&si, &mut stage.clone(), &mut ReceiverProbe).unwrap();
+        assert_eq!(sp["previous"], Value::Null);
+        let ready = apply(&si, &sp, &mut stage.clone(), &mut ReceiverProbe).unwrap();
+        assert_eq!(ready["outcome"], "released");
+        assert_eq!(stage.w().wd, (false, false));
+        let mut api = ReleaseWorld {
+            staging: stage.clone(),
+            production: healthy(),
+        };
+        api.production.w().versions[0].1[0].0 = "receiver.js".into();
+        let mut i = inputs(&p, &mods, None);
+        i.allow_production = true;
+        assert!(plan(&i, &mut api, &mut ReceiverProbe).is_err());
+        i.staging = Some((&s, &ready));
+
+        // Re-seal test receipts, so refusal is not just an invalid record checksum.
+        for (field, value) in [
+            ("commit", json!("1111111111111111111111111111111111111111")),
+            ("modules", json!([])),
+            ("command", json!("verify")),
+            ("schema", json!("infra-release-evidence-v1")),
+            ("drill", json!(DRILL_BROKEN)),
+            ("outcome", json!("rolled_back")),
+            ("ok", json!(false)),
+        ] {
+            let mut copy = ready.clone();
+            copy.as_object_mut().unwrap().remove("record_sha256");
+            copy[field] = value;
+            let bad = record(&s, copy);
+            let candidate = Inputs {
+                staging: Some((&s, &bad)),
+                ..i
+            };
+            assert!(
+                plan(&candidate, &mut api, &mut ReceiverProbe).is_err(),
+                "{field}"
+            );
+        }
+        let mut other = s.clone();
+        other.account_sha256 = "0".repeat(64);
+        let foreign = Inputs {
+            staging: Some((&other, &ready)),
+            ..i
+        };
+        assert!(plan(&foreign, &mut api, &mut ReceiverProbe).is_err());
+        let dashboard = manifest_target("dashboard");
+        let dash_stage = manifest_target("dashboard-staging");
+        let cross = Inputs {
+            target: &dashboard,
+            ..i
+        };
+        assert!(staging_gate(&cross, &mut api, &mut ReceiverProbe).is_err());
+        let cross = Inputs {
+            staging: Some((&dash_stage, &ready)),
+            ..i
+        };
+        assert!(staging_gate(&cross, &mut api, &mut ReceiverProbe).is_err());
+        let unknown = Target {
+            name: "other".into(),
+            ..p.clone()
+        };
+        for command in ["plan", "apply"] {
+            let err = rollout_lane(command, &unknown).unwrap_err();
+            assert!(err.starts_with("hold:"));
+        }
+        let pp = plan(&i, &mut api, &mut ReceiverProbe).unwrap();
+        stage.w().versions[0].0.bindings.push(machines());
+        assert!(plan(&i, &mut api, &mut ReceiverProbe).is_err());
+        assert!(apply(&i, &pp, &mut api, &mut ReceiverProbe).is_err());
+        assert!(api.production.w().calls.is_empty());
+        stage.w().versions[0].0.bindings.clear();
+        let ev = apply(&i, &pp, &mut api, &mut ReceiverProbe).unwrap();
+        assert_eq!(ev["staging_sha256"], ready["record_sha256"]);
+        assert_eq!(ev["ok"], true);
+        assert_eq!(stage.w().wd, (false, false));
+    }
+
+    #[test]
+    fn telemetry_stage_manifest_refuses_any_declared_binding() {
+        for key in ["optional_bindings", "required_bindings"] {
+            let mut t = json!(manifest_target("telemetry-staging"));
+            t[key] = json!([{"name": "UNEXPECTED", "type": "secret_text"}]);
+            let doc = json!({"schema":"infra-release-targets-v1","targets":[t]});
+            assert!(parse_targets(doc.to_string().as_bytes()).is_err(), "{key}");
+        }
     }
 
     #[test]
