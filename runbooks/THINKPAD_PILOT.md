@@ -212,7 +212,7 @@ All times below are ICT (UTC+7). Sources are GitHub Actions, the ThinkPad servic
 
 **Recovery.** The updater falls back to bootstrap 0 if a local probe of build 2 fails. Preserve the high-water mark and all state. For an updater regression, use the locked replacement procedure below with the retained root-owned 0755 binary `/opt/infra-pilot/infra-updater.d1f0221`, SHA-256 `fc631df42bf1dc04812e39360c86e7822f64b4fd2bcb40cf3b4def96a135202b`. This older updater cannot execute slots on the noexec state mount. Expect fallback to bootstrap and verify the journal and D1. No live rollback was exercised.
 
-Review the signed offer before **2026-12-27 00:12:55 ICT**. Expiry affects fresh installs. To stop new installations, pause updates locally or seek owner approval for withdrawal of just the offer. Preserve all device bindings and the receiver code. A replacement requires a higher signed build.
+Review the signed offer before **2026-12-27 00:12:55 ICT**. The installed slot keeps running after expiry. The updater checks the offered manifest’s expiry before comparing its build to the local high-water mark, so serving an expired offer causes a `manifest` event at each update check, even on a current machine. In source (not yet deployed), the receiver returns HTTP 204 from the expiry second onward, which the updater treats as no new offer. To offer a release again, sign a higher build number.
 
 ## Live status on 2026-12-19 (installed, observed)
 

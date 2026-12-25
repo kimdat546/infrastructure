@@ -21,6 +21,8 @@ export default {
       const m=env.THINKPAD_RELEASE;
       if(!m)return deny(204);
       if(!/^infra-v1 thinkpad-e480 [1-9][0-9]{0,9} [0-9]{10} [a-f0-9]{64} [a-f0-9]{128}$/.test(m))return deny(503);
+      const expiry=Number(m.split(' ')[3]);
+      if(expiry<=Math.floor(Date.now()/1000))return deny(204);
       return new Response(m,{headers:{'cache-control':'no-store','content-type':'text/plain'}});
     }
     const event=req.url===base+'audit';
