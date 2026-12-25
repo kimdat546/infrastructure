@@ -19,7 +19,7 @@ export function demoOverviewData(now=Date.now(),warn=false):OverviewData{
       memory_used:Math.round(total*(.5+.07*Math.sin(j/12+i))),memory_total:total,root_used:disk[0]-disk[1],root_total:disk[0],rx_bps:125000,tx_bps:20000,load1_x100:130,swap_used:0,swap_total:2**30,psi_cpu_bp:4,psi_memory_bp:0,psi_memory_full_bp:0,psi_io_bp:0,temp_dc_max:i===1?Math.round(510+75*Math.sin(j/12)):null,mem_pressure_max:i===0?0:null,thermal_max:i===0?0:null,cpu_limit_min:i===0?100:null};
   }));
   const req=warn?86420:12520,errors=warn?22:0,period=new Date(now).toISOString().slice(0,7);
-  return {status:'ready',pending:false,lastRead:now-120000,machines:samples,history,events:[],
+  return {status:'ready',pending:false,billingRecheckPending:false,lastRead:now-120000,machines:samples,history,events:[],
     services:{observed_unix:t-180,actions:{private_minutes:warn?1870:120,compute_used_usd:warn?9.5:0.6,compute_included_usd:10},ci:{state:warn?'failure':'success',finished_unix:t-7200},backup:{last_success_unix:t-86400},expiries:[{id:'hosting',date:new Date(now+150*86400000).toISOString().slice(0,10)},{id:'vps',date:new Date(now+300*86400000).toISOString().slice(0,10)}]},
     billing:{state:'ready',expiresAt:now+900000,stale:false,summary:{schema_version:1,source:'github_usage_summary',scope:'personal_account',amounts_reconcile:true,account:'fixture-user',period,collected_at:new Date(now).toISOString(),currency:null,gross_amount:0,discount_amount:0,net_amount:0,groups:[{product:'Actions',sku:'fixture',unit_type:'minutes',quantity:120,gross_amount:0,discount_amount:0,net_amount:0}]}},
     snapshot:{schema_version:6,source:'provider_inventory',observed_unix:t,stale:false,

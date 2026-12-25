@@ -48,8 +48,9 @@ export const audits=(items:Audit[]|null)=>(items??[]).filter(x=>x.node==='thinkp
 const reasonVi:Record<Audit['code'],string>={installed:'Đã cập nhật',unhealthy:'Bản cập nhật không đạt kiểm tra',recovered:'Đã quay về phiên bản trước',unavailable:'Không có mẫu hợp lệ',interrupted:'Cập nhật bị gián đoạn',manifest:'Không xác minh được bản phát hành',download:'Tải bản cập nhật thất bại',digest:'Sai checksum',delivery:'Máy nhận chưa xác nhận mẫu',accepted:'Đã nhận',check:'Không đọc được bản phát hành'};
 export const auditLabel=(a:Audit)=>reasonVi[a.code]+' · v'+a.version+(a.target!==a.version?' → v'+a.target:'');
 export function serviceRows(d:OverviewData,now:number){
- const rows:{name:string,value:string,level:Level,link?:string}[]=[],issues:Issue[]=[];
- const row=(name:string,value:string,level:Level,link?:string)=>{rows.push({name,value,level,link});if(level!=='ok')issues.push({level,text:name+': '+value})};
+ type ServiceLevel=Level|'updating';
+ const rows:{name:string,value:string,level:ServiceLevel,link?:string}[]=[],issues:Issue[]=[];
+ const row=(name:string,value:string,level:ServiceLevel,link?:string)=>{rows.push({name,value,level,link});if(level!=='ok'&&level!=='updating')issues.push({level,text:name+': '+value})};
  const tier=(n:number):Level=>n>=90?'danger':n>=70?'warn':'ok';
  const s=d.snapshot,sv=d.services,cf='https://dash.cloudflare.com/?to=/:account/dashboards',gh='https://github.com/settings/billing';
  const day=now-now%86400;
@@ -64,9 +65,10 @@ export function serviceRows(d:OverviewData,now:number){
  const b=d.billing.state==='ready'&&!d.billing.stale&&now*1000<d.billing.expiresAt?d.billing.summary:null;
  const actions=sv?.actions,min=actions?.private_minutes,used=actions?.compute_used_usd,quota=actions?.compute_included_usd;
  const p=used!=null&&quota!=null&&quota>0?100*used/quota:null;
- const gaps=[...(!b?['net']:[]),...(min==null?['phút Actions riêng']:[]),...(p===null?['tỷ lệ compute']:[])];
- const billingLevel:Level=(b&&b.net_amount>0)||(p!==null&&p>=90)?'danger':p!==null&&p>=70?'warn':gaps.length?'unknown':'ok';
- row('GitHub tháng này','Phải trả '+dollars(b?.net_amount)+' · Actions private '+(min==null?unknown:num(min))+' phút, '+dollars(used)+' / '+dollars(quota)+(p!==null?' ('+num(p)+'%)':' ('+unknown+')'),billingLevel,gh);
+ const waiting=!b&&d.billingRecheckPending&&d.status==='ready';
+ const gaps=[...(!b&&!waiting?['net']:[]),...(min==null?['phút Actions riêng']:[]),...(p===null?['tỷ lệ compute']:[])];
+ const billingLevel:ServiceLevel=(b&&b.net_amount>0)||(p!==null&&p>=90)?'danger':p!==null&&p>=70?'warn':gaps.length?'unknown':waiting?'updating':'ok';
+ row('GitHub tháng này',(waiting?'Đang cập nhật':'Phải trả '+dollars(b?.net_amount))+' · Actions private '+(min==null?unknown:num(min))+' phút, '+dollars(used)+' / '+dollars(quota)+(p!==null?' ('+num(p)+'%)':' ('+unknown+')'),billingLevel,gh);
  if(gaps.length&&billingLevel!=='unknown')issues.push({level:'unknown',text:'GitHub: chưa rõ '+gaps.join(', ')});
  const last=sv?.backup.last_success_unix;
  row('Backup Vaultwarden',last!=null?ago(last,now):unknown,last==null?'unknown':now-last>96*3600?'danger':'ok');

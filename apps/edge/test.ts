@@ -93,7 +93,7 @@ function provider(req:Request,body:any):Response {
   if(servicesReady&&p==='/r2/buckets/vaultwarden-backups/objects'){
     assert.equal(u.searchParams.get('prefix'),'recent/');
     return Response.json({success:true,result:[{key:'recent/non-backup-lock-test'},
-      {key:'recent/20261224T000000Z-0000000000000001.cms',last_modified:iso(fixtureBackup)}],result_info:{is_truncated:false}});
+      {key:'recent/20261224T000000Z-0000000000000001.cms',last_modified:iso(fixtureBackup)}],errors:[],messages:[]});
   }
   if(['/pages/projects','/access/apps','/cfd_tunnel','/subscriptions'].includes(p)) return list([{id:'x'}]);
   if(p==='/d1/database') return list([{uuid:'d'}]);

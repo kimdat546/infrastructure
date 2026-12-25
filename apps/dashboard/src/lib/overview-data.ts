@@ -40,6 +40,7 @@ export function decodeServices(v:unknown,now:number):Services{
 export type OverviewData={
   status:'loading'|'ready'|'offline'|'denied'|'error';
   pending:boolean;
+  billingRecheckPending:boolean;
   snapshot:Snapshot|null;
   billing:BillingView;
   machines:Sample[]|null;
@@ -49,7 +50,7 @@ export type OverviewData={
   lastRead:number|null;
 };
 export function initialOverviewData():OverviewData{
-  return {status:'loading',pending:true,snapshot:null,billing:{state:'not_connected'},machines:null,services:null,events:null,history:null,lastRead:null};
+  return {status:'loading',pending:true,billingRecheckPending:false,snapshot:null,billing:{state:'not_connected'},machines:null,services:null,events:null,history:null,lastRead:null};
 }
 export const REFRESH_MS=300_000,STALE_MS=3_600_000,RECHECK_MS=30_000;
 class AccessDenied extends Error{}
@@ -137,14 +138,14 @@ export function createOverviewData(publish:(v:OverviewData)=>void,opts:{
       const value=<T>(r:PromiseSettledResult<T>,old:T):T=>r.status==='fulfilled'?r.value:retain(r)?old:null as T;
       const snapshot=main.status==='fulfilled'?main.value.snapshot:retain(main)?state.snapshot:null;
       const billing=main.status==='fulfilled'?main.value.billing:retain(main)?state.billing:{state:'not_connected'} as const;
-      send({status:network?'offline':main.status==='fulfilled'?'ready':'error',pending:false,snapshot,billing:usableBilling(billing),
+      if(main.status==='fulfilled'&&snapshot&&'observed_unix' in snapshot&&now()-snapshot.observed_unix*1000>STALE_MS&&staleMarker!==snapshot.observed_unix){
+        staleMarker=snapshot.observed_unix;clearTimeout(staleTimer);recheckAt=now()+RECHECK_MS;armStale();
+      }
+      send({status:network?'offline':main.status==='fulfilled'?'ready':'error',pending:false,billingRecheckPending:recheckAt!==null,snapshot,billing:usableBilling(billing),
         machines:value(machines,state.machines),services:value(services,state.services),events:value(events,state.events),history:value(trend,state.history),
         lastRead:results.some(r=>r.status==='fulfilled'&&r.value!==null)?now():state.lastRead});
       if(state.billing.state==='ready')billingNeedsRefresh=false;
       scheduleExpiry();
-      if(main.status==='fulfilled'&&snapshot&&'observed_unix' in snapshot&&now()-snapshot.observed_unix*1000>STALE_MS&&staleMarker!==snapshot.observed_unix){
-        staleMarker=snapshot.observed_unix;clearTimeout(staleTimer);recheckAt=now()+RECHECK_MS;armStale();
-      }
     }finally{clearTimeout(timeout);if(request===c)request=null;}
   }
   function armStale(){

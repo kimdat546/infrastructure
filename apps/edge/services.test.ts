@@ -18,7 +18,7 @@ const done='2026-12-23T01:02:03Z', uploaded='2026-12-24T06:34:56.123Z',key='rece
 const publicCI={state:'success',finished_unix:Date.parse(done)/1000},publicBackup={last_success_unix:Math.floor(Date.parse(uploaded)/1000)};
 const line=(repositoryName=priv,quantity=12)=>({repositoryName,date:'2026-12-22T00:00:00Z',product:'actions',sku:'Actions Linux',quantity,unitType:'Minutes',
   grossAmount:.072,discountAmount:.08,netAmount:0,pricePerUnit:.006});
-const objects=(rows:any[],more=false,cursor?:string)=>({success:true,result:rows,result_info:{is_truncated:more,...(cursor?{cursor}:{})}});
+const objects=(rows:any[],more=false,cursor?:string)=>({success:true,errors:[],messages:[],result:rows,...(more?{result_info:{is_truncated:true,per_page:100,...(cursor?{cursor}:{})}}:{})});
 type Tweak=(u:URL,data:any,init:RequestInit)=>any;
 function harness(tweak:Tweak=(_u,d)=>d){
   const calls:string[]=[],vals=new Map<string,string>();
@@ -88,9 +88,17 @@ test('services R2: follow opaque cursor; ignore lock test, wrong names and other
     objects([{key,last_modified:done}],true,'next/1 + ='):u.searchParams.get('cursor')==='next/1 + ='?d:{});
   const s=await h.read();assert.deepEqual(s.backup,publicBackup);assert.equal(h.calls.filter(c=>c.includes('/objects?')).length,2);
 });
+test('R2: a short final page needs no result_info, but a full unmarked page is ambiguous',async()=>{
+  for(const count of [6,100]){
+    const page=objects(Array.from({length:count},(_,i)=>i===0?{key,last_modified:uploaded}:{key:'recent/lock-test-'+i}));
+    const h=harness((u,d)=>u.pathname.endsWith('/objects')?page:d);
+    assert.equal((await h.read()).backup.last_success_unix,count===6?publicBackup.last_success_unix:null);
+    assert.equal(h.calls.filter(c=>c.includes('/objects?')).length,1);
+  }
+});
 test('never use partial R2 results, invalid date, other prefix, repeated cursor, or unproved empty list',async()=>{
   for(const d of [objects([{key,last_modified:done}],true),objects([{key,last_modified:done}],true,'cycle'),
-    {success:true,result:[{key,last_modified:done}],result_info:{}},objects([{key,last_modified:'2026-02-31T12:00:00Z'}]),
+    ...[{},null,3,[],{is_truncated:0}].map(result_info=>({success:true,result:[{key,last_modified:done}],result_info})),objects([{key,last_modified:'2026-02-31T12:00:00Z'}]),
     objects([{key:'monthly/other'}]),objects([]),objects([{key:'recent/lock-test-one'}])]){
     assert.equal((await harness((u,v)=>u.pathname.endsWith('/objects')?d:v).read()).backup.last_success_unix,null);
   }

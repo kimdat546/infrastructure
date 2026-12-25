@@ -1,10 +1,12 @@
 # Worker releases: `infra release` (M5)
 
-**Current dashboard release: v15 (2026-12-23 ICT).** MonoInfra recorded
+**Current dashboard release: v16 (2026-12-25 ICT).** Production `069a0d73-6e62-49cb-8332-6546421b5e6a` from `438373b9` ([#67](https://github.com/kimdat546/infrastructure/pull/67), [#68](https://github.com/kimdat546/infrastructure/pull/68)); apply and verify passed around 14:33–14:34 ICT. [Main CI 51746741175](https://github.com/kimdat546/infrastructure/actions/runs/51746741175): 4/4. Roll back to production v15 `504f9b14-f15c-4dce-80bc-f8578c7da8db`. The [v16 record](PRIVATE_DASHBOARD.md#current-deployment) lists the Access readback, owner's check and four open issues at rollout.
+
+**Previous dashboard release: v15 (2026-12-23 ICT).** MonoInfra recorded
 `504f9b14-f15c-4dce-80bc-f8578c7da8db` at 100% from `acd788d8` ([#63](https://github.com/kimdat546/infrastructure/pull/63) and [#64](https://github.com/kimdat546/infrastructure/pull/64)).
 Apply: 16:23:05; verify: 16:23:50 ICT. Staging: `24599855-08fd-4f14-800f-89bb4cfd184d`.
 Rollback: [production v14](PRIVATE_DASHBOARD.md#previous-078f3acb-deployment),
-`078f3acb-c2b3-4906-b1b2-bb3509634322`, not staging. The [v15 record](PRIVATE_DASHBOARD.md#current-deployment)
+`078f3acb-c2b3-4906-b1b2-bb3509634322`, not staging. The [v15 record](PRIVATE_DASHBOARD.md#previous-504f9b14-deployment)
 distinguishes the 16:04 Access reread and signed-in functional checks from the
 outstanding visual review and owner check.
 

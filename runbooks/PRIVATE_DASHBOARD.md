@@ -2,11 +2,20 @@
 
 ## Overview
 
-**INFRA-49 interface (review target, not deployed).** The single Vietnamese Overview shows machine cards and compact service status. Machine details live at `/machines/mac/`, `/machines/thinkpad-e480/` and `/machines/vps/`. The former page URLs (with or without trailing slash) redirect to `/`; missing slashes on these three detail routes redirect to the corresponding fixed canonical page, after Access authorization. No redirect for API routes. The machines API is unchanged. Service data comes from the separately implemented `/api/v1/services` contract; absent or invalid service evidence remains unknown. Existing live-data caching and billing leases remain in place. Page refresh is visibility-aware (5 minutes), with one delayed reread for an older-than-one-hour provider snapshot. Historical deployment paragraphs below describe the releases at their respective dates.
+**INFRA-49 interface (production v16).** The single Vietnamese Overview shows machine cards and compact service status. Machine details live at `/machines/mac/`, `/machines/thinkpad-e480/` and `/machines/vps/`. The former page URLs (with or without trailing slash) redirect to `/`; missing slashes on these three detail routes redirect to the corresponding fixed canonical page, after Access authorization. No redirect for API routes. The machines API is unchanged. Service data comes from the separately implemented `/api/v1/services` contract; absent or invalid service evidence remains unknown. Existing live-data caching and billing leases remain in place. Page refresh is visibility-aware (5 minutes), with one delayed reread for an older-than-one-hour provider snapshot. Historical deployment paragraphs below describe the releases at their respective dates.
 
 [infra.hypercoding.dev](https://infra.hypercoding.dev) serves the private SvelteKit build and same-origin Rust WebAssembly API from one Worker. The previous [loopback origin](PRIVATE_STATIC_ACCEPTANCE.md) remains an independent local option. No VPS or Tunnel is needed to serve the dashboard. Mac and ThinkPad report through the separate telemetry receiver. The dashboard has no cron trigger. From the [live data release](#live-provider-data-option-a) on, the Worker reads Cloudflare and GitHub itself with read-only tokens and caches the result for one hour; the operator refresh path and the D1 `observations` table are retired.
 
 ## Current deployment
+
+**Dashboard v16, 2026-12-25 ICT (MonoInfra release record).** Production version
+`069a0d73-6e62-49cb-8332-6546421b5e6a` came from `438373b9` ([#67](https://github.com/kimdat546/infrastructure/pull/67), [#68](https://github.com/kimdat546/infrastructure/pull/68)).
+Apply and verify succeeded at approximately 14:33–14:34 ICT; [main CI 51746741175](https://github.com/kimdat546/infrastructure/actions/runs/51746741175) passed all four jobs. Rollback target: [v15](#previous-504f9b14-deployment), `504f9b14-f15c-4dce-80bc-f8578c7da8db`.
+
+Before release, Access was read back: One-time PIN and GitHub only; Accept all off; one Allow policy for the single owner email; application session one month, inherited by the policy; HTTP Only enabled; OPTIONS bypass off.
+The owner session showed all three machines online. Four issues remained in this release: unknown backup status, a future-time warning on the browser's own last-read timestamp, missing net billing labeled unknown during the scheduled reread, and a duplicated heading for a single warning group. INFRA-52 fixes these in source; no follow-up deployment is recorded here.
+
+## Previous 504f9b14 deployment
 
 **Dashboard v15, 2026-12-23 ICT (MonoInfra release record).** Production version
 `504f9b14-f15c-4dce-80bc-f8578c7da8db` serves 100% from `acd788d8` ([#63](https://github.com/kimdat546/infrastructure/pull/63) and [#64](https://github.com/kimdat546/infrastructure/pull/64)).

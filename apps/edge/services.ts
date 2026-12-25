@@ -215,14 +215,18 @@ async function backup(call:Call,token:string|undefined,now:number){
     const q=new URLSearchParams({prefix:'recent/',per_page:'100'});if(cursor)q.set('cursor',cursor);
     const res=await call(root+'?'+q,{method:'GET',cache:'no-store',headers:{authorization:'Bearer '+token,accept:'application/json'}},'cloudflare:backups');
     const b=res.body,info=b?.result_info;
-    if(res.status!==200||b?.success!==true||!Array.isArray(b.result)||b.result.length>100||!obj(info)||
-      typeof info.is_truncated!=='boolean'||(info.delimited!==undefined&&(!Array.isArray(info.delimited)||info.delimited.length)))return bad();
+    if(res.status!==200||b?.success!==true||!Array.isArray(b.result)||b.result.length>100)return bad();
+    // R2 omits result_info on the final page. A full page without an explicit
+    // terminator is ambiguous: never publish a newest-so-far receipt.
+    if(Object.hasOwn(b,'result_info')
+      ? !obj(info)||typeof info.is_truncated!=='boolean'||(info.delimited!==undefined&&(!Array.isArray(info.delimited)||info.delimited.length>0))
+      : b.result.length===100)return bad();
     for(const item of b.result){
       if(!obj(item)||typeof item.key!=='string'||!item.key.startsWith('recent/'))return bad();
       if(!RECENT.test(item.key))continue;
       newest=Math.max(newest??0,stamp(item.last_modified,now));
     }
-    if(!info.is_truncated)return newest;
+    if(!info?.is_truncated)return newest;
     if(!b.result.length||typeof info.cursor!=='string'||!info.cursor||info.cursor.length>2048||seen.has(info.cursor))return bad();
     seen.add(cursor=info.cursor);
   }
