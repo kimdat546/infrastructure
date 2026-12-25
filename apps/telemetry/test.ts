@@ -2,9 +2,37 @@ import {randomBytes} from 'node:crypto';
 import {accessSync,constants,readFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
+import {mock} from 'node:test';
 import {resolve} from 'node:path';
 import {loadMiniflare} from '../edge/miniflare-qa.ts';
 import {envelope,fixtureKey,largestV2,syntheticV2,syntheticVps} from './qa-samples.ts';
+const root=resolve('target/telemetry');
+// Exercise the same bundled fetch handler as workerd. Freeze only its offer tests.
+{
+  const receiver=(await import(root+'/receiver.js')).default;
+  const clock=1_800_000_000;
+  const fakeClock=mock.method(Date,'now',()=>clock*1000+999);
+  try{
+    const url='https://telemetry.hypercoding.dev/v1/stable/thinkpad-e480';
+    const offer=(expiry:number)=>`infra-v1 thinkpad-e480 42 ${expiry} ${'1'.repeat(64)} ${'2'.repeat(128)}`;
+    const get=(value?:string):Promise<Response>=>receiver.fetch(new Request(url),{THINKPAD_RELEASE:value},{});
+    for(const expiry of [clock+3600,clock+1]){
+      const body=offer(expiry),res=await get(body);
+      assert.equal(res.status,200);
+      assert.deepEqual([...res.headers],[['cache-control','no-store'],['content-type','text/plain']]);
+      assert.deepEqual(new Uint8Array(await res.arrayBuffer()),new TextEncoder().encode(body));
+    }
+    assert.equal((await get()).status,204);
+    assert.equal((await get(offer(clock-1).slice(0,-1))).status,503,'malformed, even though expired');
+    for(const expiry of [clock-1,clock]){
+      const res=await get(offer(expiry));
+      assert.equal(res.status,204,`expiry ${expiry}, now ${clock}: expected no offer`);
+      assert.equal(res.headers.get('cache-control'),'no-store');
+      assert.equal(res.body,null);
+    }
+  }finally{fakeClock.mock.restore();}
+  console.log('PASS: ThinkPad offer bytes, headers, expiry boundaries, missing and malformed binding');
+}
 const {Miniflare}=loadMiniflare();
 const linux=process.platform==='linux';
 assert(linux || process.platform==='darwin','offline telemetry QA supports Linux or macOS');
@@ -14,7 +42,6 @@ if (linux) {
 } else {
   console.log('NOT RUN: native Linux VPS /proc sampling and Rust-agent signature; using an invented receiver fixture on macOS');
 }
-const root=resolve('target/telemetry');
 const input=randomBytes(32).toString('hex');
 function agent(...args:string[]){
   const result=spawnSync('target/debug/infra-agent',args,{input,encoding:'utf8',timeout:5000,env:{}});
