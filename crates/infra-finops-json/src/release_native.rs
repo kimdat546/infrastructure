@@ -1016,7 +1016,8 @@ fn run_with_token(
     });
     let staging = match (cmd.as_str(), target.kind, staged) {
         ("plan" | "apply", release::Kind::Production, proof) => {
-            let (name, script) = release::staging_pair(target).ok_or("no approved staging target")?;
+            let (name, script) =
+                release::staging_pair(target).ok_or("no approved staging target")?;
             let proof = proof
                 .filter(|d| d["target"] == name)
                 .ok_or("missing or mismatched staging apply evidence")?;
