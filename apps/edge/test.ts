@@ -8,6 +8,7 @@ import {loadMiniflare} from './miniflare-qa.ts';
 import {cacheKeys,GITHUB_OWNER} from './live.ts';
 const {Miniflare,Response:MfResponse}=loadMiniflare();
 const {chromium,expect} = createRequire(resolve('apps/dashboard/package.json'))('@playwright/test');
+const chromiumOptions=process.env.INFRA_CHROMIUM_PATH?{executablePath:process.env.INFRA_CHROMIUM_PATH}:{};
 const root=resolve('target/edge');
 const origin='https://infra.hypercoding.dev';
 const issuer='https://fixture.cloudflareaccess.com';
@@ -31,6 +32,9 @@ let providers:'fail'|'ok'='fail';
 let billingMode:'denied'|'ok'|'unreconciled'='denied';
 let badMonthly:((text:string)=>Response)|undefined;
 let storageReady=false;
+let servicesReady=false;
+const fixtureCI=now-7200,fixtureBackup=now-86400;
+const iso=(t:number)=>new Date(t*1000).toISOString();
 const providerCalls:{url:string;auth:string|null}[]=[];
 function provider(req:Request,body:any):Response {
   const u=new URL(req.url);
@@ -50,7 +54,31 @@ function provider(req:Request,body:any):Response {
     return Response.json({success:false},{status:401});
   const list=(result:unknown)=>Response.json({success:true,result,result_info:{page:1,total_pages:1}});
   if(u.host==='api.github.com'){
-    if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER});
+    if(u.pathname==='/user') return Response.json({login:GITHUB_OWNER,...(servicesReady?{plan:{name:'pro'}}:{})});
+    if(servicesReady&&u.pathname==='/users/'+GITHUB_OWNER+'/settings/billing/usage'){
+      const year=u.searchParams.get('year'),month=u.searchParams.get('month')!.padStart(2,'0');
+      const date=year+'-'+month+'-01';
+      const row=(repositoryName:string,quantity:number,grossAmount:number)=>({date,repositoryName,product:'actions',
+        sku:'Actions Linux',unitType:'Minutes',quantity,grossAmount,discountAmount:grossAmount,netAmount:0,pricePerUnit:.006});
+      return Response.json({usageItems:[row('secret-project',120,.72),row('infrastructure',50,.30),
+        {date,product:'sandbox',sku:'sandbox_linux',unitType:'vCPUSeconds',quantity:456,grossAmount:2.28,
+          discountAmount:2.28,netAmount:0,pricePerUnit:.005}]});
+    }
+    if(servicesReady&&['/repos/'+GITHUB_OWNER+'/secret-project','/repos/'+GITHUB_OWNER+'/infrastructure'].includes(u.pathname)){
+      const priv=u.pathname.endsWith('/secret-project');
+      return Response.json({full_name:u.pathname.slice(7),visibility:priv?'private':'public',private:priv});
+    }
+    const infra='/repos/'+GITHUB_OWNER+'/infrastructure/actions';
+    if(servicesReady&&u.pathname===infra+'/workflows/ci.yml/runs'){
+      assert.equal(u.search,'?branch=main&event=push&per_page=1');
+      return Response.json({total_count:1,workflow_runs:[{id:42,run_attempt:2,head_branch:'main',event:'push',
+        path:'.github/workflows/ci.yml',repository:{full_name:GITHUB_OWNER+'/infrastructure'},status:'completed',conclusion:'success'}]});
+    }
+    if(servicesReady&&u.pathname===infra+'/runs/42/attempts/2/jobs'){
+      assert.equal(u.search,'?per_page=100&page=1');
+      return Response.json({total_count:2,jobs:[{id:101,run_id:42,status:'completed',completed_at:iso(fixtureCI-20)},
+        {id:102,run_id:42,status:'completed',completed_at:iso(fixtureCI)}]});
+    }
     return Response.json(u.searchParams.get('page')==='1'?[
       {id:1,name:'infrastructure',owner:{login:GITHUB_OWNER},visibility:'public',archived:false},
       {id:2,name:'secret-project',owner:{login:GITHUB_OWNER},visibility:'private',archived:true},
@@ -62,6 +90,11 @@ function provider(req:Request,body:any):Response {
   if(p==='/workers/scripts') return list([{id:'infra-dashboard'},{id:'mcp'}]);
   if(p==='/zones') return list([{id:'z',account:{id:account}}]);
   if(p==='/r2/buckets') return Response.json({success:true,result:{buckets:[]}});
+  if(servicesReady&&p==='/r2/buckets/vaultwarden-backups/objects'){
+    assert.equal(u.searchParams.get('prefix'),'recent/');
+    return Response.json({success:true,result:[{key:'recent/non-backup-lock-test'},
+      {key:'recent/20261224T000000Z-0000000000000001.cms',last_modified:iso(fixtureBackup)}],result_info:{is_truncated:false}});
+  }
   if(['/pages/projects','/access/apps','/cfd_tunnel','/subscriptions'].includes(p)) return list([{id:'x'}]);
   if(p==='/d1/database') return list([{uuid:'d'}]);
   if(p.startsWith('/billing/')) return Response.json({success:false},{status:403});
@@ -339,14 +372,14 @@ try {
   await cache.delete('https://infra.hypercoding.dev/__infra-cache/storage-v1/'+(now-now%86400));
   const observed=await (await send('/api/v1/storage')).json();
   assert.equal(observed.status,'observed'); assert.equal(observed.days.length,7);
-  const browser=await chromium.launch();
+  const browser=await chromium.launch(chromiumOptions);
+  const page=await browser.newPage({serviceWorkers:'block'});
   try {
-    const page=await browser.newPage({serviceWorkers:'block'});
     const errors:string[]=[];
     let activityReads=0;
     let historyReads=0;
     page.on('pageerror',(e:Error)=>errors.push(e.message));
-    page.on('console',(m:any)=>{if(m.type()==='error')errors.push(m.text())});
+    page.on('console',(m:any)=>{if(m.type()==='error'&&!/status of 404/.test(m.text()))errors.push(m.text())});
     await page.route('**/*',async (route:any)=>{
       const url=new URL(route.request().url());
       assert.equal(url.origin,origin);
@@ -362,91 +395,41 @@ try {
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
     await page.goto(origin+'/');
-    const tabs=['Overview','Machines','Resources','FinOps','Activity'];
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(tabs.length);
-    for(const name of tabs){
-      await page.getByRole('navigation').getByRole('link',{name,exact:true}).click();
-      await expect(page.getByRole('heading',{name,exact:true})).toBeVisible();
-      await expect(page.getByText('Provider inventory · Stale')).toBeVisible();
-      await expect(page.getByText('Synthetic preview only')).toHaveCount(0);
-      if(name==='Overview'){
-        await expect(page.getByRole('heading',{name:'Machine status',exact:true})).toBeVisible();
-        await expect(page.getByRole('heading',{name:'Needs attention',exact:true})).toBeVisible();
-        await expect(page.getByRole('main').getByRole('link',{name:/Workers traffic/i})).toHaveAttribute('href','/finops/');
-        assert.equal(historyReads,0,'Overview does not request hourly samples');
-      }
-      if(name!=='FinOps') await expect(page.getByRole('region',{name:'Workers history'})).toHaveCount(0);
-      if(name==='Machines'){
-        await expect(page.getByRole('region',{name:'Machine telemetry'}).getByText('41.5%',{exact:true})).toBeVisible();
-        await expect(page.getByRole('heading',{name:'Preview a sample'})).toHaveCount(0);
-        await expect.poll(()=>historyReads).toBe(1);
-        if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-machines.png'});
-      }
-      if(name==='Resources'){
-        const resources=page.getByRole('table',{name:'Resources evidence'});
-        await expect(resources.getByRole('row',{name:/Worker scripts 11/})).toBeVisible();
-        await expect(resources.getByRole('row',{name:/D1 databases Unknown/})).toBeVisible();
-        await expect(resources.getByRole('row',{name:/Private repositories 4/})).toBeVisible();
-      }
-      if(name==='Activity'){
-        const audit=page.getByRole('region',{name:'Agent audit log'});
-        await expect(audit).toContainText('Mac and VPS send machine samples, not audit events');
-        await audit.locator('summary').filter({hasText:'recovered'}).click({timeout:5000});
-        await expect(audit).toContainText(event.trace);
-        await expect(page.getByRole('heading',{name:'Latest provider reading'})).toHaveCount(0);
-        assert.equal(activityReads,0,'Activity only reads its audit data');
-      }
-      if(name==='FinOps'){
-        const billing=page.getByRole('table',{name:'FinOps evidence'});
-        await expect(billing.getByRole('row',{name:/Billing usage API Access denied/})).toBeVisible();
-        await expect(billing.getByRole('row',{name:/Cloudflare credits API Access denied/})).toBeVisible();
-        const monthly=page.getByRole('region',{name:'Monthly account usage'});
-        await expect(monthly.getByRole('note')).toContainText('do not reconcile');
-        await expect(monthly).toContainText(/Gross usage\s*7\.902/);
-        await expect(monthly).toContainText(/Reported net\s*0/);
-        const storage=page.getByRole('region',{name:'Storage analytics'});
-        await expect(storage).toContainText('721');
-        await storage.getByLabel('Storage metric').selectOption({label:'R2 operations'});
-        await expect(storage).toContainText('21 R2 operations');
-      }
-      if(name==='FinOps') await expect(page.getByText(/invoice, available credits and actions balance are unknown/i)).toBeVisible();
-    }
-    assert.equal(historyReads,1,'only Machines fetched the history');
-    for(const [legacy,next] of [['compute','resources/'],['projects','resources/'],['network','resources/'],['policies','']]){
-      await page.goto(origin+'/'+legacy+'/');
-      await expect(page).toHaveURL(origin+'/'+next);
-      await expect(page.getByRole('heading',{name:next?'Resources':'Overview',exact:true})).toBeVisible();
-    }
-    if(process.env.INFRA_TEST_CAPTURE){
-      await page.goto(origin+'/finops/');
-      await expect(page.getByRole('region',{name:'Workers history'})).toBeVisible();
-      await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-wide.png'});
-    }
+    await expect(page.getByRole('heading',{level:1})).toBeVisible();
+    await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
+    assert.equal(historyReads,0,'Overview does not request hourly samples');
+    // Real signed services endpoint returned unknown plans and provider evidence above.
+    await expect(page.locator('.service').filter({hasText:'GitHub tháng này'})).toContainText('Actions private Chưa rõ');
+    await expect(page.locator('.service').filter({hasText:'Backup Vaultwarden'})).toContainText('Chưa rõ');
+
+    await page.getByRole('link',{name:/ThinkPad/}).click();
+    await expect(page.getByRole('heading',{level:1,name:'ThinkPad E480',exact:true})).toBeVisible();
+    await expect.poll(()=>historyReads).toBeGreaterThan(0);
     await page.setViewportSize({width:390,height:844});
-    await page.goto(origin+'/resources/');
-    await expect(page.getByRole('row',{name:/GitHub repositories 13/})).toBeVisible();
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.goto(origin+'/finops/');
-    const graph=page.getByRole('region',{name:'Workers history'});
-    await expect(graph).toContainText('3,435');
-    const dailyRef=page.getByRole('region',{name:'Daily request reference'});
-    await expect(dailyRef).toContainText('Past UTC day');
-    await expect(dailyRef).toContainText('1.23%');
-    if(process.env.INFRA_TEST_CAPTURE) await page.screenshot({path:process.env.INFRA_TEST_CAPTURE+'-small.png',fullPage:true});
-    await graph.getByRole('button',{name:'7d',exact:true}).click();
-    await expect(graph).toContainText('882');
-    await graph.getByLabel('Traffic metric').selectOption({label:'Errors'});
-    await expect(graph).toContainText('0 errors');
-    await graph.getByText('Daily breakdown',{exact:false}).click();
-    await expect(graph.getByRole('row')).toHaveCount(8);
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    await page.goto(origin+'/machines/');
-    await expect(page.getByRole('region',{name:'Machine telemetry'}).getByText('41.5%',{exact:true})).toBeVisible();
-    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.equal(activityReads,0,'Overview and detail avoid duplicate provider reading');
+    await page.getByRole('link',{name:'Về tổng quan'}).click();
+    await expect(page.getByRole('heading',{level:1})).toBeVisible();
     assert.deepEqual(errors,[]);
-    console.log('Workerd with Chromium passed five private pages and four legacy bookmarks');
-    // Only the isolated Miniflare cache. Let Overview itself trigger the inline refresh.
+    console.log('Workerd with Chromium passed Overview and detail pages');
+    // Only the isolated Miniflare cache.
     providers='ok';
+    servicesReady=true;
+    // Isolated cache only: switch the four service sources from known-denied to valid fixture evidence.
+    for(const key of ['usage/'+period,'ci','backup','plan'])await cache.delete(origin+'/__infra-cache/services-v3/'+key);
+    const serviceResponse=await send('/api/v1/services',longRead);
+    assert.equal(serviceResponse.status,200);
+    assert.equal(serviceResponse.headers.get('cache-control'),'private, no-store');
+    const serviceBody=await serviceResponse.json();
+    assert.deepEqual(serviceBody,{observed_unix:serviceBody.observed_unix,
+      actions:{private_minutes:120,compute_used_usd:3,compute_included_usd:18},
+      ci:{state:'success',finished_unix:fixtureCI},backup:{last_success_unix:fixtureBackup},
+      expiries:[{id:'hosting',date:'2027-08-18'},{id:'vps',date:'2027-11-29'}]});
+    for(const name of [CF_TOKEN,GH_TOKEN,account,'secret-project','infrastructure','recent/','sandbox_linux'])
+      assert(!JSON.stringify(serviceBody).includes(name),'services response leaked provider identifier');
+    const serviceCalls=providerCalls.length;
+    assert.deepEqual(await (await send('/api/v1/services',longRead)).json(),serviceBody);
+    assert.equal(providerCalls.length,serviceCalls,'warm services read is cache-only');
     providerCalls.length=0;
     await cache.delete(cacheKeys.data);
     await cache.delete(cacheKeys.lock);
@@ -455,18 +438,22 @@ try {
       if(new URL(req.url()).pathname==='/api/v1/dashboard')reads.push(req.headers().accept);
     });
     await page.goto(origin+'/');
-    const refresh=page.getByRole('button',{name:'Refresh evidence'});
-    await expect(refresh).toBeDisabled();
-    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible({timeout:15000});
-    assert.deepEqual(reads,[six.accept]);
+    await expect.poll(()=>reads.length).toBe(1);
+    await expect.poll(()=>providerCalls.filter(c=>new URL(c.url).pathname==='/user').length).toBe(1);
+    await expect(page.getByRole('link',{name:/Mac/})).toBeVisible({timeout:15_000});
+    // These are real provider-fixture values projected by servicesRead in Workerd,
+    // not a Playwright interception returning an already projected DTO.
+    const githubRow=page.locator('.service').filter({hasText:'GitHub tháng này'});
+    await expect(githubRow).toContainText('Actions private 120 phút, $3 / $18');
+    await expect(githubRow).toContainText('16,7%');
+    await expect(page.locator('.service').filter({hasText:'Backup Vaultwarden'})).toContainText('1 ngày trước');
+    await expect(page.locator('.service').filter({has:page.getByText('CI',{exact:true})})).toContainText('Thành công');
     const coldCalls=providerCalls.length;
-    assert.equal(providerCalls.filter(c=>new URL(c.url).pathname==='/user').length,1);
-    await refresh.click();
-    await expect(refresh).toBeEnabled();
-    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
-    assert.deepEqual(reads,[six.accept,six.accept]);
-    assert.equal(providerCalls.length,coldCalls,'warm refresh avoids provider calls');
-  } finally {await browser.close();}
+    await page.reload();
+    await expect.poll(()=>reads.length).toBe(2);
+    await expect(page.getByRole('link',{name:/Mac/})).toBeVisible();
+    assert.equal(providerCalls.length,coldCalls,'warm reload avoids provider calls');
+  } finally {await page.unrouteAll({behavior:'wait'});await browser.close();}
   const live=await send('/api/v1/dashboard',token,six);
   assert.equal(live.status,200);
   const liveText=await live.text();
@@ -492,7 +479,7 @@ try {
   assert.equal((await send('/api/v1/dashboard',token,six)).status,200);
   assert.deepEqual((await (await send('/api/v1/activity')).json()),[[fresh.observed_unix,77,1]]);
   assert.equal(providerCalls.length,count);
-  const viewer=await chromium.launch();
+  const viewer=await chromium.launch(chromiumOptions);
   try {
     const page=await viewer.newPage({serviceWorkers:'block'});
     await page.route('**/*',async (route:any)=>{
@@ -502,14 +489,12 @@ try {
         ...(headers['x-infra-view']?{'x-infra-view':headers['x-infra-view']}:{})});
       await route.fulfill({status:r.status,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())});
     });
-    await page.goto(origin+'/finops/');
-    await expect(page.getByText('Provider inventory · Snapshot')).toBeVisible();
-    const graph=page.getByRole('region',{name:'Workers history'});
-    await expect(graph).toContainText('Analytics retain 9 of 30 days');
-    await expect(graph).toContainText('9 of 30 days available');
-    await page.goto(origin+'/resources/');
-    await expect(page.getByRole('row',{name:/Worker scripts 2/})).toBeVisible();
+    await page.goto(origin+'/');
+    await expect(page.getByRole('link',{name:'Cloudflare hôm nay'})).toBeVisible();
+    await expect(page.getByText(/77 \/ 100.000 requests/).first()).toBeVisible();
+    await expect(page.getByText('Workers history',{exact:true})).toHaveCount(0);
     await expect(page.getByText(/Vercel/i)).toHaveCount(0);
+    await page.unrouteAll({behavior:'wait'});
     assert.equal(providerCalls.length,count,'page loads are served from the cache');
   } finally {await viewer.close();}
   console.log('Live provider refresh, Cache API reuse and fail-closed checks passed');

@@ -7,7 +7,7 @@ export function fixtureWorker(projection:unknown) {
   const worker=createDashboardWorker({assets,readApi,supplemental,
     // Hardcoded independently of the projection, request and verified grant.
     readSyntheticBilling:()=>({owner:'owner@example.test',expectedAccount:'fixture-user',
-      expectedPeriod:'2024-04',projection})
+      expectedPeriod:new Date().toISOString().slice(0,7),projection})
   });
   return {fetch(request:Request,env:Parameters<typeof worker.fetch>[1]) {
     // As in the release acceptance test, restore the simulated edge Host

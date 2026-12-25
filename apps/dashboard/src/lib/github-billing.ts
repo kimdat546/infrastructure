@@ -78,7 +78,7 @@ export function billingView(value:unknown, now:number): BillingView {
     return {state:'unavailable'};
   const exp = value.expires_at_unix;
   if (typeof exp !== 'number' || !Number.isSafeInteger(exp) || exp*1000 <= now || exp*1000 > now+900_000)
-    throw Error('Access denied');
+    return {state:'unavailable'};
   if (!login(value.expected_account) || !month(value.expected_period)
     || !validSummary(value.verified_monthly_summary, value.expected_account, value.expected_period, now))
     return {state:'unavailable'};

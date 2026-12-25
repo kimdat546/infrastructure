@@ -41,4 +41,4 @@ node apps/telemetry/migrate-qa.ts
 node --test apps/telemetry/qa-samples.test.ts
 node apps/edge/test.ts
 node apps/edge/finops-browser.ts
-node --test apps/edge/live.test.ts apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts
+node --test apps/edge/live.test.ts apps/edge/services.test.ts apps/edge/worker-access.test.ts apps/edge/worker-finops.test.ts apps/dashboard/tests/overview-data.test.ts apps/dashboard/tests/github-billing.test.ts

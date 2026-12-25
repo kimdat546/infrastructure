@@ -63,10 +63,10 @@ test('account, scope, source, period, extra/private fields and malformed rows fa
 });
 test('owner lease expires exactly on boundary; never accepts client extension beyond max session',()=>{
   for(const exp of [NaN,0,'tomorrow',now/1000-1,Math.ceil(now/1000)+900]){
-    assert.throws(()=>billingView({...context(),expires_at_unix:exp},now),/Access denied/);
+    assert.deepEqual(billingView({...context(),expires_at_unix:exp},now),{state:'unavailable'});
   }
   const exp=context().expires_at_unix;
-  assert.throws(()=>billingView(context(),exp*1000),/Access denied/);
+  assert.deepEqual(billingView(context(),exp*1000),{state:'unavailable'});
 });
 test('legacy v6 returns unknown; no second endpoint, dummy defaults, or detail fallback',async()=>{
   for(const flag of [true,false]){

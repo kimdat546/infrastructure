@@ -103,3 +103,51 @@ test('requireFreshAuth defaults to the current clock',()=>{
     assert.equal(requireFreshAuth({owner:env.OWNER,issuedAtUnix:sec-301,expiresAtUnix:sec+60})?.status,401);
   } finally {clock.mock.restore();}
 });
+
+test('only signed owner GETs receive fixed canonical or legacy page redirects; machines API bytes unchanged',async()=>{
+  const clock=mock.method(Date,'now',()=>now);
+  const fetch=mock.method(globalThis,'fetch',async()=>Response.json({keys:[jwk]}));
+  const machineBytes='{"fixture":"machines", "count":3}\n';
+  let calls=0;
+  try {
+    const worker=createDashboardWorker({
+      assets:{'/':['text/html','overview fixture'], '/machines/mac/':['text/html','Mac fixture']},
+      async readApi(){throw Error('unexpected provider read');},
+      async supplemental(path){
+        assert.equal(path,'/api/v1/machines');calls++;
+        return new Response(machineBytes,{headers:{...common,'content-type':'application/json'}});
+      }
+    });
+    const request=(path:string,token:string|null=issue(),method='GET')=>worker.fetch(new Request(url+path,
+      {method,headers:{host:new URL(url).host,...(token?{'cf-access-jwt-assertion':token}:{})}}),env);
+    const targets: [string,string][]=[];
+    for(const name of ['machines','finops','activity','resources','compute','projects','network','policies'])
+      targets.push(['/'+name,'/'],['/'+name+'/','/']);
+    for(const name of ['mac','thinkpad-e480','vps']) targets.push(['/machines/'+name,'/machines/'+name+'/']);
+    for(const [path,target] of targets) {
+      const allowed=await request(path);
+      assert.equal(allowed.status,308,path);
+      assert.equal(allowed.headers.get('location'),target);
+      for(const [key,value] of Object.entries(common)) assert.equal(allowed.headers.get(key),value);
+      assert.equal(await allowed.text(),'');
+      const denied=await request(path,null);
+      assert.equal(denied.status,401);
+      assert.equal(denied.headers.get('location'),null);
+      const expired=await request(path,issue({iat:sec-100,nbf:sec-100,exp:sec}));
+      assert.equal(expired.status,401);
+      assert.equal(expired.headers.get('location'),null);
+    }
+    assert.equal((await request('/finops?next=https://other.example')).status,400);
+    assert.equal((await request('/finops',issue(),'POST')).status,405);
+    for(const path of ['/machines/other','/machines/other/','/finops/extra','/api/v1/machines/','/finops%2F']) {
+      const r=await request(path);
+      assert.equal(r.status,404);
+      assert.equal(r.headers.get('location'),null);
+    }
+    assert.equal(await (await request('/machines/mac/')).text(),'Mac fixture');
+    const api=await request('/api/v1/machines');
+    assert.equal(api.status,200);
+    assert.equal(await api.text(),machineBytes);
+    assert.equal(calls,1);
+  } finally {fetch.mock.restore();clock.mock.restore();}
+});

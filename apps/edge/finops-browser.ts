@@ -18,7 +18,8 @@ const issuer='https://fixture.cloudflareaccess.com';
 const owner='owner@example.test';
 const audience='a'.repeat(64);
 const account='fixture-user';
-const period='2024-04';
+const fixturePeriod='2024-04';
+const period=new Date().toISOString().slice(0,7);
 const collectedAt='2024-04-16T10:20:30.000Z';
 const path='/api/v1/dashboard';
 const v6='application/vnd.infra.inventory.v6+json';
@@ -34,10 +35,11 @@ for (const name of ['worker.js','assets.js','api.wasm']) {
 
 const stdout=execFileSync(resolve('target/debug/infra'),['finops','github','--fixture'],
   {encoding:'utf8',env:{},timeout:5_000,maxBuffer:1_048_576});
-const projection=JSON.parse(stdout);
+const original=JSON.parse(stdout);
+const projection=original;
 assert.equal(projection.source,'github_usage_summary');
 assert.equal(projection.account,account);
-assert.equal(projection.period,period);
+assert.equal(projection.period,fixturePeriod);
 assert.equal(projection.collected_at,collectedAt);
 assert.equal(projection.currency,null);
 assert.equal(projection.net_amount,0.00000000025);
@@ -54,6 +56,7 @@ try {
   workerSource=output[0].code;
 } finally { await bundle.close(); }
 
+const currentProjection={...projection,period,collected_at:new Date().toISOString()};
 const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048});
 const jwk={...publicKey.export({format:'jwk'}),alg:'RS256',use:'sig',kid:'finops-test'};
 const b64=(x:object)=>Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -72,7 +75,7 @@ const mf=new Miniflare({
   modules:[
     {type:'ESModule',path:join(root,'finops-test-entry.js'),
       contents:"import {fixtureWorker} from './finops-test-worker.js'; export default fixtureWorker(JSON.parse("
-        +JSON.stringify(stdout)+"));"},
+        +JSON.stringify(JSON.stringify(currentProjection))+"));"},
     {type:'ESModule',path:join(root,'finops-test-worker.js'),contents:workerSource},
     {type:'ESModule',path:join(root,'assets.js')},
     {type:'CompiledWasm',path:join(root,'api.wasm')}
@@ -125,7 +128,7 @@ try {
   const expiry=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8')).exp;
   assert.deepEqual(await accepted.json(),{inventory:snapshot,github_billing_view:{
     expected_account:account,expected_period:period,expires_at_unix:expiry,
-    verified_monthly_summary:projection
+    verified_monthly_summary:currentProjection
   }});
 
   const browser=await chromium.launch();
@@ -157,32 +160,23 @@ try {
       await route.fulfill({status:result.status,headers:Object.fromEntries(result.headers),
         body:Buffer.from(await result.arrayBuffer())});
     });
-    await page.goto(origin+'/finops/');
-    const monthly=page.getByRole('region',{name:'Monthly account usage'});
-    await expect(page.getByRole('region',{name:'Workers history'})).toBeVisible();
-    await expect(monthly.getByText(account,{exact:true})).toBeVisible();
-    await expect(monthly.getByText(period,{exact:true})).toBeVisible();
-    await expect(monthly.getByText(collectedAt,{exact:true})).toBeVisible();
-    await expect(monthly.getByText('Stale at refresh (24h+)',{exact:true})).toBeVisible();
-    await expect(monthly.getByText('Currency unknown.',{exact:false})).toBeVisible();
-    await monthly.getByText('Usage by SKU (2)',{exact:true}).click();
-    await expect(monthly.getByRole('row',{name:/example-runner/}).getByRole('cell'))
-      .toHaveText(['8','minutes','0.32','0.32','0']);
-    await expect(monthly.getByRole('row',{name:/example-storage/}).getByRole('cell'))
-      .toHaveText(['1.125','gigabyte-hours','0.000000000375','0.000000000125','0.00000000025']);
-
-    // The denial is from the signed Worker, not a mocked browser response.
-    browserToken=wrongOwner;
-    await page.getByRole('button',{name:'Refresh evidence'}).click();
-    await expect(page.getByRole('alert')).toContainText('Access denied');
-    await expect(monthly).toHaveCount(0);
-    await expect(page.getByRole('region',{name:'Workers history'})).toHaveCount(0);
+    await page.goto(origin+'/');
+    const monthly=page.getByText('GitHub tháng này',{exact:true});
+    await expect(monthly).toBeVisible();
+    // Do not expose raw account or per-SKU detail on the overview.
     await expect(page.getByText(account,{exact:true})).toHaveCount(0);
+    await expect(page.getByText('example-runner',{exact:true})).toHaveCount(0);
+    await expect(page.getByText(/dưới \$0,01/).first()).toBeVisible();
+    browserToken=wrongOwner;
+    await page.reload();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText(account,{exact:true})).toHaveCount(0);
+    await expect(page.getByText(/dưới \$0,01/)).toHaveCount(0);
     assert.equal(dashboardReads,2);
     assert.deepEqual(pageErrors,[]);
     assert.deepEqual(unexpectedBrowserRequests,[]);
   } finally { await browser.close(); }
   assert(certRequests>0);
   assert.equal(unexpectedEgress,0);
-  console.log('Rust monthly fixture → signed Workerd → private Chromium FinOps passed; denied refresh cleared evidence.');
+  console.log('Rust monthly fixture → signed Workerd → private Chromium Overview passed; denied refresh cleared evidence.');
 } finally { await mf.dispose(); }

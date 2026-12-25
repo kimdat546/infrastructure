@@ -1,4 +1,4 @@
-import {parseSample,type Sample} from './machine';
+export {devices} from './machine';
 export type Observation=[number,number|null,number|null];
 export function observations(input:unknown,now:number):Observation[]{
   if(!Array.isArray(input)||input.length>8)throw Error('Invalid history');
@@ -11,13 +11,6 @@ export function observations(input:unknown,now:number):Observation[]{
     previous=row[0];
   }
   return input as Observation[];
-}
-export function devices(input:unknown,now:number):Sample[]|null{
-  if(input===null)return null;
-  if(!Array.isArray(input)||input.length>3)throw Error('Invalid devices');
-  const samples=input.map(x=>parseSample(JSON.stringify(x),now));
-  if(new Set(samples.map(x=>x.node)).size!==samples.length)throw Error('Duplicate device');
-  return samples;
 }
 export async function extra(path:'audit'|'machines'|'machine-history'|'activity'|'storage',signal:AbortSignal):Promise<unknown>{
   const r=await fetch('/api/v1/'+path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal});
